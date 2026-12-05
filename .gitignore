@@ -1,0 +1,10 @@
+# Godot
+.godot/
+*.translation
+
+# Build outputs
+build/
+
+# OS / editor noise
+.DS_Store
+*.swp
