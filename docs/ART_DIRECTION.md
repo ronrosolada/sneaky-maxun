@@ -1,0 +1,98 @@
+# Sneaky Maxun — art direction
+
+Status: v1, 2026-12-06. This is the style target for original assets. It is derived from a written analysis of the genre reference; no reference asset is copied, traced, or shipped.
+
+## 1. Target feel
+
+A handcrafted, cozy 2D park adventure with a mischievous creature at the centre. Bright, readable, softly humorous. The player should smile at the silhouette before reading a single word of UI.
+
+The camera is **high three-quarter top-down** (about 60–70°), not a flat map view. We see the tops of hats, tables and bushes, and the front of faces at the same time. There is no vanishing-point perspective; the world stays parallel and readable.
+
+## 2. Shape language
+
+- Chunky, rounded, generous curves. Nothing sharp unless it is a hazard or a sign.
+- Characters are compact: oversized head, short limbs, big hands and feet, a silhouette that reads at 64 px tall.
+- Maxun: a shaggy brown forest creature, not a generic blob. A large fur mass around the head and shoulders, a lighter tan face, two small eyes, a soft muzzle, and a single green leaf sprout on the crown. The leaf is the signature; keep it in every direction and animation.
+- Rangers: stocky, khaki-green uniform, wide brim hat, round badge, moustache, heavy boots. Read as friendly-authority, never military.
+- Props are iconic silhouettes first: a picnic basket must read as a basket at 48 px; an acorn must read as an acorn at 24 px.
+
+## 3. Line, fill and texture
+
+- No heavy global outlines. Define form with colour blocking and value contrast, then use a thin, darker edge only where a shape would otherwise merge with the background.
+- Flat base colour plus one darker shade and one lighter highlight per material. No gradients on characters except a subtle cheek blush.
+- Environmental surfaces carry a light grain/speckle: short grass strokes, small dirt flecks, a few leaf shapes. Never photographic noise.
+- Soft elliptical contact shadows under every grounded object. No long directional cast shadows.
+- Light direction is diffuse, slightly from the upper left. Highlights sit on the upper-left of rounded forms.
+
+## 4. Palette
+
+Use these as the base ramp. Small variations are encouraged; do not introduce neon or pure black.
+
+| Role | Hex | Use |
+|---|---|---|
+| Grass light | `#66C94F` | sunlit grass patches |
+| Grass base | `#48A73F` | main lawn |
+| Grass deep | `#38622D` | bush shadow, tree base |
+| Dirt light | `#C79A5B` | path highlight |
+| Dirt base | `#AA7A41` | paths, picnic clearings |
+| Bark | `#7A5233` | trunks, fences, baskets |
+| Cream | `#F9DCA8` | faces, paper, UI panels |
+| Fur | `#6B4A36` | Maxun body |
+| Fur light | `#8A6247` | Maxun highlights |
+| Leaf | `#7FAE4A` | Maxun sprout, foliage accents |
+| Water | `#63BFC6` | lake, pond edge |
+| Sky/UI blue | `#95CAC0` | cool UI accents |
+| Amber | `#E3A33B` | acorns, interact highlights |
+| Alert coral | `#D95B45` | detection, danger |
+| Ink | `#26331F` | text, deep UI |
+| Paper | `#FFF4D6` | panels, buttons |
+
+Reference screenshots use a brighter, more saturated green than the earlier procedural baseline. The new assets should move the game toward that sunlit lawn feel while keeping the contrast needed for the detection meter and yellow vision cones.
+
+## 5. Character specs
+
+- Frame size: **160 × 160 px**, transparent, feet anchor at **(80, 150)**.
+- Rendered body height: about **118 px** for Maxun, **108 px** for a ranger. Head is roughly 40% of total height.
+- Directions: `down`, `left`, `right`, `up` (rows). Left/right may be mirrored only if the design has no asymmetric detail; Maxun's leaf and ranger's badge should stay on the correct side, so draw both.
+- Walk: 6 frames, 10 fps. Contact → down → passing → up → passing → contact. Stable foot plant; no vertical jitter beyond a 2 px bob.
+- Sneak: 4 frames, 8 fps. Lower body, shorter stride, shoulders raised.
+- Idle: 2 frames, 4 fps. A small breath, not a bounce.
+- Alert: 2 frames, 6 fps. Exclamation mark and a lean toward the player.
+- Caught: 2 frames, 6 fps. Arms up, comic surprise.
+- Every frame must keep the same anchor and silhouette centre. A frame sheet is preferred; layered parts with pivot data are acceptable if documented in the manifest.
+
+## 6. Environment specs
+
+- Tile grid: **64 × 64 px**. Export seamless tiles where tiling is expected.
+- Large props are rendered at 2× or 3× the tile grid and placed with a bottom-centre anchor: trees, picnic tables, lamp posts, signs, gate.
+- Required park vocabulary: grass (3 variants), dirt path (straight, corner, T, end), fence (horizontal, vertical, corner), large leafy tree, bush, rock, flowers, stump, log, picnic table, basket, cooler, radio, bench, lamp post, park sign, exit gate.
+- The gate is the level goal; it should have a warm amber glow and a readable **EXIT** sign without relying on text alone (an arrow or open-path shape).
+- Bushes are cover: draw a rounded mass with a darker interior and a few leaf highlights. The player can hide behind/inside it, so it must have a believable depth layer.
+
+## 7. Food and pickups
+
+- Acorn: amber body, dark cap, tiny highlight. Recognizable at 24 px; world sprite at 64 px.
+- Sandbox food set: sandwich, apple, cake slice, soda can, bag of chips, picnic basket. These are the first "steal food" props.
+- Each pickup has a subtle idle shimmer or bob, drawn as a separate effect in Godot, not baked into the sprite.
+- No branded packaging, no real-world logos.
+
+## 8. UI
+
+- Rounded sans-serif with a friendly, slightly condensed feel. Use an OFL font (Fredoka, Baloo 2, or Nunito); record the licence.
+- Panels: cream `#FFF4D6` at 92–96% opacity, 2 px warm-brown border, 16–24 px corner radius, soft drop shadow. Nine-slice friendly.
+- Primary text: ink `#26331F`. Secondary text: `#5B6648`. Highlight: amber `#E3A33B`. Danger: coral `#D95B45`.
+- Buttons: chunky, 56 dp minimum touch target, clear pressed state (darken + 2 px inset). The joystick and SNEAK button are the primary controls; an interact button is the next addition.
+- Icons: solid fills, no outline-only icons. Acorn, eye/detection, clock, hand/interact, exclamation, check, lock, arrow.
+- HUD: minimal. Top-left objective, top-right timer, centre detection meter only when alert is rising. Do not cover the play field with permanent panels.
+
+## 9. Animation and effects
+
+- Walk cycles are the main motion. Add a small dust puff on sprint/step, a leaf rustle when entering a bush, and a ripple when crossing water.
+- Pickup: a 0.15 s scale pop and a small sparkle. Alert: a coral exclamation bubble over the ranger, then a pulse on the detection meter. Caught: a quick comic freeze, then fade to respawn.
+- Keep effects vector-drawn or tiny PNGs; do not bake them into character frames.
+
+## 10. Originality rule
+
+The target is **style and feel**, not asset reuse. Do not copy, trace, recolour, or image-to-image any screenshot, character, logo, icon, or UI from the reference game. Do not use its name, character names, or store assets. Maxun is our character: brown fur, leaf sprout, our palette, our proportions. The park is our park.
+
+Reference screenshots may be viewed for written analysis only. They must never be fed to an image generator as a style or init image, and must never enter the repository.

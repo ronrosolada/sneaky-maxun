@@ -82,7 +82,7 @@ Short-term goal: 60–90 second runs, replayable for a better time.
 
 - Godot 4.7.2, GL Compatibility renderer, no Gradle custom build (prebuilt Android template).
 - 60 fps on a mid-range 2022 phone at 1080p; current slice draws everything with a handful of `_draw` calls and no textures.
-- Debug QA APK currently ~83 MB with three ABIs; release target is an arm64-only APK/AAB under 30 MB.
+- Debug QA APK currently ~88 MB with three ABIs; release target is an arm64-only APK/AAB under 30 MB.
 - Zero network permissions for the vertical slice; offline by default.
 
 ## Art direction

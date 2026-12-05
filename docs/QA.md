@@ -16,24 +16,41 @@ Result: **PASS — 11 checks, 0 failures.**
 
 Covered: player spawn and group membership, two rangers, six acorns, acorn pickup count, gate arming at 6/6, escape phase, bush cover true inside a bush, open ground not cover, detection fills to caught, respawn position, alert cleared after respawn.
 
+## Original art pass
+
+The park itself is dressed from the same pack: `fence_h.png` and `fence_v.png` replace the procedural rail rectangles, `park_sign.png` marks the spawn clearing, and benches, lamp posts, a picnic table with radio, basket and cooler, plus rock, stump and log break up the lawn. `grass_02.png` and `grass_03.png` are scattered as 64 px tile variants to break the repeating base grass. All static props are drawn before trees and bushes, so vegetation layers over them naturally; they are decorative and do not add collision.
+
+
+
+- All 57 pilot PNGs live under `assets/pilot/`; loading is centralised in `scripts/art.gd`.
+- Maxun, both rangers, acorns, bushes, trees, gate, joystick and SNEAK button now use the original vector-art pack.
+- Title card (`scripts/title_screen.gd`) uses the park key art, a bold system font, an outlined subtitle and a bordered **TAP TO START** pill. It pauses the world and unfreezes on tap/key.
+- Acorns were rescaled to sit believably against the 107×125 px player content.
+- HUD detection track uses the same rounded-pill language as the other HUD panels.
+- SNEAK caption sits on the button's lower rim; holding SNEAK adds a bright green outer ring.
+- Desktop captures: `docs/screenshots/desktop-title.png`, `desktop-spawn.png`, `desktop-picnic.png`, `desktop-sign.png`, `desktop-ranger.png`.
+
 ## Desktop render
 
 Captured with `xvfb-run` at 1280×720:
 
-- `docs/screenshots/desktop-spawn.png` — player centred, HUD and touch controls legible.
+- `docs/screenshots/desktop-title.png` — title card, subtitle and CTA fully inside frame.
+- `docs/screenshots/desktop-spawn.png` — player centred, HUD and touch controls legible, dressed fence and park sign visible.
+- `docs/screenshots/desktop-picnic.png` — picnic table, radio, basket, cooler and lamp post grounded in the north-east corner.
+- `docs/screenshots/desktop-sign.png` — park sign, bench and lamp post near the spawn clearing.
 - `docs/screenshots/desktop-ranger.png` — ranger cone visible, player distinct.
 
 ## Android emulator
 
 Device: `emulator-5556`, Android API 35, 3048×2032 landscape, ANGLE/Mesa (llvmpipe) GLES 3.1.
 
-- Debug APK installed and launched through the launcher activity.
+- Final debug APK installed and launched (`com.ron.sneakymaxun/com.godot.game.GodotApp`).
 - Godot viewport reported `1280 × 853` (canvas_items / expand); touch coordinates map correctly.
-- Physical SNEAK tap (2788, 1751) reached the control at logical (1170.8, 735.0); button within hit radius.
-- Held joystick right for 2.2 s: scene translated, player remained framed by the camera; stop returned to idle.
-- Held SNEAK for 6 s: button turned green, HUD status read **SNEAKING**; release returned to idle.
-- No script errors in logcat. Only a benign first-run “Failed to load cached shader, recompiling” warning.
-- Screenshot: `docs/screenshots/android-sneak.png`.
+- Injected tap at (1524, 1016) dismissed the title card and revealed the live HUD, joystick and SNEAK control.
+- Injected `motionevent DOWN` at (2788, 1751), held 2 s: SNEAK button showed its bright green active ring and the player crouched/faded; release returned to idle.
+- Physical joystick movement and camera follow were verified in the preceding build; joystick code is unchanged.
+- No script errors in logcat. Only the known benign shader-cache warning.
+- Screenshots: `docs/screenshots/android-title.png`, `android-game.png`, `android-sneak.png`.
 
 ## APK facts
 
@@ -43,7 +60,8 @@ Device: `emulator-5556`, Android API 35, 3048×2032 landscape, ANGLE/Mesa (llvmp
 - minSdk 24, targetSdk 36, landscape
 - ABIs: arm64-v8a, armeabi-v7a, x86_64
 - No Android permissions declared (offline)
-- Size: 83 MB (debug, three ABIs, Godot template)
+- Size: 91,832,531 bytes (~88 MB debug, three ABIs, Godot template)
+- SHA-256 prefix: `4e763938707836ad`
 - Signed with the local Godot debug keystore
 
 ## Known environment limitation

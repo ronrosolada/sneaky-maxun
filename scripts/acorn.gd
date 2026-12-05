@@ -5,6 +5,7 @@ class_name AcornPickup
 signal collected(acorn: AcornPickup)
 
 var _t := 0.0
+var _sprite: Sprite2D
 
 
 func _ready() -> void:
@@ -19,28 +20,28 @@ func _ready() -> void:
 	circle.radius = 26.0
 	shape.shape = circle
 	add_child(shape)
+
+	_sprite = Sprite2D.new()
+	_sprite.texture = Art.tex("props/acorn.png")
+	_sprite.scale = Vector2(0.58, 0.58)
+	_sprite.position = Vector2(0, 14)
+	_sprite.z_index = 2
+	add_child(_sprite)
 	body_entered.connect(_on_body_entered)
 
 
 func _process(delta: float) -> void:
 	_t += delta
+	if _sprite:
+		_sprite.position.y = 14.0 + sin(_t * 2.2) * 1.6
 	queue_redraw()
 
 
 func _draw() -> void:
-	var bob := sin(_t * 2.2) * 2.5
-	draw_circle(Vector2(0, 11), 9.0, Color(0.06, 0.10, 0.06, 0.25))
-
-	# Nut body.
-	draw_circle(Vector2(0, bob), 10.0, Color(0.78, 0.55, 0.25))
-	draw_circle(Vector2(-2, 1 + bob), 7.0, Color(0.86, 0.64, 0.33))
-
-	# Cap and stem.
-	draw_rect(Rect2(-9, -8 + bob, 18, 6), Color(0.42, 0.27, 0.13))
-	draw_line(Vector2(0, -8 + bob), Vector2(2, -14 + bob), Color(0.32, 0.20, 0.10), 2.0)
-
-	# Tiny shine.
-	draw_circle(Vector2(-4, 2 + bob), 2.0, Color(1.0, 0.92, 0.72, 0.8))
+	# The acorn itself is the Planie sprite; keep its contact shadow and a warm pickup glow.
+	draw_circle(Vector2(0, 22), 20.0, Color(1.0, 0.95, 0.55, 0.10))
+	draw_circle(Vector2(0, 22), 14.0, Color(1.0, 0.88, 0.35, 0.26))
+	draw_circle(Vector2(0, 26), 6.0, Color(0.06, 0.10, 0.06, 0.28))
 
 
 func _on_body_entered(body: Node2D) -> void:

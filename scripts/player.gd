@@ -12,8 +12,8 @@ var sneak := false
 var is_hidden := false
 var invuln := 0.0
 var camera: Camera2D
-
-var _bob_time := 0.0
+var _sprite: AnimatedSprite2D
+var _last_anim := ""
 
 
 func _ready() -> void:
@@ -34,6 +34,15 @@ func _ready() -> void:
 	camera.position_smoothing_speed = 7.0
 	add_child(camera)
 
+	_sprite = AnimatedSprite2D.new()
+	_sprite.sprite_frames = Art.maxun_frames()
+	_sprite.centered = false
+	_sprite.position = Vector2(-68, -97.5)
+	_sprite.scale = Vector2(0.85, 0.85)
+	_sprite.z_index = 1
+	add_child(_sprite)
+	_play_anim("idle_down")
+
 
 func setup_camera(bounds: Rect2) -> void:
 	if camera == null:
@@ -51,6 +60,7 @@ func _physics_process(delta: float) -> void:
 	if Globals.phase in ["won", "caught"]:
 		velocity = Vector2.ZERO
 		sneak = false
+		_update_animation(Vector2.ZERO)
 		queue_redraw()
 		return
 
@@ -77,7 +87,6 @@ func _physics_process(delta: float) -> void:
 
 	if input_vec.length() > 0.12:
 		facing = input_vec.normalized()
-		_bob_time += delta * (6.0 if sneak else 12.0)
 
 	var game = get_parent()
 	if game != null and game.has_method("is_in_bush"):
@@ -87,37 +96,40 @@ func _physics_process(delta: float) -> void:
 		is_hidden = false
 	Globals.hidden = is_hidden
 
+	_update_animation(input_vec)
 	queue_redraw()
 
 
-func _draw() -> void:
-	var bob := sin(_bob_time) * 1.5 if velocity.length() > 5.0 else 0.0
-	var body_radius := 14.0 if sneak else 17.0
-	var alpha := 0.72 if is_hidden else 1.0
-	var body_color := Color(0.43, 0.29, 0.17, alpha)
+func _play_anim(anim: String) -> void:
+	if _sprite == null or anim == _last_anim:
+		return
+	_last_anim = anim
+	_sprite.play(anim)
+
+
+func _update_animation(input_vec: Vector2) -> void:
+	if _sprite == null:
+		return
+	var moving := input_vec.length() > 0.12
+	var dir := Art.dir_from(facing)
+	var state := "idle"
 	if sneak:
-		body_color = body_color.darkened(0.18)
+		state = "sneak"
+	elif moving:
+		state = "walk"
+	var anim := "%s_%s" % [state, dir]
+	_play_anim(anim)
+	if state == "sneak" and not moving:
+		_sprite.pause()
+		_sprite.frame = 0
+	elif not _sprite.is_playing():
+		_sprite.play()
+	_sprite.modulate.a = 0.72 if is_hidden else 1.0
 
-	# Drop shadow.
-	draw_circle(Vector2(0, 12), 15.0, Color(0.06, 0.10, 0.06, 0.28))
 
-	# Furry body and shoulder tufts.
-	draw_circle(Vector2(0, -2 + bob), body_radius, body_color)
-	for i in 7:
-		var a := TAU * float(i) / 7.0
-		var tuft := Vector2(cos(a), sin(a)) * (body_radius - 2.0) + Vector2(0, -2 + bob)
-		draw_circle(tuft, 5.0, body_color)
-
-	# Face patch tracks facing direction.
-	var face_center := facing * 8.0 + Vector2(0, -4 + bob)
-	var face_color := Color(0.72, 0.56, 0.34, alpha)
-	draw_circle(face_center, 8.5, face_color)
-
-	var perp := Vector2(-facing.y, facing.x)
-	var eye_offset := face_center + facing * 2.0
-	draw_circle(eye_offset + perp * 4.0, 1.8, Color(0.08, 0.08, 0.06, alpha))
-	draw_circle(eye_offset - perp * 4.0, 1.8, Color(0.08, 0.08, 0.06, alpha))
-
-	# A leaf sprig on the head: harmless Maxun flair.
-	draw_line(Vector2(0, -body_radius - 2 + bob), Vector2(6, -body_radius - 12 + bob), Color(0.25, 0.55, 0.25, alpha), 2.0)
-	draw_circle(Vector2(7, -body_radius - 13 + bob), 4.0, Color(0.35, 0.68, 0.32, alpha))
+func _draw() -> void:
+	# The character itself is the Planie sprite; keep a soft contact shadow and a pale foot halo.
+	draw_circle(Vector2(0, 30), 30.0, Color(0.94, 0.92, 0.74, 0.12))
+	draw_circle(Vector2(0, 30), 20.0, Color(0.06, 0.10, 0.06, 0.26))
+	if is_hidden:
+		draw_arc(Vector2(0, 30), 24.0, 0.0, TAU, 32, Color(0.62, 0.95, 0.60, 0.50), 2.0)

@@ -7,10 +7,11 @@ const GuardScript := preload("res://scripts/guard.gd")
 const AcornScript := preload("res://scripts/acorn.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const TouchScript := preload("res://scripts/touch_controls.gd")
+const TitleScript := preload("res://scripts/title_screen.gd")
 
 const WORLD := Rect2(0, 0, 2200, 1500)
 const SPAWN := Vector2(720, 1160)
-const GATE_POS := Vector2(2070, 175)
+const GATE_POS := Vector2(2070, 240)
 const ACORN_TOTAL := 6
 
 var player
@@ -20,12 +21,16 @@ var trees: Array[Dictionary] = []
 
 var _rng := RandomNumberGenerator.new()
 var _speckles := PackedVector2Array()
+var _flowers := PackedVector2Array()
+var _grass_tiles: Array[Dictionary] = []
+var _props: Array[Dictionary] = []
 var _caught_timer := 0.0
 var _gate_armed := false
 var _phase_seen := ""
 
 
 func _ready() -> void:
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	Globals.reset()
 	Globals.acorns_total = ACORN_TOTAL
 	_rng.seed = 20261206
@@ -34,12 +39,14 @@ func _ready() -> void:
 	_build_walls()
 	_build_trees()
 	_build_bushes()
+	_build_props()
 	_spawn_acorns()
 	_spawn_player()
 	_spawn_guards()
 	_build_gate()
 	_add_touch_controls()
 	_add_hud()
+	_add_title_screen()
 	queue_redraw()
 
 
@@ -121,9 +128,24 @@ func is_in_bush(pos: Vector2) -> bool:
 
 func _make_ground_detail() -> void:
 	_speckles.clear()
+	_flowers.clear()
 	for i in 520:
 		_speckles.append(Vector2(_rng.randf_range(20.0, WORLD.size.x - 20.0),
 			_rng.randf_range(20.0, WORLD.size.y - 20.0)))
+	for i in 34:
+		_flowers.append(Vector2(_rng.randf_range(70.0, WORLD.size.x - 70.0),
+			_rng.randf_range(70.0, WORLD.size.y - 70.0)))
+	# Grass variants are full tiles; scatter them on the 64 px texture grid.
+	_grass_tiles.clear()
+	var trng := RandomNumberGenerator.new()
+	trng.seed = 7719
+	var cols := int(WORLD.size.x / 64.0)
+	var rows := int(WORLD.size.y / 64.0)
+	for i in 72:
+		_grass_tiles.append({
+			"pos": Vector2(trng.randi_range(0, cols - 1) * 64, trng.randi_range(0, rows - 1) * 64),
+			"which": trng.randi_range(0, 1),
+		})
 
 
 func _build_walls() -> void:
@@ -194,6 +216,25 @@ func _build_bushes() -> void:
 		bushes.append(b)
 
 
+func _build_props() -> void:
+	# Static park dressing from the pilot pack. Placed off the main path.
+	_props = [
+		{"name": "park_sign", "pos": Vector2(470, 1130), "anchor": Vector2(64, 120), "scale": 0.95, "sort_y": 1130.0},
+		{"name": "bench", "pos": Vector2(350, 860), "anchor": Vector2(64, 93), "scale": 1.0, "sort_y": 860.0},
+		{"name": "bench", "pos": Vector2(1440, 880), "anchor": Vector2(64, 93), "scale": 1.0, "sort_y": 880.0},
+		{"name": "lamp_post", "pos": Vector2(860, 1060), "anchor": Vector2(32, 171), "scale": 0.95, "sort_y": 1060.0},
+		{"name": "lamp_post", "pos": Vector2(1800, 640), "anchor": Vector2(32, 171), "scale": 0.95, "sort_y": 640.0},
+		{"name": "picnic_table", "pos": Vector2(1650, 1180), "anchor": Vector2(96, 110), "scale": 1.0, "sort_y": 1180.0},
+		{"name": "radio", "pos": Vector2(1650, 1116), "anchor": Vector2(32, 57), "scale": 0.5, "sort_y": 1180.1},
+		{"name": "basket", "pos": Vector2(1492, 1210), "anchor": Vector2(32, 60), "scale": 0.9, "sort_y": 1210.0},
+		{"name": "cooler", "pos": Vector2(1762, 1200), "anchor": Vector2(32, 59), "scale": 0.9, "sort_y": 1200.0},
+		{"name": "rock_01", "pos": Vector2(280, 1330), "anchor": Vector2(32, 56), "scale": 1.0, "sort_y": 1330.0},
+		{"name": "stump", "pos": Vector2(1140, 1290), "anchor": Vector2(36, 58), "scale": 1.0, "sort_y": 1290.0},
+		{"name": "log", "pos": Vector2(1870, 1300), "anchor": Vector2(64, 61), "scale": 0.9, "sort_y": 1300.0},
+	]
+	_props.sort_custom(func(a, b): return float(a["sort_y"]) < float(b["sort_y"]))
+
+
 func _spawn_acorns() -> void:
 	var spots := [
 		Vector2(430, 1210), Vector2(900, 840), Vector2(1050, 1040),
@@ -248,85 +289,197 @@ func _build_gate() -> void:
 
 func _add_touch_controls() -> void:
 	var canvas := CanvasLayer.new()
-	canvas.layer = 5
+	canvas.layer = 20
 	add_child(canvas)
 	var controls := TouchScript.new()
 	canvas.add_child(controls)
 
 
 func _add_hud() -> void:
-	add_child(HudScript.new())
+	var canvas := CanvasLayer.new()
+	canvas.layer = 10
+	add_child(canvas)
+	canvas.add_child(HudScript.new())
+
+
+func _add_title_screen() -> void:
+	var args := OS.get_cmdline_user_args()
+	var dev := false
+	for arg in args:
+		if arg == "--selftest" or arg.begins_with("--capture="):
+			dev = true
+	if dev and not ("--show-title" in args):
+		return
+	add_child(TitleScript.new())
 
 
 # --- ground and prop painting ------------------------------------------
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, WORLD.size), Color(0.34, 0.49, 0.28))
+	var grass := Art.tex("environment/grass_01.png")
+	if grass:
+		draw_texture_rect(grass, Rect2(Vector2.ZERO, WORLD.size), true)
+		# Slight darkening keeps the bright park green from fighting the path.
+		draw_rect(Rect2(Vector2.ZERO, WORLD.size), Color(0.08, 0.16, 0.06, 0.10))
+	else:
+		draw_rect(Rect2(Vector2.ZERO, WORLD.size), Color(0.34, 0.49, 0.28))
+
+	# Grass variants break up the repeating base tile.
+	var grass2 := Art.tex("environment/grass_02.png")
+	var grass3 := Art.tex("environment/grass_03.png")
+	if grass2 and grass3:
+		for t in _grass_tiles:
+			var gt := grass2 if int(t["which"]) == 0 else grass3
+			draw_texture_rect(gt, Rect2(t["pos"], Vector2(64, 64)), false)
 
 	# Mown stripes.
 	var stripe := 0
 	var x := 40.0
 	while x < WORLD.size.x - 40.0:
 		if stripe % 2 == 0:
-			draw_rect(Rect2(x, 40.0, 96.0, WORLD.size.y - 80.0), Color(0.36, 0.52, 0.30, 0.55))
+			draw_rect(Rect2(x, 40.0, 96.0, WORLD.size.y - 80.0), Color(0.36, 0.52, 0.30, 0.16))
 		x += 96.0
 		stripe += 1
+
+	# Grass speckles and flower clusters (under the path, where they overlap).
+	for p in _speckles:
+		draw_circle(p, 2.0, Color(0.28, 0.42, 0.22, 0.45))
+	var flower_tex := Art.tex("environment/flowers_01.png")
+	if flower_tex:
+		var fs := 0.62
+		for p in _flowers:
+			draw_texture_rect(flower_tex, Rect2(p - Vector2(32, 56) * fs, Vector2(64, 64) * fs), false)
 
 	# Dirt path from spawn toward the gate.
 	var path := PackedVector2Array([
 		SPAWN, Vector2(640, 1020), Vector2(980, 930), Vector2(1140, 700),
-		Vector2(1450, 640), Vector2(1620, 420), Vector2(1910, 300),
-		Vector2(2070, 190),
+		Vector2(1450, 640), Vector2(1620, 420), Vector2(1910, 330),
+		Vector2(2070, 250),
 	])
-	draw_polyline(path, Color(0.43, 0.34, 0.22), 76.0, true)
-	draw_polyline(path, Color(0.62, 0.50, 0.33), 62.0, true)
+	draw_polyline(path, Color(0.43, 0.34, 0.22), 92.0, true)
+	draw_polyline(path, Color(0.62, 0.50, 0.33), 78.0, true)
 	for p in path:
-		draw_circle(p, 31.0, Color(0.62, 0.50, 0.33))
-		draw_circle(p, 24.0, Color(0.65, 0.53, 0.35, 0.65))
-
-	# Grass speckles.
-	for p in _speckles:
-		draw_circle(p, 2.0, Color(0.28, 0.42, 0.22, 0.45))
+		draw_circle(p, 37.0, Color(0.62, 0.50, 0.33))
+		draw_circle(p, 29.0, Color(0.65, 0.53, 0.35, 0.65))
 
 	# Walls / fences.
-	for rect in walls:
-		draw_rect(rect, Color(0.28, 0.19, 0.11))
-		draw_rect(rect.grow(-3.0), Color(0.52, 0.37, 0.21))
-		if rect.size.x > rect.size.y:
-			var px := rect.position.x + 12.0
-			while px < rect.end.x - 6.0:
-				draw_rect(Rect2(px, rect.position.y - 6.0, 6.0, rect.size.y + 12.0), Color(0.35, 0.24, 0.14))
-				px += 44.0
+	var fence_h := Art.tex("environment/fence_h.png")
+	var fence_v := Art.tex("environment/fence_v.png")
+	if fence_h and fence_v:
+		for rect in walls:
+			if rect.size.x > rect.size.y:
+				var fx := rect.position.x
+				while fx < rect.end.x:
+					var fw := minf(64.0, rect.end.x - fx)
+					draw_texture_rect_region(fence_h,
+						Rect2(fx, rect.position.y - 18.0, fw, 64.0),
+						Rect2(0, 0, fw, 64.0))
+					fx += 64.0
+			else:
+				var fy := rect.position.y
+				while fy < rect.end.y:
+					var fh := minf(64.0, rect.end.y - fy)
+					draw_texture_rect_region(fence_v,
+						Rect2(rect.position.x + rect.size.x * 0.5 - 32.0, fy, 64.0, fh),
+						Rect2(0, 0, 64.0, fh))
+					fy += 64.0
+	else:
+		for rect in walls:
+			draw_rect(rect, Color(0.28, 0.19, 0.11))
+			draw_rect(rect.grow(-3.0), Color(0.52, 0.37, 0.21))
+			if rect.size.x > rect.size.y:
+				var px := rect.position.x + 12.0
+				while px < rect.end.x - 6.0:
+					draw_rect(Rect2(px, rect.position.y - 6.0, 6.0, rect.size.y + 12.0), Color(0.35, 0.24, 0.14))
+					px += 44.0
+
+	# Static park dressing.
+	for d in _props:
+		_draw_prop(String(d["name"]), d["pos"], Vector2(d["anchor"]), float(d["scale"]))
 
 	# Trees.
+	var tree_tex := Art.tex("environment/tree_large.png")
+	var shadow_tex := Art.tex("characters/contact_shadow.png")
 	for t in trees:
 		var pos: Vector2 = t["pos"]
 		var r: float = t["radius"]
-		draw_circle(pos + Vector2(6, 10), r * 0.9, Color(0.08, 0.15, 0.07, 0.28))
-		draw_circle(pos, r, Color(0.16, 0.36, 0.16))
-		draw_circle(pos + Vector2(-r * 0.2, -r * 0.2), r * 0.72, Color(0.20, 0.44, 0.20))
-		draw_circle(pos + Vector2(-r * 0.35, -r * 0.3), r * 0.45, Color(0.26, 0.52, 0.24))
+		if shadow_tex:
+			var sw := r * 1.8
+			var sh := r * 0.62
+			draw_texture_rect(shadow_tex,
+				Rect2(pos + Vector2(3, 8) - Vector2(sw, sh) * 0.5, Vector2(sw, sh)),
+				false, Color(1, 1, 1, 0.55))
+		if tree_tex:
+			var ts := clampf(r / 70.0, 0.45, 0.70)
+			draw_texture_rect(tree_tex, Rect2(pos - Vector2(96, 175) * ts, Vector2(192, 192) * ts), false)
+		else:
+			draw_circle(pos, r, Color(0.16, 0.36, 0.16))
+			draw_circle(pos + Vector2(-r * 0.2, -r * 0.2), r * 0.72, Color(0.20, 0.44, 0.20))
+			draw_circle(pos + Vector2(-r * 0.35, -r * 0.3), r * 0.45, Color(0.26, 0.52, 0.24))
 
 	# Bushes (cover).
+	var bush_tex := Art.tex("environment/bush_large.png")
 	for b in bushes:
 		var pos: Vector2 = b["pos"]
 		var r: float = b["radius"]
-		draw_circle(pos + Vector2(4, 8), r, Color(0.07, 0.15, 0.07, 0.30))
-		draw_circle(pos, r, Color(0.16, 0.34, 0.15, 0.94))
-		draw_circle(pos + Vector2(-r * 0.30, -r * 0.18), r * 0.66, Color(0.20, 0.42, 0.19, 0.95))
-		draw_circle(pos + Vector2(r * 0.28, -r * 0.12), r * 0.55, Color(0.18, 0.39, 0.17, 0.95))
-		for i in 5:
-			var a := TAU * float(i) / 5.0 + 0.4
-			draw_circle(pos + Vector2(cos(a), sin(a)) * r * 0.55, 2.4, Color(0.33, 0.55, 0.26, 0.7))
+		if shadow_tex:
+			var bsw := r * 1.5
+			var bsh := r * 0.52
+			draw_texture_rect(shadow_tex,
+				Rect2(pos + Vector2(2, 8) - Vector2(bsw, bsh) * 0.5, Vector2(bsw, bsh)),
+				false, Color(1, 1, 1, 0.50))
+		if bush_tex:
+			var bs := clampf(r / 78.0, 0.9, 1.15)
+			draw_texture_rect(bush_tex, Rect2(pos - Vector2(72, 104) * bs, Vector2(144, 128) * bs), false)
+		else:
+			draw_circle(pos, r, Color(0.16, 0.34, 0.15, 0.94))
+			draw_circle(pos + Vector2(-r * 0.30, -r * 0.18), r * 0.66, Color(0.20, 0.42, 0.19, 0.95))
+			draw_circle(pos + Vector2(r * 0.28, -r * 0.12), r * 0.55, Color(0.18, 0.39, 0.17, 0.95))
+			for i in 5:
+				var a := TAU * float(i) / 5.0 + 0.4
+				draw_circle(pos + Vector2(cos(a), sin(a)) * r * 0.55, 2.4, Color(0.33, 0.55, 0.26, 0.7))
 
 	# Gate.
 	var can_escape := Globals.acorns >= ACORN_TOTAL
-	var glow := Color(0.35, 0.95, 0.45, 0.22) if can_escape else Color(0.9, 0.85, 0.45, 0.10)
-	draw_circle(GATE_POS + Vector2(0, 20), 78.0, glow)
-	draw_rect(Rect2(GATE_POS.x - 58, GATE_POS.y - 54, 14, 96), Color(0.34, 0.23, 0.13))
-	draw_rect(Rect2(GATE_POS.x + 44, GATE_POS.y - 54, 14, 96), Color(0.34, 0.23, 0.13))
-	draw_rect(Rect2(GATE_POS.x - 64, GATE_POS.y - 62, 128, 14), Color(0.42, 0.29, 0.16))
-	for i in 4:
-		draw_rect(Rect2(GATE_POS.x - 42 + i * 22, GATE_POS.y - 40, 8, 76), Color(0.50, 0.36, 0.20))
-	draw_string(ThemeDB.fallback_font, GATE_POS + Vector2(-55, -74), "EXIT",
-		HORIZONTAL_ALIGNMENT_CENTER, 110, 22, Color(1.0, 0.95, 0.75))
+	var glow := Color(0.35, 0.95, 0.45, 0.34) if can_escape else Color(0.95, 0.85, 0.40, 0.18)
+	draw_circle(GATE_POS + Vector2(0, 10), 104.0, glow)
+	var gate_tex := Art.tex("environment/exit_gate.png")
+	if gate_tex:
+		var gs := 1.15
+		if shadow_tex:
+			var gw := 170.0 * gs
+			var gh := 42.0 * gs
+			draw_texture_rect(shadow_tex,
+				Rect2(GATE_POS + Vector2(4, 22) - Vector2(gw, gh) * 0.5, Vector2(gw, gh)),
+				false, Color(1, 1, 1, 0.45))
+		draw_texture_rect(gate_tex, Rect2(GATE_POS - Vector2(96, 153) * gs, Vector2(192, 176) * gs), false)
+	else:
+		draw_rect(Rect2(GATE_POS.x - 58, GATE_POS.y - 54, 14, 96), Color(0.34, 0.23, 0.13))
+		draw_rect(Rect2(GATE_POS.x + 44, GATE_POS.y - 54, 14, 96), Color(0.34, 0.23, 0.13))
+		draw_rect(Rect2(GATE_POS.x - 64, GATE_POS.y - 62, 128, 14), Color(0.42, 0.29, 0.16))
+		for i in 4:
+			draw_rect(Rect2(GATE_POS.x - 42 + i * 22, GATE_POS.y - 40, 8, 76), Color(0.50, 0.36, 0.20))
+
+	# Small wooden EXIT sign beside the gate (code-drawn label, original art).
+	var sign_pos := GATE_POS + Vector2(-158, 30)
+	draw_line(sign_pos + Vector2(36, 24), sign_pos + Vector2(36, 64), Color(0.34, 0.23, 0.12), 5.0)
+	var sign_edge := Color(0.42, 0.95, 0.45, 0.85) if can_escape else Color(0.95, 0.86, 0.52, 0.75)
+	draw_rect(Rect2(sign_pos, Vector2(76, 30)), Color(0.16, 0.20, 0.11, 0.92))
+	draw_rect(Rect2(sign_pos, Vector2(76, 30)), sign_edge, false, 2.0)
+	draw_string(ThemeDB.fallback_font, sign_pos + Vector2(8, 22), "EXIT",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.98, 1.0, 0.94))
+
+
+func _draw_prop(name: String, pos: Vector2, anchor: Vector2, scale: float) -> void:
+	var tex := Art.tex("environment/%s.png" % name)
+	if tex == null:
+		return
+	var shadow := Art.tex("characters/contact_shadow.png")
+	if shadow:
+		var sw := tex.get_width() * scale * 0.72
+		var sh := maxf(10.0, tex.get_height() * scale * 0.22)
+		draw_texture_rect(shadow,
+			Rect2(pos + Vector2(2, 4) - Vector2(sw, sh) * 0.5, Vector2(sw, sh)),
+			false, Color(1, 1, 1, 0.38))
+	var size := Vector2(tex.get_width(), tex.get_height()) * scale
+	draw_texture_rect(tex, Rect2(pos - anchor * scale, size), false)

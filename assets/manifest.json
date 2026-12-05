@@ -1,0 +1,1825 @@
+{
+  "version": "1.0.0",
+  "palette": {
+    "grass_light": "#66C94F",
+    "grass_base": "#48A73F",
+    "grass_deep": "#38622D",
+    "dirt_light": "#C79A5B",
+    "dirt_base": "#AA7A41",
+    "bark": "#7A5233",
+    "cream": "#F9DCA8",
+    "fur": "#6B4A36",
+    "fur_light": "#8A6247",
+    "leaf": "#7FAE4A",
+    "water": "#63BFC6",
+    "sky": "#95CAC0",
+    "amber": "#E3A33B",
+    "coral": "#D95B45",
+    "ink": "#26331F",
+    "paper": "#FFF4D6"
+  },
+  "texture": {
+    "format": "RGBA PNG",
+    "color_space": "sRGB",
+    "alpha": "straight"
+  },
+  "shadow": {
+    "path": "assets/pilot/characters/contact_shadow.png",
+    "mode": "separate",
+    "note": "Center on ground anchor; independent of animation bob. Scale to trunk, feet or item footprint."
+  },
+  "files": [
+    {
+      "path": "assets/pilot/characters/maxun_turnaround.png",
+      "pixel_size": [
+        1280,
+        400
+      ],
+      "anchor": [
+        160,
+        340
+      ],
+      "frame_grid": {
+        "columns": 4,
+        "rows": 1,
+        "cell_size": [
+          320,
+          400
+        ]
+      },
+      "row_order": [
+        "all_views"
+      ],
+      "fps": 0,
+      "tags": [
+        "character",
+        "model_sheet"
+      ],
+      "provenance": "programmatic vector",
+      "column_order": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ]
+    },
+    {
+      "path": "assets/pilot/characters/maxun_walk.png",
+      "pixel_size": [
+        960,
+        640
+      ],
+      "anchor": [
+        80,
+        150
+      ],
+      "frame_grid": {
+        "columns": 6,
+        "rows": 4,
+        "cell_size": [
+          160,
+          160
+        ]
+      },
+      "row_order": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "fps": 10,
+      "tags": [
+        "character",
+        "walk"
+      ],
+      "provenance": "programmatic vector",
+      "loop": true
+    },
+    {
+      "path": "assets/pilot/characters/maxun_sneak.png",
+      "pixel_size": [
+        640,
+        640
+      ],
+      "anchor": [
+        80,
+        150
+      ],
+      "frame_grid": {
+        "columns": 4,
+        "rows": 4,
+        "cell_size": [
+          160,
+          160
+        ]
+      },
+      "row_order": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "fps": 8,
+      "tags": [
+        "character",
+        "sneak"
+      ],
+      "provenance": "programmatic vector",
+      "loop": true
+    },
+    {
+      "path": "assets/pilot/characters/maxun_idle.png",
+      "pixel_size": [
+        320,
+        640
+      ],
+      "anchor": [
+        80,
+        150
+      ],
+      "frame_grid": {
+        "columns": 2,
+        "rows": 4,
+        "cell_size": [
+          160,
+          160
+        ]
+      },
+      "row_order": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "fps": 4,
+      "tags": [
+        "character",
+        "idle"
+      ],
+      "provenance": "programmatic vector",
+      "loop": true
+    },
+    {
+      "path": "assets/pilot/characters/ranger_turnaround.png",
+      "pixel_size": [
+        1280,
+        400
+      ],
+      "anchor": [
+        160,
+        340
+      ],
+      "frame_grid": {
+        "columns": 4,
+        "rows": 1,
+        "cell_size": [
+          320,
+          400
+        ]
+      },
+      "row_order": [
+        "all_views"
+      ],
+      "fps": 0,
+      "tags": [
+        "character",
+        "model_sheet"
+      ],
+      "provenance": "programmatic vector",
+      "column_order": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ]
+    },
+    {
+      "path": "assets/pilot/characters/ranger_walk.png",
+      "pixel_size": [
+        640,
+        640
+      ],
+      "anchor": [
+        80,
+        150
+      ],
+      "frame_grid": {
+        "columns": 4,
+        "rows": 4,
+        "cell_size": [
+          160,
+          160
+        ]
+      },
+      "row_order": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "fps": 10,
+      "tags": [
+        "character",
+        "walk"
+      ],
+      "provenance": "programmatic vector",
+      "loop": true
+    },
+    {
+      "path": "assets/pilot/characters/ranger_alert.png",
+      "pixel_size": [
+        320,
+        640
+      ],
+      "anchor": [
+        80,
+        150
+      ],
+      "frame_grid": {
+        "columns": 2,
+        "rows": 4,
+        "cell_size": [
+          160,
+          160
+        ]
+      },
+      "row_order": [
+        "down",
+        "left",
+        "right",
+        "up"
+      ],
+      "fps": 6,
+      "tags": [
+        "character",
+        "alert"
+      ],
+      "provenance": "programmatic vector",
+      "loop": true
+    },
+    {
+      "path": "assets/pilot/characters/contact_shadow.png",
+      "pixel_size": [
+        128,
+        48
+      ],
+      "anchor": [
+        64,
+        24
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          128,
+          48
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "effect",
+        "ground_shadow"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/grass_01.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "terrain",
+        "tile",
+        "seamless"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/grass_02.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "terrain",
+        "tile",
+        "seamless"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/grass_03.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "terrain",
+        "tile",
+        "seamless"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/path_straight_h.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "terrain",
+        "tile",
+        "dirt_overlay"
+      ],
+      "provenance": "programmatic vector",
+      "ports": [
+        "E",
+        "W"
+      ],
+      "centerline": 32,
+      "width": 38
+    },
+    {
+      "path": "assets/pilot/environment/path_straight_v.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "terrain",
+        "tile",
+        "dirt_overlay"
+      ],
+      "provenance": "programmatic vector",
+      "ports": [
+        "N",
+        "S"
+      ],
+      "centerline": 32,
+      "width": 38
+    },
+    {
+      "path": "assets/pilot/environment/path_corner_ne.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "terrain",
+        "tile",
+        "dirt_overlay"
+      ],
+      "provenance": "programmatic vector",
+      "ports": [
+        "N",
+        "E"
+      ],
+      "centerline": 32,
+      "width": 38
+    },
+    {
+      "path": "assets/pilot/environment/path_t_end.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "terrain",
+        "tile",
+        "dirt_overlay"
+      ],
+      "provenance": "programmatic vector",
+      "ports": [
+        "E",
+        "S",
+        "W"
+      ],
+      "centerline": 32,
+      "width": 38
+    },
+    {
+      "path": "assets/pilot/environment/path_end.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "terrain",
+        "tile",
+        "dirt_overlay"
+      ],
+      "provenance": "programmatic vector",
+      "ports": [
+        "N"
+      ],
+      "centerline": 32,
+      "width": 38
+    },
+    {
+      "path": "assets/pilot/environment/path_cross.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "terrain",
+        "tile",
+        "dirt_overlay"
+      ],
+      "provenance": "programmatic vector",
+      "ports": [
+        "N",
+        "E",
+        "S",
+        "W"
+      ],
+      "centerline": 32,
+      "width": 38
+    },
+    {
+      "path": "assets/pilot/environment/fence_h.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        56
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "fence",
+        "tile"
+      ],
+      "provenance": "programmatic vector",
+      "ports": [
+        "E",
+        "W"
+      ]
+    },
+    {
+      "path": "assets/pilot/environment/fence_v.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        56
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "fence",
+        "tile"
+      ],
+      "provenance": "programmatic vector",
+      "ports": [
+        "N",
+        "S"
+      ]
+    },
+    {
+      "path": "assets/pilot/environment/fence_corner.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        56
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "fence",
+        "tile"
+      ],
+      "provenance": "programmatic vector",
+      "ports": [
+        "S",
+        "W"
+      ]
+    },
+    {
+      "path": "assets/pilot/environment/tree_large.png",
+      "pixel_size": [
+        192,
+        192
+      ],
+      "anchor": [
+        96,
+        175
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          192,
+          192
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/bush_large.png",
+      "pixel_size": [
+        144,
+        128
+      ],
+      "anchor": [
+        72,
+        104
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          144,
+          128
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/rock_01.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        52
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/flowers_01.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        56
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/stump.png",
+      "pixel_size": [
+        72,
+        64
+      ],
+      "anchor": [
+        36,
+        54
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          72,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/log.png",
+      "pixel_size": [
+        128,
+        72
+      ],
+      "anchor": [
+        64,
+        57
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          128,
+          72
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/picnic_table.png",
+      "pixel_size": [
+        192,
+        128
+      ],
+      "anchor": [
+        96,
+        106
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          192,
+          128
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/basket.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        57
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/cooler.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        55
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/radio.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        53
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/bench.png",
+      "pixel_size": [
+        128,
+        96
+      ],
+      "anchor": [
+        64,
+        86
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          128,
+          96
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/lamp_post.png",
+      "pixel_size": [
+        64,
+        192
+      ],
+      "anchor": [
+        32,
+        167
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          192
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/park_sign.png",
+      "pixel_size": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        116
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          128,
+          128
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/exit_gate.png",
+      "pixel_size": [
+        192,
+        176
+      ],
+      "anchor": [
+        96,
+        153
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          192,
+          176
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/props/acorn.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        57
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "pickup",
+        "food"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/props/sandwich.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        57
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "pickup",
+        "food"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/props/apple.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        58
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "pickup",
+        "food"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/props/cake_slice.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        57
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "pickup",
+        "food"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/props/soda_can.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        56
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "pickup",
+        "food"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/props/chips_bag.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        57
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "pickup",
+        "food"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/props/picnic_basket.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        57
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "pickup",
+        "food"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/ui/joystick_base.png",
+      "pixel_size": [
+        224,
+        224
+      ],
+      "anchor": [
+        112,
+        112
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          224,
+          224
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "touch"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/ui/joystick_knob.png",
+      "pixel_size": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        48
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          96,
+          96
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "touch"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/ui/button_sneak.png",
+      "pixel_size": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        64
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          128,
+          128
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "touch",
+        "idle"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/ui/button_sneak_pressed.png",
+      "pixel_size": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        64
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          128,
+          128
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "touch",
+        "pressed"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/ui/button_interact.png",
+      "pixel_size": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        64
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          128,
+          128
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "touch",
+        "idle"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/ui/button_interact_pressed.png",
+      "pixel_size": [
+        128,
+        128
+      ],
+      "anchor": [
+        64,
+        64
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          128,
+          128
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "touch",
+        "pressed"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/ui/icon_acorn.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "icon"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/ui/icon_eye.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "icon"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/ui/icon_clock.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "icon"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/ui/icon_hand.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "icon"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/ui/icon_alert.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "icon"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/ui/panel_9slice.png",
+      "pixel_size": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        48
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          96,
+          96
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "nine_slice"
+      ],
+      "provenance": "programmatic vector",
+      "margins": {
+        "left": 28,
+        "top": 28,
+        "right": 28,
+        "bottom": 28
+      },
+      "pressed_treatment": null
+    },
+    {
+      "path": "assets/pilot/ui/button_9slice.png",
+      "pixel_size": [
+        96,
+        96
+      ],
+      "anchor": [
+        48,
+        48
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          96,
+          96
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "nine_slice"
+      ],
+      "provenance": "programmatic vector",
+      "margins": {
+        "left": 28,
+        "top": 28,
+        "right": 28,
+        "bottom": 28
+      },
+      "pressed_treatment": {
+        "modulate": "#EBC894",
+        "artwork_offset_px": [
+          0,
+          2
+        ],
+        "reflow_hit_target": false
+      }
+    },
+    {
+      "path": "assets/pilot/keyart/app_icon_1024.png",
+      "pixel_size": [
+        1024,
+        1024
+      ],
+      "anchor": [
+        512,
+        512
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          1024,
+          1024
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "keyart",
+        "opaque",
+        "app_icon"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/keyart/key_art_1920x1080.png",
+      "pixel_size": [
+        1920,
+        1080
+      ],
+      "anchor": [
+        960,
+        540
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          1920,
+          1080
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "keyart",
+        "opaque",
+        "marketing"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/contact_sheet.png",
+      "pixel_size": [
+        1568,
+        2032
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          1568,
+          2032
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "review_only"
+      ],
+      "provenance": "programmatic vector",
+      "layout": {
+        "columns": 4,
+        "backgrounds": [
+          "#56894C",
+          "#F7E6BE"
+        ],
+        "row_major_paths": [
+          "assets/pilot/characters/maxun_turnaround.png",
+          "assets/pilot/characters/maxun_walk.png",
+          "assets/pilot/characters/maxun_sneak.png",
+          "assets/pilot/characters/maxun_idle.png",
+          "assets/pilot/characters/ranger_turnaround.png",
+          "assets/pilot/characters/ranger_walk.png",
+          "assets/pilot/characters/ranger_alert.png",
+          "assets/pilot/characters/contact_shadow.png",
+          "assets/pilot/environment/grass_01.png",
+          "assets/pilot/environment/grass_02.png",
+          "assets/pilot/environment/grass_03.png",
+          "assets/pilot/environment/path_straight_h.png",
+          "assets/pilot/environment/path_straight_v.png",
+          "assets/pilot/environment/path_corner_ne.png",
+          "assets/pilot/environment/path_t_end.png",
+          "assets/pilot/environment/path_end.png",
+          "assets/pilot/environment/path_cross.png",
+          "assets/pilot/environment/fence_h.png",
+          "assets/pilot/environment/fence_v.png",
+          "assets/pilot/environment/fence_corner.png",
+          "assets/pilot/environment/tree_large.png",
+          "assets/pilot/environment/bush_large.png",
+          "assets/pilot/environment/rock_01.png",
+          "assets/pilot/environment/flowers_01.png",
+          "assets/pilot/environment/stump.png",
+          "assets/pilot/environment/log.png",
+          "assets/pilot/environment/picnic_table.png",
+          "assets/pilot/environment/basket.png",
+          "assets/pilot/environment/cooler.png",
+          "assets/pilot/environment/radio.png",
+          "assets/pilot/environment/bench.png",
+          "assets/pilot/environment/lamp_post.png",
+          "assets/pilot/environment/park_sign.png",
+          "assets/pilot/environment/exit_gate.png",
+          "assets/pilot/props/acorn.png",
+          "assets/pilot/props/sandwich.png",
+          "assets/pilot/props/apple.png",
+          "assets/pilot/props/cake_slice.png",
+          "assets/pilot/props/soda_can.png",
+          "assets/pilot/props/chips_bag.png",
+          "assets/pilot/props/picnic_basket.png",
+          "assets/pilot/ui/joystick_base.png",
+          "assets/pilot/ui/joystick_knob.png",
+          "assets/pilot/ui/button_sneak.png",
+          "assets/pilot/ui/button_sneak_pressed.png",
+          "assets/pilot/ui/button_interact.png",
+          "assets/pilot/ui/button_interact_pressed.png",
+          "assets/pilot/ui/icon_acorn.png",
+          "assets/pilot/ui/icon_eye.png",
+          "assets/pilot/ui/icon_clock.png",
+          "assets/pilot/ui/icon_hand.png",
+          "assets/pilot/ui/icon_alert.png",
+          "assets/pilot/ui/panel_9slice.png",
+          "assets/pilot/ui/button_9slice.png",
+          "assets/pilot/keyart/app_icon_1024.png",
+          "assets/pilot/keyart/key_art_1920x1080.png"
+        ]
+      }
+    }
+  ],
+  "licenses": {
+    "game_art": {
+      "provenance": "original programmatic artwork authored for Sneaky Maxun",
+      "details": "docs/ASSET_LICENSES.md"
+    },
+    "font": {
+      "name": "Fredoka",
+      "license": "SIL Open Font License 1.1",
+      "included": false,
+      "source": "https://github.com/google/fonts/tree/main/ofl/fredoka",
+      "license_url": "https://github.com/google/fonts/blob/main/ofl/fredoka/OFL.txt"
+    },
+    "render_tools": "docs/ASSET_LICENSES.md"
+  }
+}

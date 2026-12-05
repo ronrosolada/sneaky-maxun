@@ -1,0 +1,121 @@
+extends CanvasLayer
+## Trailhead / title screen using the Planie key art.
+## Pauses the world until the player taps, so the first frame is always the title card.
+
+var _tap_panel: Panel
+var _tap: Label
+var _t := 0.0
+var _started := false
+var _font: SystemFont
+
+
+func _ready() -> void:
+	layer = 30
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+	_font = SystemFont.new()
+	_font.font_names = PackedStringArray(["Roboto", "Noto Sans", "DejaVu Sans"])
+	_font.font_weight = 800
+
+	var root := Control.new()
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var bg := TextureRect.new()
+	bg.texture = Art.tex("keyart/key_art_1920x1080.png")
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var shade := ColorRect.new()
+	shade.color = Color(0.02, 0.05, 0.03, 0.30)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var title := _label(root, 66, 0.09, 0.24)
+	title.text = "SNEAKY MAXUN"
+	title.add_theme_color_override("font_color", Color(1.0, 0.97, 0.80))
+	title.add_theme_color_override("font_outline_color", Color(0.07, 0.11, 0.05, 0.98))
+	title.add_theme_constant_override("outline_size", 14)
+
+	var subtitle := _label(root, 23, 0.25, 0.31)
+	subtitle.text = "A quiet park. Six acorns. One way out."
+	subtitle.add_theme_color_override("font_color", Color(0.96, 0.97, 0.90))
+	subtitle.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.03, 0.96))
+	subtitle.add_theme_constant_override("outline_size", 9)
+
+	_tap_panel = Panel.new()
+	var tap_style := StyleBoxFlat.new()
+	tap_style.bg_color = Color(0.05, 0.09, 0.04, 0.80)
+	tap_style.border_color = Color(0.70, 0.92, 0.55, 0.82)
+	tap_style.set_border_width_all(2)
+	tap_style.set_corner_radius_all(18)
+	_tap_panel.add_theme_stylebox_override("panel", tap_style)
+	_tap_panel.anchor_left = 0.5
+	_tap_panel.anchor_right = 0.5
+	_tap_panel.anchor_top = 0.88
+	_tap_panel.anchor_bottom = 0.88
+	_tap_panel.offset_left = -150
+	_tap_panel.offset_right = 150
+	_tap_panel.offset_top = -30
+	_tap_panel.offset_bottom = 30
+	_tap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_tap_panel)
+
+	_tap = _label(_tap_panel, 28, 0.0, 1.0)
+	_tap.text = "TAP TO START"
+	_tap.add_theme_color_override("font_color", Color(1.0, 0.98, 0.86))
+	_tap.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.03, 0.96))
+	_tap.add_theme_constant_override("outline_size", 7)
+
+	get_tree().paused = true
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _tap_panel:
+		_tap_panel.modulate.a = 0.84 + 0.16 * sin(_t * 2.6)
+
+
+func _input(event: InputEvent) -> void:
+	if _started:
+		return
+	var go := false
+	if event is InputEventScreenTouch and event.pressed:
+		go = true
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		go = true
+	elif event is InputEventKey and event.pressed and not event.echo:
+		go = true
+	if go:
+		_start()
+
+
+func _start() -> void:
+	_started = true
+	get_tree().paused = false
+	queue_free()
+
+
+func _label(parent: Control, font_size: int, top: float, bottom: float) -> Label:
+	var l := Label.new()
+	if _font:
+		l.add_theme_font_override("font", _font)
+	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_constant_override("outline_size", 8)
+	l.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.03, 0.94))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.anchor_left = 0.0
+	l.anchor_right = 1.0
+	l.anchor_top = top
+	l.anchor_bottom = bottom
+	l.offset_left = 16
+	l.offset_right = -16
+	parent.add_child(l)
+	return l

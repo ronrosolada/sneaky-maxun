@@ -14,6 +14,7 @@ var wait_time := 0.0
 var facing := Vector2.RIGHT
 var seen := false
 var _last_distance := 9999.0
+var _sprite: AnimatedSprite2D
 
 
 func _ready() -> void:
@@ -29,11 +30,23 @@ func _ready() -> void:
 	add_child(shape)
 	rotation = facing.angle()
 
+	_sprite = AnimatedSprite2D.new()
+	_sprite.sprite_frames = Art.ranger_frames()
+	_sprite.centered = false
+	_sprite.scale = Vector2(0.82, 0.82)
+	_sprite.top_level = true
+	_sprite.z_as_relative = false
+	_sprite.z_index = 5
+	add_child(_sprite)
+	_sprite.global_position = global_position + Vector2(-66, -93)
+	_sprite.play("walk_down")
+
 
 func _physics_process(delta: float) -> void:
 	if Globals.phase in ["won", "caught"]:
 		seen = false
 		velocity = Vector2.ZERO
+		_update_sprite()
 		queue_redraw()
 		return
 
@@ -58,7 +71,25 @@ func _physics_process(delta: float) -> void:
 
 	rotation = facing.angle()
 	move_and_slide()
+	_update_sprite()
 	queue_redraw()
+
+
+func _update_sprite() -> void:
+	if _sprite == null:
+		return
+	_sprite.global_position = global_position + Vector2(-66, -93)
+	_sprite.rotation = 0.0
+	var dir := Art.dir_from(facing)
+	var state := "alert" if (seen or Globals.alert > 0.3) else "walk"
+	var anim := "%s_%s" % [state, dir]
+	if _sprite.animation != anim:
+		_sprite.play(anim)
+	if state == "walk" and velocity.length() < 5.0:
+		_sprite.pause()
+		_sprite.frame = 0
+	elif not _sprite.is_playing():
+		_sprite.play()
 
 
 func _patrol(delta: float) -> void:
@@ -101,7 +132,7 @@ func _can_see(player) -> bool:
 
 func _draw() -> void:
 	# Vision cone (local +X points along `facing` because the node is rotated).
-	var cone_color := Color(1.0, 0.85, 0.25, 0.16 + 0.22 * Globals.alert)
+	var cone_color := Color(1.0, 0.82, 0.22, 0.26 + 0.20 * Globals.alert)
 	var points := PackedVector2Array([Vector2.ZERO])
 	var steps := 18
 	for i in range(steps + 1):
@@ -112,14 +143,6 @@ func _draw() -> void:
 	var edge_color := Color(1.0, 0.88, 0.35, 0.35 + 0.25 * Globals.alert)
 	draw_line(Vector2.ZERO, points[1], edge_color, 2.0)
 	draw_line(Vector2.ZERO, points[points.size() - 1], edge_color, 2.0)
-
-	# Body.
-	draw_circle(Vector2(0, 4), 15.0, Color(0.10, 0.12, 0.10, 0.28))
-	draw_circle(Vector2.ZERO, 15.0, Color(0.20, 0.34, 0.52))
-	draw_circle(Vector2(6, 0), 9.0, Color(0.86, 0.72, 0.55))
-	# Ranger hat.
-	draw_rect(Rect2(1, -11, 14, 4), Color(0.12, 0.20, 0.30))
-	draw_rect(Rect2(3, -15, 9, 5), Color(0.16, 0.26, 0.38))
 
 	if Globals.alert > 0.01:
 		var arc_color := Color(1.0, 0.35, 0.20).lerp(Color(1.0, 0.85, 0.2), 1.0 - Globals.alert)
