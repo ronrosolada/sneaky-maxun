@@ -2,7 +2,7 @@
 
 A top-down stealth-adventure for **Android**, inspired by the *Sneaky Sasquatch* formula: a lovable forest creature sneaks around a park, steals snacks, hides in bushes and outwits the rangers.
 
-This is an original game. No art, code, audio, level data or characters are copied from *Sneaky Sasquatch*. The reference is the genre and the fantasy: sneak, scavenge, explore, get away with it.
+This is an original game. No art, code, audio, level data or characters are copied from *Sneaky Sasquatch*. The reference is the genre and the fantasy: sneak, scavenge, explore, get away with it. Not affiliated with or endorsed by Apple or RAC7.
 
 ![Sneaky Maxun on Android](docs/screenshots/android-sneak.png)
 
