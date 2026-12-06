@@ -443,8 +443,8 @@ func _draw() -> void:
 	# Underlay stays procedural so the path always reads even without art.
 	draw_polyline(path, Color(0.43, 0.34, 0.22), 58.0, true)
 	draw_polyline(path, Color(0.62, 0.50, 0.33), 48.0, true)
-	for p in path:
-		draw_circle(p, 37.0, Color(0.62, 0.50, 0.33))
+	# The smoothed polyline already joins continuously. Per-point disks would
+	# widen the track and stack translucent wash over its texture.
 
 	# The pack ships seamless path tiles; laying them along the same spine
 	# gives the track texture instead of a flat brown stroke.
@@ -487,8 +487,7 @@ func _draw() -> void:
 	draw_set_transform(tip, Vector2.DOWN.angle_to(back), Vector2.ONE)
 	draw_texture_rect(Art.tex("environment/path_t_end.png"), Rect2(-half, Vector2(64, 64)), false)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	for p in path:
-		draw_circle(p, 29.0, Color(0.65, 0.53, 0.35, 0.22))
+
 
 	# Walls / fences.
 	var fence_h := Art.tex("environment/fence_h.png")
