@@ -43,8 +43,8 @@ func _ready() -> void:
 	_sprite = AnimatedSprite2D.new()
 	_sprite.sprite_frames = Art.maxun_frames()
 	_sprite.centered = false
-	_sprite.position = Vector2(-68, -97.5)
-	_sprite.scale = Vector2(0.85, 0.85)
+	_sprite.scale = Vector2(SPRITE_BASE_SCALE, SPRITE_BASE_SCALE)
+	_sprite.position = Vector2(-80 * _sprite.scale.x, 38.5 - 160 * _sprite.scale.y)
 	_sprite.z_index = 1
 	add_child(_sprite)
 	_play_anim("idle_down")
@@ -67,8 +67,6 @@ func crouch_squash_scale() -> Vector2:
 
 
 func _physics_process(delta: float) -> void:
-	if _sprite != null:
-		_sprite.scale = crouch_squash_scale()
 	invuln = maxf(0.0, invuln - delta)
 	Globals.run_time += delta if Globals.phase in ["collect", "escape"] else 0.0
 
@@ -125,6 +123,9 @@ func _play_anim(anim: String) -> void:
 func _update_animation(input_vec: Vector2) -> void:
 	if _sprite == null:
 		return
+	# Apply the current stance after input/end-state handling, anchored at the feet.
+	_sprite.scale = crouch_squash_scale()
+	_sprite.position = Vector2(-80 * _sprite.scale.x, 38.5 - 160 * _sprite.scale.y)
 	var moving := input_vec.length() > 0.12
 	var dir := Art.dir_from(facing)
 	var state := "idle"

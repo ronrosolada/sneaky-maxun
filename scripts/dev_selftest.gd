@@ -246,12 +246,31 @@ func _run() -> void:
 	_check("crouch ring stroke is visible", ring_w >= 3.0, "width=%.1f" % ring_w)
 
 	# Crouch squash: sprite gets shorter and wider while sneaking, back to base when standing.
-	var squash_player: SneakyPlayer = SneakyPlayer.new()
-	squash_player.sneak = false
-	var standing_scale: Vector2 = squash_player.crouch_squash_scale()
-	squash_player.sneak = true
-	var crouch_scale: Vector2 = squash_player.crouch_squash_scale()
-	squash_player.free()
+	player.set_physics_process(false)
+	Globals.phase = "collect"
+	Globals.touch_move = Vector2.ZERO
+	Globals.touch_sneak = false
+	player._physics_process(0.0)
+	var standing_scale: Vector2 = player._sprite.scale
+	var standing_feet: Vector2 = player._sprite.position + Vector2(80, 160) * standing_scale
+	Globals.touch_sneak = true
+	player._physics_process(0.0)
+	var crouch_scale: Vector2 = player._sprite.scale
+	var crouch_feet: Vector2 = player._sprite.position + Vector2(80, 160) * crouch_scale
+	_check("crouch preserves sprite foot anchor", standing_feet.distance_to(crouch_feet) < 0.01, "%s -> %s" % [standing_feet, crouch_feet])
+	Globals.touch_sneak = false
+	player._physics_process(0.0)
+	_check("release resets visible stance immediately", player._sprite.scale == standing_scale)
+	for end_phase in ["won", "caught"]:
+		Globals.phase = "collect"
+		Globals.touch_sneak = true
+		player._physics_process(0.0)
+		Globals.phase = end_phase
+		player._physics_process(0.0)
+		_check("%s resets visible stance immediately" % end_phase, player._sprite.scale == standing_scale)
+	Globals.touch_sneak = false
+	Globals.phase = saved_phase
+	player.set_physics_process(true)
 	_check("sneak squashes sprite shorter", crouch_scale.y < standing_scale.y, "stand=%s crouch=%s" % [standing_scale, crouch_scale])
 	_check("sneak squash widens sprite", crouch_scale.x > standing_scale.x, "stand=%s crouch=%s" % [standing_scale, crouch_scale])
 
