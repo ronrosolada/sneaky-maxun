@@ -151,15 +151,16 @@ func _make_ground_detail() -> void:
 	_grass_tiles.clear()
 	var trng := RandomNumberGenerator.new()
 	trng.seed = 7719
-	var cols := int(WORLD.size.x / 64.0)
-	var rows := int(WORLD.size.y / 64.0)
-	for i in 190:
+	# Roughly one variant patch per 12k px^2 of lawn. The old fixed 190 left the
+	# 64px base tile's facet joins clearly visible between them.
+	var area := WORLD.size.x * WORLD.size.y
+	for i in int(area / 12000.0):
 		_grass_tiles.append({
 			"pos": Vector2(
 				trng.randf_range(60.0, WORLD.size.x - 60.0),
 				trng.randf_range(60.0, WORLD.size.y - 60.0)),
 			"which": trng.randi_range(0, 1),
-			"size": trng.randf_range(0.85, 1.9),
+			"size": trng.randf_range(0.7, 1.7),
 			"rot": trng.randf_range(-PI, PI),
 		})
 
@@ -335,11 +336,19 @@ func _draw() -> void:
 	var grass := Art.tex("environment/grass_01.png")
 	if grass:
 		draw_texture_rect(grass, Rect2(Vector2.ZERO, WORLD.size), true)
-		# A second pass at 3x scale and an odd angle suppresses the 64px grid
-		# rhythm that makes the lawn read as tiles rather than turf.
-		var wide := Rect2(-Vector2(220, 220), WORLD.size + Vector2(440, 440))
-		draw_set_transform(Vector2.ZERO, 0.11, Vector2(2.7, 2.7))
-		draw_texture_rect(grass, wide, true, Color(1, 1, 1, 0.55))
+		# Overlay passes break up the 64px tile rhythm. A single 2.7x pass just
+		# magnified the tile's own polygon facets into big flat patches, so use a
+		# few incommensurate scales at low alpha instead: the eye reads organic
+		# mottling rather than enlargened artwork.
+		var wide := Rect2(-Vector2(260, 260), WORLD.size + Vector2(520, 520))
+		for layer in [
+			{"rot": 0.11, "scale": 1.7, "alpha": 0.26},
+			{"rot": -0.23, "scale": 2.3, "alpha": 0.20},
+			{"rot": 0.41, "scale": 3.1, "alpha": 0.14},
+		]:
+			draw_set_transform(Vector2.ZERO, float(layer["rot"]),
+				Vector2.ONE * float(layer["scale"]))
+			draw_texture_rect(grass, wide, true, Color(1, 1, 1, float(layer["alpha"])))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		# Slight darkening keeps the bright park green from fighting the path.
 		draw_rect(Rect2(Vector2.ZERO, WORLD.size), Color(0.08, 0.16, 0.06, 0.10))
@@ -355,7 +364,10 @@ func _draw() -> void:
 			var gs := float(t["size"]) * 64.0
 			var gpos: Vector2 = t["pos"]
 			draw_set_transform(gpos, float(t["rot"]), Vector2.ONE)
-			draw_texture_rect(gt, Rect2(Vector2(-gs, -gs) * 0.5, Vector2(gs, gs)), false)
+			# Slightly translucent so the base tile's fine detail shows through
+			# these bigger patches; full alpha makes the ground read flat.
+			draw_texture_rect(gt, Rect2(Vector2(-gs, -gs) * 0.5, Vector2(gs, gs)),
+				false, Color(1, 1, 1, 0.72))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	# Mown stripes.
