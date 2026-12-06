@@ -15,21 +15,28 @@ const CUES := {
 	"escape": "res://assets/audio/escape.wav",
 }
 
-## Guards against the same cue machine-gunning in one frame (an alert that
-## oscillates around its threshold would otherwise buzz).
-const RETRIGGER_GAP := 0.09
+## Per-cue suppression window, in seconds. Only cues that can oscillate around
+## a threshold need one: an alert hovering at 0.45 would otherwise buzz. A
+## pickup is a one-shot bell and must restart immediately instead of being
+## dropped, so it has no window at all.
+const RETRIGGER_GAP := {
+	"alert": 0.09,
+}
 
 var _players := {}
 var _last_played := {}
 
 
-func play(cue: String, pitch := 1.0, volume_db := -4.0) -> void:
+## Returns true when the cue actually started, false when it was suppressed or
+## unknown. Callers may ignore it; tests use it to prove the difference.
+func play(cue: String, pitch := 1.0, volume_db := -4.0) -> bool:
 	if not CUES.has(cue):
-		return
+		return false
 	var now := Time.get_ticks_msec() / 1000.0
+	var gap: float = RETRIGGER_GAP.get(cue, 0.0)
 	var last: float = _last_played.get(cue, -1.0)
-	if now - last < RETRIGGER_GAP:
-		return
+	if now - last < gap:
+		return false
 	_last_played[cue] = now
 	var player: AudioStreamPlayer = _players.get(cue)
 	if player == null:
@@ -40,6 +47,7 @@ func play(cue: String, pitch := 1.0, volume_db := -4.0) -> void:
 		_players[cue] = player
 	player.pitch_scale = clampf(pitch, 0.5, 2.0)
 	player.play()
+	return true
 
 
 ## Clear the retrigger memory: after a respawn the first cue must be free to play.

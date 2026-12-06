@@ -811,6 +811,18 @@ func _run() -> void:
 	Globals.alert = 0.0
 	game._process(0.016)
 	_check("a rising alert is announced", alert_heard, "playing=%s" % str(alert_heard))
+	# Suppression is per cue and only for cues that can oscillate: a bell must
+	# restart on a fast second pickup, while an alert buzzing at its threshold
+	# must not retrigger within its window.
+	game._sfx.reset()
+	var first_pickup: bool = game._sfx.play("pickup")
+	var second_pickup: bool = game._sfx.play("pickup")
+	game._sfx.reset()
+	var first_alert: bool = game._sfx.play("alert")
+	var second_alert: bool = game._sfx.play("alert")
+	_check("a fast second pickup restarts but an alert does not buzz",
+		first_pickup and second_pickup and first_alert and not second_alert,
+		"pickup=%s/%s alert=%s/%s" % [first_pickup, second_pickup, first_alert, second_alert])
 	# An open gate must look open: same sprite in both states was the bug.
 	var shut_img: Image = Art.tex(game.gate_texture_path(false)).get_image()
 	var open_img: Image = Art.tex(game.gate_texture_path(true)).get_image()
