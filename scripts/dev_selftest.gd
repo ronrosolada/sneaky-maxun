@@ -318,6 +318,14 @@ func _run() -> void:
 	touch_probe.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 	_check("focus loss clears touch input", Globals.touch_move == Vector2.ZERO and not Globals.touch_sneak and not Globals.touch_interact)
 	_check("focus loss releases finger ownership", touch_probe._joy_index == -1 and touch_probe._sneak_index == -1)
+	touch_probe._joy_index = 5
+	touch_probe._sneak_index = 6
+	Globals.touch_move = Vector2.LEFT
+	Globals.touch_sneak = true
+	Globals.touch_interact = true
+	touch_probe.notification(NOTIFICATION_APPLICATION_PAUSED)
+	_check("app pause clears touch input", Globals.touch_move == Vector2.ZERO and not Globals.touch_sneak and not Globals.touch_interact)
+	_check("app pause releases finger ownership", touch_probe._joy_index == -1 and touch_probe._sneak_index == -1)
 	touch_probe.queue_free()
 
 	# Detection capsule should hug its contents and leave status text unobscured.
