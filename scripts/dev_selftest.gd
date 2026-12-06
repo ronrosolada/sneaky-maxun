@@ -244,8 +244,10 @@ func _run() -> void:
 		_check("%s message text fits label" % phase, label.get_minimum_size().x <= inner.size.x and label.get_minimum_size().y <= inner.size.y)
 		# The panel splits outcome from instruction: one line each, never both in
 		# the headline, or the type hierarchy collapses again.
-		if phase != "escape":
-			_check("%s headline holds only the outcome" % phase, not label.text.contains("\n"), "text=%s" % label.text)
+		_check("%s headline holds only the outcome" % phase, not label.text.contains("\n"), "text=%s" % label.text)
+		_check("%s card labels drop the world outline" % phase, label.get_theme_constant("outline_size") == 0 and hud._message_body.get_theme_constant("outline_size") == 0)
+		if phase == "escape":
+			_check("escape detail drops to the body", hud._message_body.visible and hud._message_body.text != "", hud._message_body.text)
 		var body: Label = hud._message_body
 		_check("%s body respects panel padding" % phase, inner.encloses(body.get_rect()))
 		_check("%s body text fits label" % phase, body.get_minimum_size().x <= inner.size.x and body.get_minimum_size().y <= inner.size.y)
@@ -505,6 +507,10 @@ func _run() -> void:
 		"lit=%d warm=%d" % [park_src.count("'url(#canopy_lit)'"), park_src.count("'url(#canopy_warm)'")])
 	_check("canopy accent leaves are softened", park_src.contains("o=.65"))
 	# A prop shadow is laid down by _draw_shadow; a second pass doubles it into a halo.
+	# Tiling repeats the strip at its native size, which clips the cross-wall ramp
+	# to a hard edge; stretching a flat axis is both seamless and correctly sized.
+	var fence_body := game_src.substr(game_src.find("func _draw_fence_shadow"), 1200)
+	_check("fence band stretches instead of tiling", not fence_body.contains(", true,"), "tiled=%s" % fence_body.contains(", true,"))
 	_check("prop shadow is drawn once", not game_src.contains("draw_texture_rect(shadow,"))
 	_check("fence shadow draws the flat strips",
 		game_src.contains('Art.tex("characters/fence_shadow_h.png")') and game_src.contains('Art.tex("characters/fence_shadow_v.png")'))

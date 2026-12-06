@@ -159,7 +159,7 @@ func _ready() -> void:
 	_message_panel.offset_top = -120
 	_message_panel.offset_bottom = 120
 
-	_message = _label(_message_panel, Vector2.ZERO, 40, HEADLINE_INK)
+	_message = _label(_message_panel, Vector2.ZERO, 40, HEADLINE_INK, false)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Panel (unlike PanelContainer) does not apply StyleBox content margins.
 	_message.offset_left = 48
@@ -169,7 +169,7 @@ func _ready() -> void:
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	# The outcome lands first, the next action reads second.
-	_message_body = _label(_message_panel, Vector2.ZERO, 24, BODY_INK)
+	_message_body = _label(_message_panel, Vector2.ZERO, 24, BODY_INK, false)
 	_message_body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_message_body.offset_left = 48
 	_message_body.offset_right = -48
@@ -223,12 +223,15 @@ func _icon(parent: Control, path: String, pos: Vector2, size: float) -> TextureR
 	return tr
 
 
-func _label(parent: Control, pos: Vector2, size: int, color: Color) -> Label:
+func _label(parent: Control, pos: Vector2, size: int, color: Color, outline := true) -> Label:
 	var l := Label.new()
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
-	l.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.04, 0.92))
-	l.add_theme_constant_override("outline_size", 6)
+	# World labels sit over scenery and need a dark outline to stay legible; card
+	# labels sit on paper, where the same outline would smear dark ink.
+	if outline:
+		l.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.04, 0.92))
+		l.add_theme_constant_override("outline_size", 6)
 	l.position = pos
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
@@ -327,10 +330,13 @@ func _process(delta: float) -> void:
 	elif Globals.message != "":
 		_message.visible = true
 		_message_panel.visible = true
-		_message.text = Globals.message
+		# A two-line banner would overflow the headline band, so the first line
+		# takes the headline and the rest drops to the body.
+		var lines := Globals.message.split("\n")
+		_message.text = lines[0]
 		_message.add_theme_color_override("font_color", HEADLINE_INK)
-		_message_body.visible = false
-		_message_body.text = ""
+		_message_body.visible = lines.size() > 1
+		_message_body.text = "\n".join(lines.slice(1))
 	else:
 		_message.visible = false
 		_message_body.visible = false

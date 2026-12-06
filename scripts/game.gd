@@ -753,22 +753,22 @@ func furniture_shadow_opacity() -> Vector2:
 
 
 # Soft contact band along a fence run. The strip is a gradient across its width
-# and flat along the run, so tiling it never repeats a visible seam.
+# and flat along the run, so it can be stretched to any wall length: stretching
+# a flat axis changes nothing, while tiling would repeat the strip at its native
+# size and clip the cross-wall ramp to a hard edge.
 func _draw_fence_shadow(rect: Rect2) -> void:
-	# Tiled along the wall, so the strip must be flat along that axis: a radial
-	# blob repeats its bright seams every texture width and reads as banding.
 	if rect.size.x > rect.size.y:
 		var htex := Art.tex("characters/fence_shadow_h.png")
 		if htex != null:
 			var w := rect.size.x + 24.0
-			draw_texture_rect(htex, Rect2(rect.position.x - 12.0, rect.position.y + 24.0, w, 26.0), true, Color(1, 1, 1, 0.34))
-			draw_texture_rect(htex, Rect2(rect.position.x - 12.0, rect.position.y + 30.0, w, 16.0), true, Color(1, 1, 1, 0.22))
+			draw_texture_rect(htex, Rect2(rect.position.x - 12.0, rect.position.y + 24.0, w, 26.0), false, Color(1, 1, 1, 0.34))
+			draw_texture_rect(htex, Rect2(rect.position.x - 12.0, rect.position.y + 30.0, w, 16.0), false, Color(1, 1, 1, 0.22))
 	else:
 		var vtex := Art.tex("characters/fence_shadow_v.png")
 		if vtex != null:
 			var h := rect.size.y + 24.0
-			draw_texture_rect(vtex, Rect2(rect.position.x + rect.size.x * 0.5 - 2.0, rect.position.y - 12.0, 20.0, h), true, Color(1, 1, 1, 0.30))
-			draw_texture_rect(vtex, Rect2(rect.position.x + rect.size.x * 0.5 + 2.0, rect.position.y - 12.0, 12.0, h), true, Color(1, 1, 1, 0.20))
+			draw_texture_rect(vtex, Rect2(rect.position.x + rect.size.x * 0.5 - 2.0, rect.position.y - 12.0, 20.0, h), false, Color(1, 1, 1, 0.30))
+			draw_texture_rect(vtex, Rect2(rect.position.x + rect.size.x * 0.5 + 2.0, rect.position.y - 12.0, 12.0, h), false, Color(1, 1, 1, 0.20))
 
 
 func _draw_shadow(tex: Texture2D, centre: Vector2, w: float, h: float, passes: int, furniture := false) -> void:
