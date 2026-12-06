@@ -24,6 +24,9 @@ const FLOWER_SCALE := 0.52
 const PICNIC_PATCH_POS := Vector2(1680, 1200)
 const PlayerScript := preload("res://scripts/player.gd")
 const GuardScript := preload("res://scripts/guard.gd")
+
+## Where the first ranger stands; the --conecheck pose is measured from here.
+var _guard_a_mark := Vector2.ZERO
 const AcornScript := preload("res://scripts/acorn.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const TouchScript := preload("res://scripts/touch_controls.gd")
@@ -413,12 +416,20 @@ func _spawn_player() -> void:
 			_forced_alert = clampf(arg.trim_prefix("--alert=").to_float(), 0.0, 0.99)
 		if arg == "--freeze":
 			Globals.debug_freeze = true
+		if arg == "--conecheck":
+			Globals.debug_conecheck = true
+			Globals.debug_freeze = true
 		if arg.begins_with("--acorns="):
 			Globals.acorns = clampi(arg.trim_prefix("--acorns=").to_int(), 0, ACORN_TOTAL)
 		if arg.begins_with("--player="):
 			var parts: PackedStringArray = arg.trim_prefix("--player=").split(",")
 			if parts.size() == 2:
 				player.global_position = Vector2(float(parts[0]), float(parts[1]))
+
+	if Globals.debug_conecheck:
+		# Fixed stance: ranger on his mark looking down, Maxun 150px inside the
+		# wedge. Same pose every run, so the fill can be diffed honestly.
+		player.global_position = _guard_a_mark + Vector2(0, 150)
 
 	# Trees nearer the camera than Maxun repaint above him, so trunks occlude
 	# the character instead of the character sliding over the canopy.
@@ -434,6 +445,7 @@ func _spawn_guards() -> void:
 	guard_a.waypoints = [Vector2(700, 900), Vector2(1060, 900), Vector2(1060, 600), Vector2(700, 600)]
 	guard_a.position = guard_a.waypoints[0]
 	add_child(guard_a)
+	_guard_a_mark = guard_a.position
 
 	var guard_b := GuardScript.new()
 	guard_b.waypoints = [Vector2(1550, 760), Vector2(2000, 760), Vector2(2000, 380), Vector2(1550, 380)]

@@ -22,6 +22,9 @@ var run_time := 0.0
 ## Patrol walks on accumulated frame time, so without this every screenshot is a
 ## different moment and before/after comparisons are meaningless.
 var debug_freeze := false
+## Capture hook: stand Maxun inside the ranger's wedge so the cone fill can be
+## judged and A/B'd on a fixed pose.
+var debug_conecheck := false
 
 
 func reset() -> void:

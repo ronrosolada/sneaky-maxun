@@ -57,6 +57,12 @@ func _physics_process(delta: float) -> void:
 
 	if Globals.debug_freeze:
 		# Reproducible captures: same spot, same facing, calm cone.
+		if Globals.debug_conecheck:
+			facing = Vector2.DOWN
+			# The freeze returns before the awareness pass, so _last_distance
+			# would stay 9999 and the fill would sit at its 15% floor. Pin it to
+			# the pose's real distance so the wedge is judged at full strength.
+			_last_distance = 150.0
 		global_position = _spawn_pos
 		velocity = Vector2.ZERO
 		seen = false
@@ -168,6 +174,17 @@ func vision_opacity() -> Vector2:
 	return Vector2(lerpf(0.13, 0.33, urgency), lerpf(0.16, 0.42, urgency))
 
 
+## Radial falloff for the cone fill, sampled at each band's middle and reaching
+## almost zero at VIEW_RANGE. A straight linear ramp left a visible seam where
+## one band ended and the next began; this curve is smooth and dies out at the
+## far edge, so the wedge fades into the lawn instead of stopping.
+static func cone_band_falloff(band: int, bands: int) -> float:
+	if bands <= 0:
+		return 0.0
+	var t := (float(band) + 0.5) / float(bands)
+	return pow(1.0 - clampf(t, 0.0, 1.0), 1.35)
+
+
 ## Alpha and width of the cone's edge ray. A flat single line disappeared on
 ## bright grass; contrast has to grow with the threat the player is under.
 func cone_edge_ink(urgency: float) -> Vector2:
@@ -208,7 +225,7 @@ func _draw() -> void:
 	# Drawn as radial bands that fade outward: a flat-filled wedge read as a
 	# solid yellow slab covering the park, while light should thin with range.
 	var steps := 20
-	var bands := 7
+	var bands := 10
 	# Match the real detection arc: crouching narrows it in _can_see, so the
 	# drawn wedge has to narrow with it or the outer edges lie.
 	var half := drawn_half_angle()
@@ -216,7 +233,7 @@ func _draw() -> void:
 	for b in range(bands):
 		var near := VIEW_RANGE * float(b) / float(bands)
 		var far := VIEW_RANGE * float(b + 1) / float(bands)
-		var a_here := base_alpha * (1.0 - float(b) / float(bands) * 0.78)
+		var a_here := base_alpha * cone_band_falloff(b, bands)
 		var poly := PackedVector2Array([
 			Vector2(cos(-half), sin(-half)) * near,
 			Vector2(cos(half), sin(half)) * near,

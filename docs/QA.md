@@ -263,3 +263,26 @@ It prints the changed-pixel count, the peak per-channel delta and the largest
 40px hotspots, and writes a BEFORE/AFTER crop around the biggest one. Exit 2
 means the two images are different sizes - one was captured without
 `--fixed-fps 60 --freeze`. Its own tests: `python3 tools/test_art_diff.py`.
+
+## Judging the vision cone on a fixed pose
+
+The default `--freeze` park leaves Maxun far from the ranger, where the cone is
+deliberately thinned to 15% of its strength. To review the wedge itself, use the
+fixed stance: ranger on his mark looking down, Maxun 150px inside the cone,
+`_last_distance` pinned to the pose distance.
+
+```
+timeout 240 xvfb-run -a -s "-screen 0 1400x1000x24" godot --path . \
+  --rendering-driver opengl3 --resolution 1280x854 --fixed-fps 60 \
+  -- --capture=build/offscreen/cone.png --acorns=3 --conecheck
+```
+
+Two runs are byte-identical, so a fill/alpha change can be diffed against a
+re-render of the old value.
+
+**Open defect (measured 2026-12-07):** with the fill forced loud (red, alpha
+0.65) only **11,566 px** change, where the wedge's own geometry implies roughly
+35,000 px at this resolution — most of the sculpted wedge is not reaching the
+frame. Raising the calm alpha from 0.13 to 0.30 moved only **27 px** past the
+8/255 diff threshold (peak 20/255). Alpha is therefore not the lever Planie
+asked for; the draw area itself has to be fixed first.

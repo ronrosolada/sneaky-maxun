@@ -656,6 +656,32 @@ func _run() -> void:
 	Globals.alert = 2.0
 	_check("excess alert clamps urgent cue", cue_guard.vision_opacity().is_equal_approx(urgent_cue))
 	_check("urgent guard warning retains contrast", is_equal_approx(urgent_cue.x, 0.33) and is_equal_approx(urgent_cue.y, 0.42))
+	# Planie asked for a cone that fades radially into the lawn. Pin the SHAPE
+	# of that fade, not just the peak: strictly decreasing, still solid near
+	# the ranger, and effectively gone by the far edge.
+	var fade_near: float = cue_guard.cone_band_falloff(0, 10)
+	var fade_far: float = cue_guard.cone_band_falloff(9, 10)
+	var fade_monotonic := true
+	for band in range(1, 10):
+		if cue_guard.cone_band_falloff(band, 10) >= cue_guard.cone_band_falloff(band - 1, 10):
+			fade_monotonic = false
+	_check("cone fill fades monotonically to the far edge",
+		fade_monotonic and fade_near > 0.85 and fade_far < 0.06,
+		"near=%.3f far=%.3f" % [fade_near, fade_far])
+	# Smoothness, not just monotonicity: a straight ramp also decreases, but all
+	# its steps are EQUAL, which is the flat-band seam Planie flagged. A curved
+	# falloff steps big near the ranger and ever smaller toward the edge.
+	var steps_shrink := true
+	var previous_step := 100.0
+	for band in range(1, 10):
+		var step: float = cue_guard.cone_band_falloff(band - 1, 10) - cue_guard.cone_band_falloff(band, 10)
+		if step >= previous_step - 0.000001:
+			steps_shrink = false
+		previous_step = step
+	_check("cone fill falloff is curved, not a linear ramp", steps_shrink,
+		"last_step=%.4f" % previous_step)
+	_check("cone fill falloff survives a degenerate band count",
+		is_equal_approx(cue_guard.cone_band_falloff(0, 0), 0.0))
 	_check("cue urgency preserves cone geometry", is_equal_approx(calm_angle, cue_guard.drawn_half_angle()))
 	Globals.alert = saved_alert
 
