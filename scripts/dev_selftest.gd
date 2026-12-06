@@ -58,6 +58,19 @@ func _run() -> void:
 	_check("bush cover active", game.is_in_bush(acorns[0].global_position))
 	_check("open ground is not cover", not game.is_in_bush(Vector2(720, 1160)))
 
+	# The gate has to refuse an early visit. Without this pin, deleting the acorn
+	# check makes the run winnable in five seconds and every other check still
+	# passes, because they all collect first.
+	Globals.acorns = 0
+	Globals.phase = "collect"
+	player.invuln = 999.0
+	player.global_position = game.GATE_POS
+	for i in 8:
+		await get_tree().physics_frame
+	_check("a shut gate refuses to end the run", Globals.phase != "won", "phase=%s" % Globals.phase)
+	player.global_position = Vector2(720, 1160)
+	await get_tree().physics_frame
+
 	# Collect every acorn by walking the body onto it.
 	player.invuln = 999.0
 	for acorn in acorns:
@@ -70,9 +83,9 @@ func _run() -> void:
 	_check("escape phase armed", Globals.phase == "escape", "phase=%s" % Globals.phase)
 
 	# Gate entry should win.
-	player.global_position = Vector2(2070, 175)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
+	player.global_position = game.GATE_POS
+	for i in 8:
+		await get_tree().physics_frame
 	_check("gate completes the run", Globals.phase == "won", "phase=%s" % Globals.phase)
 
 	# Reset to escape, stand in a guard's sight line, and let the meter fill.
