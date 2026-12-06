@@ -150,7 +150,9 @@ func _can_see(player) -> bool:
 ## Calm patrols stay subtle; exposure restores the stronger warning treatment.
 func vision_opacity() -> Vector2:
 	var urgency := clampf(Globals.alert, 0.0, 1.0)
-	return Vector2(lerpf(0.065, 0.33, urgency), lerpf(0.12, 0.42, urgency))
+	# The calm floor has to be visible on sunlit grass: the player must be able to
+	# read where a relaxed ranger can see without the cone shouting.
+	return Vector2(lerpf(0.13, 0.33, urgency), lerpf(0.16, 0.42, urgency))
 
 
 ## Alpha and width of the cone's edge ray. A flat single line disappeared on

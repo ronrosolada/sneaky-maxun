@@ -326,9 +326,11 @@ func _run() -> void:
 	var calm_angle: float = cue_guard.drawn_half_angle()
 	Globals.alert = 1.0
 	var urgent_cue: Vector2 = cue_guard.vision_opacity()
-	_check("calm guard overlay stays subtle but visible", calm_cue.x > 0.04 and calm_cue.x <= 0.07 and calm_cue.y > 0.08 and calm_cue.y <= 0.13)
+	_check("calm guard overlay stays subtle but visible", calm_cue.is_equal_approx(Vector2(0.13, 0.16)),
+		"calm=%s" % str(calm_cue))
 	Globals.alert = 0.5
-	_check("mid-alert cue follows intended blend", cue_guard.vision_opacity().is_equal_approx(Vector2(0.1975, 0.27)))
+	_check("mid-alert cue follows intended blend", cue_guard.vision_opacity().is_equal_approx(Vector2(0.23, 0.29)),
+		"mid=%s" % str(cue_guard.vision_opacity()))
 	Globals.alert = -1.0
 	_check("negative alert clamps calm cue", cue_guard.vision_opacity().is_equal_approx(calm_cue))
 	Globals.alert = 2.0
@@ -575,6 +577,20 @@ func _run() -> void:
 		verge_distinct[snappedf(v, 0.01)] = true
 	_check("path verge breaks up into runs", verge_min == 0.0 and verge_max > 0.9 and verge_distinct.size() >= 20,
 		"min=%.2f max=%.2f distinct=%d" % [verge_min, verge_max, verge_distinct.size()])
+	# Whatever the ray does, the fill alone must still show where a calm ranger
+	# can see: raising urgency has to keep brightening it, never dim it.
+	var prev: float = 0.0
+	var rising := true
+	for u in [0.0, 0.5, 1.0]:
+		Globals.alert = u
+		var fill: float = guard.vision_opacity().x
+		if u == 0.0 and fill < 0.12:
+			rising = false
+		if fill < prev:
+			rising = false
+		prev = fill
+	Globals.alert = 0.0
+	_check("calm cone fill stays readable", rising, "calm=%.3f" % guard.vision_opacity().x)
 	# A calm cone still has to be visible, so the sight ray thins with range
 	# rather than switching off; at full exposure the near end stays strong.
 	_check("cone sight ray thins with range", guard.cone_ray_alpha(0.0, 0.0) > 0.03
