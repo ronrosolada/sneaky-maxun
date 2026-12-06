@@ -73,7 +73,8 @@ func apply_phase_state(want: String) -> void:
 			# Real capture sets this timer; leaving it at 0 respawns on frame one.
 			_catch_player()
 		"escape":
-			Globals.acorns = ACORN_TOTAL
+			# The collection handler increments once before arming the gate.
+			Globals.acorns = ACORN_TOTAL - 1
 			_on_acorn_collected(null)
 
 

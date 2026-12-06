@@ -236,7 +236,7 @@ func _run() -> void:
 	game.apply_phase_state("escape")
 	for i in 60:
 		await get_tree().process_frame
-	_check("phase override escape holds", Globals.phase == "escape" and Globals.acorns >= 6, "phase=%s acorns=%d" % [Globals.phase, Globals.acorns])
+	_check("phase override escape holds", Globals.phase == "escape" and Globals.acorns == 6, "phase=%s acorns=%d" % [Globals.phase, Globals.acorns])
 	_check("phase override escape message set", Globals.message == escape_message, "message=%s" % Globals.message)
 
 	# Crouch cue must be visible: ring clears the 88 px body and is thick enough.
