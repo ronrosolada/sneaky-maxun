@@ -186,5 +186,20 @@ func _run() -> void:
 	_check("basket shadow touches opaque base", game.prop_shadow_offset("basket", Vector2(32, 60), 0.9).is_equal_approx(Vector2(2, -1.8)))
 	_check("other prop shadows unchanged", game.prop_shadow_offset("radio", Vector2(32, 57), 0.5) == Vector2(2, 4))
 
+	for furniture_name in ["picnic_table", "bench"]:
+		var anchor := Vector2(96, 110) if furniture_name == "picnic_table" else Vector2(64, 93)
+		var tex: Texture2D = Art.tex("environment/%s.png" % furniture_name)
+		var image := tex.get_image()
+		var centre: Vector2 = anchor + game.prop_shadow_offset(furniture_name, anchor, 1.0)
+		var core: PackedVector2Array = game.furniture_shadow_core(tex.get_width() * 0.72, tex.get_height() * 0.22)
+		var left_contact := false
+		var right_contact := false
+		for y in range(image.get_height()):
+			for x in range(image.get_width()):
+				if image.get_pixel(x, y).a >= 0.5 and Geometry2D.is_point_in_polygon(Vector2(x, y) - centre, core):
+					left_contact = left_contact or x < anchor.x
+					right_contact = right_contact or x > anchor.x
+		_check("%s shadow overlaps feet on both sides" % furniture_name, left_contact and right_contact)
+
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)

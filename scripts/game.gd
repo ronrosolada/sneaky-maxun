@@ -683,15 +683,31 @@ func _point_along(points: PackedVector2Array, dist: float) -> Vector2:
 
 ## Heavy contact shadow: the pack texture is weak, so stack passes plus a
 ## procedural dark core so props read as sitting on the grass, not pasted on.
-func _draw_shadow(tex: Texture2D, centre: Vector2, w: float, h: float, passes: int) -> void:
+func furniture_shadow_core(w: float, h: float) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	for i in range(32):
+		var angle := TAU * float(i) / 32.0
+		points.append(Vector2(cos(angle) * w, sin(angle) * h) * 0.46)
+	return points
+
+
+func _draw_shadow(tex: Texture2D, centre: Vector2, w: float, h: float, passes: int, furniture := false) -> void:
 	var rect := Rect2(centre - Vector2(w, h) * 0.5, Vector2(w, h))
-	draw_circle(centre, h * 0.46, Color(0.06, 0.14, 0.05, 0.30))
+	if furniture:
+		var core := furniture_shadow_core(w, h)
+		for i in core.size():
+			core[i] += centre
+		draw_colored_polygon(core, Color(0.06, 0.14, 0.05, 0.30))
+	else:
+		draw_circle(centre, h * 0.46, Color(0.06, 0.14, 0.05, 0.30))
 	for _i in passes:
 		draw_texture_rect(tex, rect, false, Color(1, 1, 1, 0.72))
 
 
 # Opaque sprite bases measured at alpha >= 128; other props retain their offset.
 func prop_shadow_offset(name: String, anchor: Vector2, scale: float) -> Vector2:
+	if name in ["picnic_table", "bench"]:
+		return Vector2(2, -4.0 * scale)
 	if name == "cooler":
 		return Vector2(2, (56.0 - anchor.y) * scale)
 	if name == "basket":
@@ -707,7 +723,7 @@ func _draw_prop(name: String, pos: Vector2, anchor: Vector2, scale: float) -> vo
 	if shadow:
 		var sw := tex.get_width() * scale * 0.72
 		var sh := maxf(10.0, tex.get_height() * scale * 0.22)
-		_draw_shadow(shadow, pos + prop_shadow_offset(name, anchor, scale), sw, sh, 2)
+		_draw_shadow(shadow, pos + prop_shadow_offset(name, anchor, scale), sw, sh, 2, name in ["picnic_table", "bench"])
 		draw_texture_rect(shadow,
 			Rect2(pos + prop_shadow_offset(name, anchor, scale) - Vector2(sw, sh) * 0.5, Vector2(sw, sh)),
 			false, Color(1, 1, 1, 0.70))
