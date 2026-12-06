@@ -192,3 +192,25 @@ the terminus takes an end tile.
 The tiles are authored axis-aligned with 38px bands, so corner rotation snaps
 to the nearest 90 degrees. A free rotation was the first attempt and was worse
 than the original: the diagonal band never met the rails coming in.
+
+
+## Path bends: why a corner tile never worked
+
+`path_corner_ne` is a hard 90-degree elbow: its band opens north and east and
+its inner edge is a quarter circle. Every bend on the level's spine is about
+140 degrees apart, i.e. only 40 degrees of turn. A 90-degree tile cannot sit
+flush in a 40-degree bend at any rotation.
+
+That was made worse by the bend test: turns were rounded to a 90-degree
+quadrant and quadrant 0 was skipped, and all five bends are under 45 degrees, so
+nothing ever drew. The corner work "passed" only because the review crops landed
+near the joints.
+
+The spine is now Chaikin-smoothed into a curve before drawing, straight tiles
+take their heading from the segment that contains them, and corner/cross tiles
+are unused. Two stale mistakes fixed with it: the heading used to be sampled a
+step ahead (crossing the bend and rotating the last tile onto the chord), and
+the terminus now caps with `path_t_end` aimed by its measured south mouth.
+
+Rule for next time: check that the tile's turn angle matches the spine's before
+writing rotation code. Rotation cannot change an elbow's chirality or its angle.
