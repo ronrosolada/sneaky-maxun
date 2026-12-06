@@ -618,10 +618,11 @@ func _draw() -> void:
 	for b in bushes:
 		var pos: Vector2 = b["pos"]
 		var r: float = b["radius"]
+		var bs := clampf(r / 78.0, 0.9, 1.15)
 		if shadow_tex:
-			_draw_shadow(shadow_tex, pos + Vector2(3, 9), r * 1.6, r * 0.56, 3)
+			var boff := art_shadow_offset("environment/bush_large.png", Vector2(72, 104), bs)
+			_draw_shadow(shadow_tex, pos + boff + Vector2(3, 0), r * 1.6, r * 0.56, 3)
 		if bush_tex:
-			var bs := clampf(r / 78.0, 0.9, 1.15)
 			draw_texture_rect(bush_tex, Rect2(pos - Vector2(72, 104) * bs, Vector2(144, 128) * bs), false)
 		else:
 			draw_circle(pos, r, Color(0.16, 0.34, 0.15, 0.94))
@@ -788,9 +789,16 @@ func tree_shadow_geometry(ts: float) -> Vector3:
 
 
 func prop_shadow_offset(name: String, anchor: Vector2, scale: float) -> Vector2:
-	var bounds := _art_opaque_bounds("environment/%s.png" % name)
+	return Vector2(2, art_shadow_offset("environment/%s.png" % name, anchor, scale).y)
+
+
+# Vertical offset that puts a contact shadow's centre on the art's solid base.
+# Anchor cells carry transparent padding, so anchoring by cell size leaves a gap
+# that reads as the object hovering.
+func art_shadow_offset(path: String, anchor: Vector2, scale: float) -> Vector2:
+	var bounds := _art_opaque_bounds(path)
 	var base := float(bounds.end.y - 1) if bounds.size.y > 0 else anchor.y
-	return Vector2(2, (base + 1.0 - anchor.y) * scale)
+	return Vector2(0, (base + 1.0 - anchor.y) * scale)
 
 
 func _draw_prop(name: String, pos: Vector2, anchor: Vector2, scale: float) -> void:

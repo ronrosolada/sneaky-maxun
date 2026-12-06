@@ -381,6 +381,15 @@ func _run() -> void:
 	_check("tree root spread is measured from art", measured_roots >= 30.0 and measured_roots <= 90.0)
 	_check("tree contact patch tracks root spread", tree_contact.x >= measured_roots * 0.5 * 1.0 and tree_contact.x <= measured_roots * 0.5 * 1.7)
 	_check("tree contact patch stays flat against ground", tree_contact.y <= tree_contact.x * 0.6 and absf(tree_contact.z) <= 2.0)
+	# Pin the drawing call site, not just the helper: a passing helper with a
+	# hardcoded offset at the draw site was the original defect.
+	var game_src := FileAccess.get_file_as_string("res://scripts/game.gd")
+	_check("bush draw uses measured base offset", game_src.contains("_draw_shadow(shadow_tex, pos + boff"))
+	_check("bush draw has no fixed offset", not game_src.contains("pos + Vector2(3, 9)"))
+	for bush_scale in [0.9, 1.0, 1.15]:
+		var bush_off: Vector2 = game_node.art_shadow_offset("environment/bush_large.png", Vector2(72, 104), bush_scale)
+		var bush_base: float = 106.0 - 104.0
+		_check("bush shadow sits on its base at scale %.2f" % bush_scale, absf(bush_off.y - bush_base * bush_scale) <= 1.5)
 
 	# Detection capsule should hug its contents and leave status text unobscured.
 	var hud_node = get_tree().get_first_node_in_group("hud")
