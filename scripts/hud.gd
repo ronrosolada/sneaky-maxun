@@ -311,6 +311,14 @@ func _shift(ctrl: Control, left: float, top: float, right: float, bottom: float)
 	ctrl.offset_bottom = bottom - _inset.y if bottom_anchored else bottom + _inset.y
 
 
+## At rest the widget is only an eye: a labelled meter floating over a calm park
+## is chrome the child never asked for. The card grows in as a ranger starts to
+## notice, so the widget introduces itself exactly when it means something.
+func pill_width_for(alert: float) -> float:
+	var full := 152.0 + BAR_W - 106.0 + 12.0
+	return lerpf(40.0, full, clampf((alert - 0.02) / 0.12, 0.0, 1.0))
+
+
 func _process(delta: float) -> void:
 	_refresh_inset()
 	_shift(_acorn_group, 16.0, 12.0, 136.0, 46.0)
@@ -355,7 +363,21 @@ func _process(delta: float) -> void:
 		_alert_icon.scale = Vector2.ONE
 		_alert_icon.modulate.a = 0.55
 
-	_again.visible = Globals.phase == "won" or Globals.phase == "caught"
+	var won := Globals.phase == "won"
+	_again.visible = won or Globals.phase == "caught"
+	# On the win card the button is the action; the instruction line only
+	# competed with it. The caught card keeps its line, where nothing else says
+	# what happens next.
+	_message_body.visible = not won
+	_again.offset_top = 156.0 if won else 186.0
+	_again.offset_bottom = 214.0 if won else 244.0
+	var pill_w: float = pill_width_for(Globals.alert)
+	_alert_pill.offset_left = -pill_w * 0.5
+	_alert_pill.offset_right = pill_w * 0.5
+	var labelled: bool = Globals.alert > 0.02
+	_alert_label.visible = labelled
+	_alert_bg.visible = labelled
+
 	# Picking up an acorn has to land somewhere: without a pop the counter just
 	# silently changes a digit the child is not looking at.
 	if _last_acorns >= 0 and Globals.acorns > _last_acorns:
@@ -371,8 +393,9 @@ func _process(delta: float) -> void:
 		_message_panel.visible = true
 		_message.text = "ESCAPED!"
 		_message.add_theme_color_override("font_color", ESCAPED_INK)
-		_message_body.visible = true
-		_message_body.text = "Tap anywhere or press R"
+		# The button is the action on this card; the instruction line only
+		# competed with it, and the hint strip already carries the shortcut.
+		_message_body.visible = false
 	elif Globals.phase == "caught":
 		_message.visible = true
 		_message_panel.visible = true

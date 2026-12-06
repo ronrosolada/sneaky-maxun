@@ -670,7 +670,21 @@ func _run() -> void:
 
 	# Detection capsule should hug its contents and leave status text unobscured.
 	var hud_node = get_tree().get_first_node_in_group("hud")
+	# A calm park must not carry a labelled meter: at rest the widget is an eye
+	# only, and the card has to come back as a ranger starts to notice.
+	Globals.alert = 0.0
+	hud_node._process(0.016)
+	var calm_w: float = hud_node._alert_pill.size.x
+	var calm_label: bool = hud_node._alert_label.visible
+	Globals.alert = 0.5
+	hud_node._process(0.016)
+	var hot_w: float = hud_node._alert_pill.size.x
+	var hot_label: bool = hud_node._alert_label.visible
+	_check("calm detection is only an eye", calm_w <= 44.0 and not calm_label and hot_label and hot_w > calm_w + 100.0,
+		"calm=%.0f hot=%.0f" % [calm_w, hot_w])
 	_check("detection capsule has balanced right padding", absf(hud_node._alert_pill.size.x - hud_node._alert_bg.position.x - hud_node._alert_bg.size.x - 12.0) < 0.1)
+	Globals.alert = 0.0
+	hud_node._process(0.016)
 	# The pill has to wear the park's paper-and-ink recipe, not a smooth capsule:
 	# small radius, a real border, near-opaque cream.
 	var pill_style: StyleBoxFlat = hud_node._alert_pill.get_theme_stylebox("panel")
@@ -704,16 +718,22 @@ func _run() -> void:
 		"top=%.2f later=%.2f" % [pop_top, pop_later])
 	var again_h: float = 0.0
 	var again_live := true
+	var copy_ok := true
 	for outcome in ["won", "caught"]:
 		Globals.phase = outcome
 		hud_node._process(0.0)
 		again_h = hud_node._again.size.y
 		if not hud_node._again.visible or hud_node._again.pressed.get_connections().is_empty():
 			again_live = false
+		# On the win card the button is the action, so the instruction line has
+		# to be gone; the caught card still needs it.
+		if hud_node._message_body.visible == (outcome == "won"):
+			copy_ok = false
 	Globals.phase = ""
 	hud_node._process(0.0)
 	_check("outcome panel offers a play again button", again_live and again_h >= 48.0,
 		"h=%.0f live=%s" % [again_h, str(again_live)])
+	_check("win card lets the button speak", copy_ok)
 	_check("status clears detection capsule", hud_node._status.position.y >= hud_node._alert_pill.position.y + hud_node._alert_pill.size.y + 8.0)
 
 	# Sprite-sheet contract: every declared frame must lie inside its atlas.
