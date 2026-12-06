@@ -7,6 +7,9 @@ extends Node2D
 const SHADOW_CORE_A := 0.12
 const SHADOW_PASS_A := 0.38
 
+## Crown sprites: same trunk, cell and light direction, different silhouette.
+const TREE_VARIANTS: Array[String] = ["tree_large", "tree_large_b", "tree_large_c"]
+
 ## Width and alpha of the ramp strokes that carry the path edge out into the
 ## grass. The widest band is the faintest, so the track reads as worn in.
 const PATH_EDGE_RAMP := [[58.0, 0.30], [56.0, 0.52], [54.0, 0.74], [52.0, 0.90]]
@@ -646,7 +649,13 @@ func _draw() -> void:
 		_draw_prop(String(d["name"]), d["pos"], Vector2(d["anchor"]), float(d["scale"]))
 
 	# Trees.
-	var tree_tex := Art.tex("environment/tree_large.png")
+	# One crown for every tree made the park look stamped. Variants share trunk,
+	# cell and light direction; position picks one so the park stays stable.
+	var tree_texes: Array[Texture2D] = []
+	for variant in TREE_VARIANTS:
+		var tex := Art.tex("environment/%s.png" % variant)
+		if tex:
+			tree_texes.append(tex)
 	var shadow_tex := Art.tex("characters/contact_shadow.png")
 	for t in trees:
 		var pos: Vector2 = t["pos"]
@@ -659,8 +668,8 @@ func _draw() -> void:
 			# broad pedestal the old blob produced.
 			var contact: Vector3 = tree_shadow_geometry(ts)
 			_draw_shadow(shadow_tex, pos + Vector2(0, contact.z), contact.x, contact.y, 2)
-		if tree_tex:
-			draw_texture_rect(tree_tex, Art.tree_rect(pos, r), false)
+		if not tree_texes.is_empty():
+			draw_texture_rect(tree_texes[_tree_variant(pos, tree_texes.size())], Art.tree_rect(pos, r), false)
 		else:
 			draw_circle(pos, r, Color(0.16, 0.36, 0.16))
 			draw_circle(pos + Vector2(-r * 0.2, -r * 0.2), r * 0.72, Color(0.20, 0.44, 0.20))
@@ -783,6 +792,11 @@ func _draw_fence_shadow(rect: Rect2) -> void:
 			draw_texture_rect(vtex, Rect2(rect.position.x + rect.size.x * 0.5 - 2.0, rect.position.y - 12.0, 20.0, h), false, Color(1, 1, 1, 0.30))
 			draw_texture_rect(vtex, Rect2(rect.position.x + rect.size.x * 0.5 + 2.0, rect.position.y - 12.0, 12.0, h), false, Color(1, 1, 1, 0.20))
 
+
+## Stable per-tree pick: the same tree keeps its crown across runs, and moving
+## the camera never reshuffles the park.
+func _tree_variant(pos: Vector2, count: int) -> int:
+	return absi(int(pos.x * 7.0) + int(pos.y * 13.0)) % count
 
 ## Light lying on the ground. A hard disc reads as a marker standing behind the
 ## gate, so the glow is stacked from nested ellipses that fade out at the rim.

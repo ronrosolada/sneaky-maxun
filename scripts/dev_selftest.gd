@@ -502,9 +502,10 @@ func _run() -> void:
 	# Canopy volume comes from a real gradient: the two upper layers must be
 	# filled by reference, and the accents softened, or the art flattens again.
 	var park_src := FileAccess.get_file_as_string("res://assets/source/park.py")
+	var crowns_expect: int = game.TREE_VARIANTS.size()
 	_check("canopy declares the gradient", park_src.contains("linear_gradient('canopy_lit'") and park_src.contains("linear_gradient('canopy_warm'"))
-	_check("canopy upper layers are gradient-filled", park_src.count("'url(#canopy_lit)'") >= 2 and park_src.count("'url(#canopy_warm)'") == 1,
-		"lit=%d warm=%d" % [park_src.count("'url(#canopy_lit)'"), park_src.count("'url(#canopy_warm)'")])
+	_check("canopy upper layers are gradient-filled", park_src.count("'url(#canopy_lit)'") >= crowns_expect + 1 and park_src.count("'url(#canopy_warm)'") >= crowns_expect,
+		"lit=%d warm=%d crowns=%d" % [park_src.count("'url(#canopy_lit)'"), park_src.count("'url(#canopy_warm)'"), crowns_expect])
 	_check("canopy accent leaves are softened", park_src.contains("o=.65"))
 	# A prop shadow is laid down by _draw_shadow; a second pass doubles it into a halo.
 	# Tiling repeats the strip at its native size, which clips the cross-wall ramp
@@ -515,6 +516,18 @@ func _run() -> void:
 	# at full strength read as a halo around every prop.
 	_check("contact shadows stay light", game.SHADOW_CORE_A <= 0.18 and game.SHADOW_PASS_A <= 0.42,
 		"core=%.2f pass=%.2f" % [game.SHADOW_CORE_A, game.SHADOW_PASS_A])
+	# Same crown everywhere is what makes a park look stamped, so assert the three
+	# sprites really differ rather than trusting the file names.
+	var crowns: Array[PackedByteArray] = []
+	for variant in game.TREE_VARIANTS:
+		var crown := Image.load_from_file("res://assets/pilot/environment/%s.png" % variant)
+		crowns.append(PackedByteArray() if crown == null else crown.get_data())
+	var distinct := true
+	for i in crowns.size():
+		for j in range(i + 1, crowns.size()):
+			if crowns[i] == crowns[j]:
+				distinct = false
+	_check("tree crowns are distinct sprites", distinct, "crowns=%d" % crowns.size())
 	_check("path edge ramps into the lawn", game_src.contains("for band in PATH_EDGE_RAMP"),
 		"bands=%d" % game.PATH_EDGE_RAMP.size())
 	_check("gate glow fades on the ground",

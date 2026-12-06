@@ -709,6 +709,62 @@
       "provenance": "programmatic vector"
     },
     {
+      "path": "assets/pilot/environment/tree_large_b.png",
+      "pixel_size": [
+        192,
+        192
+      ],
+      "anchor": [
+        96,
+        175
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          192,
+          192
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/tree_large_c.png",
+      "pixel_size": [
+        192,
+        192
+      ],
+      "anchor": [
+        96,
+        175
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          192,
+          192
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
       "path": "assets/pilot/environment/bush_large.png",
       "pixel_size": [
         144,
@@ -1719,7 +1775,7 @@
       "path": "assets/pilot/contact_sheet.png",
       "pixel_size": [
         1568,
-        2032
+        2176
       ],
       "anchor": [
         0,
@@ -1730,7 +1786,7 @@
         "rows": 1,
         "cell_size": [
           1568,
-          2032
+          2176
         ]
       },
       "row_order": [
@@ -1769,6 +1825,8 @@
           "assets/pilot/environment/fence_v.png",
           "assets/pilot/environment/fence_corner.png",
           "assets/pilot/environment/tree_large.png",
+          "assets/pilot/environment/tree_large_b.png",
+          "assets/pilot/environment/tree_large_c.png",
           "assets/pilot/environment/bush_large.png",
           "assets/pilot/environment/rock_01.png",
           "assets/pilot/environment/flowers_01.png",
