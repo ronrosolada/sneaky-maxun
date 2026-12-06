@@ -420,6 +420,36 @@ func _draw() -> void:
 				draw_texture_rect(path_h, Rect2(Vector2(-sw, -sw) * 0.5, Vector2(sw, sw)), false)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			travelled += step
+	# Bends and the terminus get their own tiles. Stamping a rotated straight
+	# tile there leaves the inside of every corner untextured and scuffs the
+	# outer edge, and the spine's end just stops mid-lawn.
+	var tiles := {
+		"end": Art.tex("environment/path_end.png"),
+		"cross": Art.tex("environment/path_cross.png"),
+		"ne": Art.tex("environment/path_corner_ne.png"),
+	}
+	if tiles["end"] and tiles["cross"] and tiles["ne"]:
+		var half := Vector2(32, 32)
+		# The tiles are authored axis-aligned with 38px bands, so a rotated one
+		# never lines up with the rails running into it. Snap to the nearest 90
+		# and pick the quarter-turn that joins the two legs.
+		for j in range(1, path.size() - 1):
+			var ain := (path[j] - path[j - 1]).normalized()
+			var aout := (path[j + 1] - path[j]).normalized()
+			var quad := roundi(ain.angle_to(aout) / (PI * 0.5))
+			var tile: Texture2D = tiles["ne"] if absi(quad) == 1 else tiles["cross"]
+			# north-east bend art points +x and +y; rotate it to the real legs.
+			var turn := ain.angle_to(Vector2.RIGHT) * -1.0 if absi(quad) == 1 else 0.0
+			var snapped := Vector2.RIGHT.rotated(turn + ain.angle())
+			var base := roundf(snapped.angle() / (PI * 0.5)) * PI * 0.5
+			draw_set_transform(path[j], base, Vector2.ONE)
+			draw_texture_rect(tile, Rect2(-half, Vector2(64, 64)), false)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# Terminus: the tile's mouth faces back down the spine.
+		var tip := path[path.size() - 1]
+		draw_set_transform(tip, (tip - path[path.size() - 2]).angle(), Vector2.ONE)
+		draw_texture_rect(tiles["end"], Rect2(-half, Vector2(64, 64)), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for p in path:
 		draw_circle(p, 29.0, Color(0.65, 0.53, 0.35, 0.22))
 
