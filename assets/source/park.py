@@ -26,8 +26,8 @@ def path(kind):
     if kind in ('straight_v','end'):
         coords = [(y,x) for x,y in coords if kind!='end' or x<46]
     for j,(x,y) in enumerate(coords):
-        art += e(x,y,1.3+(j%2)*.7,.75,'#9B6D40',o=.68)
-        art += e(x+2,y-3,1.15,.65,'#E3B97A',o=.73)
+        art += e(x,y,1.3+(j%2)*.7,.75,'#9B6D40',o=.42)
+        art += e(x+2,y-3,1.15,.65,'#E3B97A',o=.45)
     return art
 
 

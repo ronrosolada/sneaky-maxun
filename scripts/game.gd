@@ -7,6 +7,10 @@ extends Node2D
 const SHADOW_CORE_A := 0.12
 const SHADOW_PASS_A := 0.38
 
+## Width and alpha of the ramp strokes that carry the path edge out into the
+## grass. The widest band is the faintest, so the track reads as worn in.
+const PATH_EDGE_RAMP := [[58.0, 0.30], [56.0, 0.52], [54.0, 0.74], [52.0, 0.90]]
+
 ## The lawn carries texture, never detail: these stay subordinate to the actors.
 const LAWN_STRIPE_INK := Color(0.36, 0.52, 0.30, 0.03)
 const LAWN_SPECK_INK := Color(0.282, 0.392, 0.220, 0.24)
@@ -537,7 +541,11 @@ func _draw() -> void:
 	var path := path_geometry()
 
 	# Underlay stays procedural so the path always reads even without art.
-	draw_polyline(path, Color(0.43, 0.34, 0.22), 58.0, true)
+	# One wide stroke cut dead against the grass reads as a ribbon laid on top, so
+	# the outer 4 px each side ramps out instead of stopping at a hard edge.
+	for band in PATH_EDGE_RAMP:
+		draw_polyline(path, Color(0.43, 0.34, 0.22, band[1]), band[0], true)
+	draw_polyline(path, Color(0.43, 0.34, 0.22), 50.0, true)
 	draw_polyline(path, Color(0.62, 0.50, 0.33), 48.0, true)
 	# The smoothed polyline already joins continuously. Per-point disks would
 	# widen the track and stack translucent wash over its texture.
@@ -680,7 +688,7 @@ func _draw() -> void:
 	# Gate.
 	var can_escape := Globals.acorns >= ACORN_TOTAL
 	var glow := Color(0.35, 0.95, 0.45, 0.34) if can_escape else Color(0.95, 0.85, 0.40, 0.18)
-	draw_circle(GATE_POS + Vector2(0, 10), 104.0, glow)
+	_draw_ground_glow(GATE_POS + Vector2(0, 10), Vector2(208.0, 100.0), glow)
 	var gate_tex := Art.tex("environment/exit_gate.png")
 	if gate_tex:
 		var gs := 1.15
@@ -775,6 +783,17 @@ func _draw_fence_shadow(rect: Rect2) -> void:
 			draw_texture_rect(vtex, Rect2(rect.position.x + rect.size.x * 0.5 - 2.0, rect.position.y - 12.0, 20.0, h), false, Color(1, 1, 1, 0.30))
 			draw_texture_rect(vtex, Rect2(rect.position.x + rect.size.x * 0.5 + 2.0, rect.position.y - 12.0, 12.0, h), false, Color(1, 1, 1, 0.20))
 
+
+## Light lying on the ground. A hard disc reads as a marker standing behind the
+## gate, so the glow is stacked from nested ellipses that fade out at the rim.
+func _draw_ground_glow(centre: Vector2, size: Vector2, ink: Color, rings := 12) -> void:
+	var radius := size.x * 0.5
+	draw_set_transform(centre, 0.0, Vector2(1.0, size.y / maxf(1.0, size.x)))
+	var per := ink.a / float(rings)
+	for i in range(rings, 0, -1):
+		var t := float(i) / float(rings)
+		draw_circle(Vector2.ZERO, radius * t, Color(ink.r, ink.g, ink.b, per))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_shadow(tex: Texture2D, centre: Vector2, w: float, h: float, passes: int, furniture := false) -> void:
 	var rect := Rect2(centre - Vector2(w, h) * 0.5, Vector2(w, h))

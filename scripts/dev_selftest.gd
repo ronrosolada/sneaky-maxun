@@ -515,6 +515,11 @@ func _run() -> void:
 	# at full strength read as a halo around every prop.
 	_check("contact shadows stay light", game.SHADOW_CORE_A <= 0.18 and game.SHADOW_PASS_A <= 0.42,
 		"core=%.2f pass=%.2f" % [game.SHADOW_CORE_A, game.SHADOW_PASS_A])
+	_check("path edge ramps into the lawn", game_src.contains("for band in PATH_EDGE_RAMP"),
+		"bands=%d" % game.PATH_EDGE_RAMP.size())
+	_check("gate glow fades on the ground",
+		not game_src.contains("draw_circle(GATE_POS + Vector2(0, 10), 104.0")
+		and game_src.contains("_draw_ground_glow(GATE_POS + Vector2(0, 10)"))
 	_check("prop shadow is drawn once", not game_src.contains("draw_texture_rect(shadow,"))
 	_check("fence shadow draws the flat strips",
 		game_src.contains('Art.tex("characters/fence_shadow_h.png")') and game_src.contains('Art.tex("characters/fence_shadow_v.png")'))
