@@ -19,6 +19,7 @@ var is_hidden := false
 var invuln := 0.0
 var camera: Camera2D
 var _sprite: AnimatedSprite2D
+var _ring: Node2D
 var _last_anim := ""
 
 
@@ -47,6 +48,14 @@ func _ready() -> void:
 	_sprite.position = Vector2(-80 * _sprite.scale.x, 38.5 - 160 * _sprite.scale.y)
 	_sprite.z_index = 1
 	add_child(_sprite)
+
+	# Above the scenery overlay (z 8): cover must not hide the stance cue.
+	_ring = preload("res://scripts/status_ring.gd").new()
+	_ring.z_index = 9
+	_ring.position = Vector2(0, 30)
+	_ring.radius = CROUCH_RING_RADIUS
+	_ring.width = CROUCH_RING_WIDTH
+	add_child(_ring)
 	_play_anim("idle_down")
 
 
@@ -144,16 +153,11 @@ func _update_animation(input_vec: Vector2) -> void:
 	elif not _sprite.is_playing():
 		_sprite.play()
 	_sprite.modulate.a = 0.72 if is_hidden else 1.0
+	if _ring:
+		_ring.refresh(sneak, is_hidden)
 
 
 func _draw() -> void:
 	# The character itself is the Planie sprite; keep a soft contact shadow.
 	draw_circle(Vector2(0, 30), 30.0, Color(0.94, 0.92, 0.74, 0.12))
 	draw_circle(Vector2(0, 30), 20.0, Color(0.06, 0.10, 0.06, 0.26))
-	# Crouch cue: a wider, thicker ring sitting outside the body's footprint,
-	# so the stance reads on the silhouette. It brightens when fully hidden.
-	if sneak:
-		var ring := Color(0.58, 0.92, 0.55, 0.85 if is_hidden else 0.70)
-		draw_arc(Vector2(0, 30), CROUCH_RING_RADIUS, 0.0, TAU, 48, ring, CROUCH_RING_WIDTH)
-	elif is_hidden:
-		draw_arc(Vector2(0, 30), CROUCH_RING_RADIUS, 0.0, TAU, 48, Color(0.62, 0.95, 0.60, 0.60), CROUCH_RING_WIDTH)

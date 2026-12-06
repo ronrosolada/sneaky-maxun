@@ -400,13 +400,29 @@ func _run() -> void:
 	var canopy_script := load("res://scripts/canopy.gd")
 	_check("canopy occludes when tree is nearer", canopy_script.occludes(1300.0, 1200.0))
 	_check("canopy opens when tree is farther", not canopy_script.occludes(1100.0, 1200.0))
+	# Hiding only reads as hiding if the bush draws over Maxun once he is inside.
+	_check("bush covers a player inside it", canopy_script.covers(Vector2(900, 840), 92.0, Vector2(930, 860)))
+	_check("bush ignores a player outside it", not canopy_script.covers(Vector2(900, 840), 92.0, Vector2(900, 1080)))
 	var player_src := FileAccess.get_file_as_string("res://scripts/player.gd")
 	var player_z := 0.0
+	var sprite_z := 0.0
+	var ring_z := 0.0
 	for line in player_src.split("\n"):
-		if line.strip_edges().begins_with("z_index"):
-			player_z = line.split("=")[1].strip_edges().to_float()
-	_check("canopy sits above the character", player_z > 0.0 and 7.0 > player_z)
-	_check("canopy refreshes with player depth", game_src.contains("_canopy.refresh(trees, _canopy_y)"))
+		var text := line.strip_edges()
+		if text.begins_with("_sprite.z_index"):
+			sprite_z = text.split("=")[1].strip_edges().to_float()
+		elif text.begins_with("z_index ="):
+			player_z = text.split("=")[1].strip_edges().to_float()
+		elif text.begins_with("_ring.z_index"):
+			ring_z = text.split("=")[1].strip_edges().to_float()
+	var canopy_z := 0.0
+	for line in game_src.split("\n"):
+		if line.strip_edges().begins_with("_canopy.z_index"):
+			canopy_z = line.strip_edges().split("=")[1].strip_edges().to_float()
+	var body_z := player_z + sprite_z
+	_check("canopy sits above the character", canopy_z > body_z, "canopy=%.0f body=%.0f" % [canopy_z, body_z])
+	_check("stance ring sits above cover", ring_z > canopy_z, "ring=%.0f canopy=%.0f" % [ring_z, canopy_z])
+	_check("canopy refreshes with player depth", game_src.contains("_canopy.refresh(trees, bushes, player.global_position)"))
 	# Fences are the perimeter; unshadowed rails read as a decal on the grass.
 	_check("fence run draws contact shading", game_src.contains("_draw_fence_shadow(rect)"))
 	_check("fence tiles shadow before rails", game_src.find("_draw_fence_shadow(rect)") < game_src.find("draw_texture_rect_region(fence_h"))

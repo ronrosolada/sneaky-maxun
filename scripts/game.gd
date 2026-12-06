@@ -114,7 +114,7 @@ func _process(delta: float) -> void:
 	if _canopy and player:
 		if absf(player.global_position.y - _canopy_y) > 0.5:
 			_canopy_y = player.global_position.y
-			_canopy.refresh(trees, _canopy_y)
+			_canopy.refresh(trees, bushes, player.global_position)
 
 	if Globals.phase != _phase_seen:
 		_phase_seen = Globals.phase
@@ -344,10 +344,10 @@ func _spawn_player() -> void:
 	# Trees nearer the camera than Maxun repaint above him, so trunks occlude
 	# the character instead of the character sliding over the canopy.
 	_canopy = CanopyScript.new()
-	_canopy.z_index = 7
+	_canopy.z_index = 8
 	add_child(_canopy)
 	_canopy_y = player.global_position.y
-	_canopy.refresh(trees, _canopy_y)
+	_canopy.refresh(trees, bushes, player.global_position)
 
 
 func _spawn_guards() -> void:
