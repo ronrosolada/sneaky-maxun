@@ -303,3 +303,18 @@ trail near the ranger (`VIEW_RANGE + corridor`, refreshed once he moves 8px).
 - pinned twice: the shipped window must equal a full scan on real cone boundary
   points, and the verge fade must still read trail/verge/grass = 0.24/fade/0
 - mutation check: shifting the window start by 40 points fails the verge pin
+
+## Cone fill strength is an art decision, not a guess (2026-12-07)
+
+Planie was shown the same `--conecheck` pose at three fill strengths and picked
+one, so the number has a reason attached:
+
+- 30% — "too faint and low-contrast to read as a cone at a glance"
+- **45% — chosen:** "brightest read of danger while grass blade marks and path
+  edges still show through"
+- 55% — "flattens toward a slab"
+
+Shipped as `CONE_FILL_CALM = 0.45` with `CONE_FILL_ALERT = 0.58` so urgency still
+buys contrast. The `y` component of `vision_opacity()` is not read by any draw
+call (only the selftest), and a 0.45/0.24 capture is byte-identical to
+0.45/0.36 — confirmed before shipping.

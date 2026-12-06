@@ -4,8 +4,8 @@ class_name ParkGuard
 ## Feeding the shared Globals.alert meter keeps all guards in sync.
 
 ## Cone fill strength, measured against the lawn rather than guessed.
-const CONE_FILL_CALM := 0.30
-const CONE_FILL_ALERT := 0.46
+const CONE_FILL_CALM := 0.45
+const CONE_FILL_ALERT := 0.58
 const CONE_FILL_CALM_Y := 0.24
 const CONE_FILL_ALERT_Y := 0.48
 const VIEW_RANGE := 300.0
@@ -179,10 +179,10 @@ func vision_opacity() -> Vector2:
 	var urgency := clampf(Globals.alert, 0.0, 1.0)
 	# The calm floor has to be visible on sunlit grass: the player must be able to
 	# read where a relaxed ranger can see without the cone shouting.
-	# Measured on the --conecheck pose: 13% shifts sunlit grass by ~3/255, which
-	# is why Planie called the wedge invisible; 22% only reaches ~6/255; 30%
-	# lands ~11/255 at mid-range and ~20/255 near the ranger while the falloff
-	# still takes the tip to nothing, so it reads without becoming a slab.
+	# Chosen by A/B/C, not by taste: Planie saw the same pose at 30/45/55% and
+	# picked 45% as "brightest read of danger while grass blade marks and path
+	# edges still show through", calling 55% a slab. Below 30% the wash measures
+	# only ~3-11/255 against sunlit grass and reads as nothing at all.
 	return Vector2(lerpf(CONE_FILL_CALM, CONE_FILL_ALERT, urgency), lerpf(CONE_FILL_CALM_Y, CONE_FILL_ALERT_Y, urgency))
 
 
