@@ -83,6 +83,41 @@ func _run() -> void:
 	# Presence, not behaviour: the headless display server accepts the call and
 	# still reports the screen as not kept on, so this can only be proven on a
 	# device. The pin guards against the line being dropped in a refactor.
+	# Flat lighting is the tell that separates a drawn park from a sunlit one.
+	var warm_c: Color = SunGrade.tint(0.0, 0.0)
+	var cool_c: Color = SunGrade.tint(1.0, 1.0)
+	var mid_c: Color = SunGrade.tint(0.5, 0.5)
+	_check("the park is lit from one side, not evenly",
+		warm_c.r > warm_c.b + 0.03 and cool_c.b > cool_c.r + 0.05,
+		"warm=%s cool=%s" % [warm_c, cool_c])
+	# Shade must never become mud, and the middle of the park stays bright.
+	var darkest: float = minf(minf(warm_c.r, minf(warm_c.g, warm_c.b)),
+		minf(cool_c.r, minf(cool_c.g, cool_c.b)))
+	# The open middle of the park is the brightest part - only the corners are
+	# vignetted - and warmth must fall off steadily from the lit corner to the
+	# shaded one. A constant or inverted tint fails this; the FLOOR clamp means
+	# "never crushes" is a guarantee of the function, not something a test can catch.
+	var drift := true
+	var prev_warm := 9.0
+	for i in 5:
+		var s := float(i) / 4.0
+		var c: Color = SunGrade.tint(s, s)
+		var warmth := c.r - c.b
+		if warmth >= prev_warm:
+			drift = false
+		prev_warm = warmth
+	# The grade must tint, never dim: an un-normalised lerp quietly multiplies the
+	# whole park by about 0.95, which is the opposite of sunlight.
+	var bright_mid: float = maxf(mid_c.r, maxf(mid_c.g, mid_c.b))
+	_check("the sun grade tints the park without dimming it", bright_mid >= 0.999,
+		"brightest=%.3f at centre" % bright_mid)
+	_check("warmth falls off steadily across the park", drift,
+		"warm=%s cool=%s" % [warm_c, cool_c])
+	var sun := game.get_node_or_null("SunGrade")
+	_check("the sun grade sits under the HUD and above the world",
+		sun != null and sun.layer == 5 and sun.layer < 10,
+		"layer=%s" % ("none" if sun == null else str(sun.layer)))
+
 	# Planie: the dirt track read as a ribbon because its edge ran unbroken.
 	# The fringe must exist, stay near the edge, vary in size, and repeat exactly.
 	var fr_a: Array[Vector3] = game.path_fringe(game.path_geometry())

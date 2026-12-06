@@ -38,6 +38,7 @@ const ACORN_TOTAL := 6
 var player
 var _canopy
 var _ambient: Ambient
+var _sun: SunGrade
 var _canopy_y := -1.0
 var bushes: Array[Dictionary] = []
 var walls: Array[Rect2] = []
@@ -82,6 +83,10 @@ func _ready() -> void:
 	_ambient = Ambient.new()
 	_ambient.name = "Ambient"
 	add_child(_ambient)
+	# Light from one side, or the whole park reads as an evenly lit diagram.
+	_sun = SunGrade.new()
+	_sun.name = "SunGrade"
+	add_child(_sun)
 	_spawn_player()
 	_spawn_guards()
 	_sfx = Sfx.new()
