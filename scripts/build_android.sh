@@ -3,6 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p build
+# Export filters do not stop editor scanning: keep screenshots and script
+# backups out of Godot's resource importer and global class registry.
+touch build/.gdignore
 OUT="build/sneaky-maxun.apk"
 rm -f "$OUT" "$OUT.idsig"
 godot --headless --path . --export-debug "Android" "$OUT"
