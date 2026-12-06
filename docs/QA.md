@@ -171,3 +171,24 @@ irregular shapes, not clean polygons; the remaining read of "facets" at 100%
 zoom is large-scale tonal banding, which is the intended flat style.
 
 Blind A/B went 6/10 faceted original -> 8/10 with depth intact.
+
+
+## Fence corners and path joints
+
+Both were the same class of defect: a tiled strip run straight through a joint
+without a piece for the joint itself.
+
+Perimeter fences tiled through all four corners, so the north and east rails
+both overshot and the overlap read as two fences crossing. `fence_corner.png`
+now draws one shared post over each of the four perimeter joints; collision is
+untouched.
+
+The path stamped a rotated straight tile at every bend, leaving the inside of
+the corner bare and scuffing the outer edge. It also just stopped mid-lawn at
+the spine's end, which is why `path_corner_ne`, `path_cross` and `path_end`
+were unused. Bends now take the corner tile that matches the turn direction and
+the terminus takes an end tile.
+
+The tiles are authored axis-aligned with 38px bands, so corner rotation snaps
+to the nearest 90 degrees. A free rotation was the first attempt and was worse
+than the original: the diagonal band never met the rails coming in.
