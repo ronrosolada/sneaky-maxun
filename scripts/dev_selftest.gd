@@ -548,6 +548,26 @@ func _run() -> void:
 	# The pixel check above reads committed art, so it cannot notice the generator
 	# quietly dropping to one scatter: assert the build really emits all three.
 	var build_src := FileAccess.get_file_as_string("res://assets/source/build.py")
+	# Lawn depth: a single tone reads as a mat, so the field needs both warm and
+	# cool pools, spread across the map, and all of them faint.
+	var patch_warm := 0
+	var patch_cool := 0
+	var patch_alpha := 0.0
+	var patch_min := 1.0e9
+	var patch_max := -1.0e9
+	for pool in game.lawn_patches():
+		var ink: Color = pool["ink"]
+		if ink.r > 0.9:
+			patch_warm += 1
+		else:
+			patch_cool += 1
+		patch_alpha = maxf(patch_alpha, ink.a)
+		patch_min = minf(patch_min, pool["pos"].x)
+		patch_max = maxf(patch_max, pool["pos"].x)
+	_check("lawn patches break up the flat green",
+		game.lawn_patches().size() >= 10 and patch_warm >= 4 and patch_cool >= 4
+		and patch_alpha <= 0.09 and patch_max - patch_min > 1200.0,
+		"n=%d warm=%d cool=%d a=%.3f span=%.0f" % [game.lawn_patches().size(), patch_warm, patch_cool, patch_alpha, patch_max - patch_min])
 	# Guards are rotated to face their cone; the shadow has to stay under the
 	# feet in world space, which only holds if the offset is un-rotated.
 	var shadow_ok := true

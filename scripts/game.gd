@@ -17,7 +17,6 @@ const PATH_EDGE_RAMP := [[58.0, 0.30], [56.0, 0.52], [54.0, 0.74], [52.0, 0.90]]
 const VERGE_RUN := 26.0
 
 ## The lawn carries texture, never detail: these stay subordinate to the actors.
-const LAWN_STRIPE_INK := Color(0.36, 0.52, 0.30, 0.03)
 const LAWN_SPECK_INK := Color(0.282, 0.392, 0.220, 0.24)
 const LAWN_SPECK_R := 1.4
 const FLOWER_SCALE := 0.52
@@ -505,6 +504,23 @@ func verge_tuft_side(travel: float) -> int:
 ## north edge (art faces -y), so it has to be turned until that opening points
 ## back down the spine - inward at the head, and inward again at the tail, which
 ## leaves the closed rounded end facing out of the park at both ends.
+## Broad pools of warm sun and cooler shade across the lawn. Fixed seed so the
+## park is identical in every capture and on every device; alphas stay under
+## 0.09 so the ground never competes with a guard, a cone or the player.
+func lawn_patches() -> Array:
+	var out: Array = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 0x5EED1A
+	for i in 16:
+		var warm := i % 2 == 0
+		out.append({
+			"pos": Vector2(rng.randf_range(140.0, WORLD.size.x - 140.0), rng.randf_range(140.0, WORLD.size.y - 140.0)),
+			"size": Vector2(rng.randf_range(340.0, 640.0), rng.randf_range(210.0, 400.0)),
+			"ink": Color(1.0, 0.95, 0.72, 0.055) if warm else Color(0.58, 0.75, 0.55, 0.05),
+		})
+	return out
+
+
 func path_cap_rotation(points: PackedVector2Array, end_idx: int) -> float:
 	var inward := 1 if end_idx == 0 else -1
 	var back := _snap90((points[end_idx + inward] - points[end_idx]).normalized())
@@ -548,15 +564,13 @@ func _draw() -> void:
 			draw_texture_rect(gt, Rect2(Vector2(-gs, -gs) * 0.5, Vector2(gs, gs)), false)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Mown stripes. Both lawn patterns stay faint: high-frequency texture in the
-	# ground competes with the characters that have to read against it.
-	var stripe := 0
-	var x := 40.0
-	while x < WORLD.size.x - 40.0:
-		if stripe % 2 == 0:
-			draw_rect(Rect2(x, 40.0, 96.0, WORLD.size.y - 80.0), LAWN_STRIPE_INK)
-		x += 96.0
-		stripe += 1
+	# Broad patches of sun and shade instead of full-height mowing stripes. Flat
+	# green made the park read as props arranged on a mat; a few large, very low
+	# alpha pools give the lawn depth without adding texture that competes with
+	# the characters. Drawn under the path, props and figures.
+	for pool in lawn_patches():
+		_draw_ground_glow(pool["pos"], pool["size"], pool["ink"], 4)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	# Soft wear beneath the table and cooler, never across the fence to the basket.
 	draw_set_transform(PICNIC_PATCH_POS)
