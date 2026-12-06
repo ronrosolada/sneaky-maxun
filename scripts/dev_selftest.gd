@@ -110,6 +110,17 @@ func _run() -> void:
 			inside = false
 	# Zero butterflies would pass a bare "all of them moved" loop, so demand a
 	# layer with something in it.
+	# A stalled frame is what breaks naive drift code: with a five-second delta,
+	# one step is hundreds of pixels and only the clamp keeps the park tidy.
+	var stall_spr := motes[0] as Sprite2D
+	var stall_keep: Vector2 = stall_spr.position
+	stall_spr.position = Ambient.FLIT.end + Vector2(200, 200)
+	ambient._process(5.0)
+	var held: bool = Ambient.FLIT.grow(-Ambient.MARGIN + 1.0).has_point(stall_spr.position)
+	stall_spr.position = stall_keep
+	_check("a long stall cannot fling a butterfly out of the park", held,
+		"probe=%s" % str(stall_spr.position))
+
 	_check("butterflies drift and stay inside the park",
 		motes.size() >= 3 and flew == motes.size() and inside,
 		"flew=%d/%d inside=%s" % [flew, motes.size(), inside])
