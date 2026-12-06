@@ -18,6 +18,10 @@ var message := ""
 var message_timer := 0.0
 var best_time := 0.0      # populated by the game after a win
 var run_time := 0.0
+## Capture freeze: pins the ranger to his spawn so two runs render the SAME park.
+## Patrol walks on accumulated frame time, so without this every screenshot is a
+## different moment and before/after comparisons are meaningless.
+var debug_freeze := false
 
 
 func reset() -> void:

@@ -231,3 +231,20 @@ relabelling correctly.
 Track contrast needed two passes: a near-black channel on a dark capsule read as
 an inactive slot, so the capsule was inverted to pale-on-grass with a darker
 channel. Check HUD contrast against grass, not against the capsule alone.
+
+## Reproducible captures
+
+Visual review needs the same frame twice. Always capture with fixed step and
+the freeze flag:
+
+```
+timeout 180 xvfb-run -a -s "-screen 0 1400x1000x24" godot --path . \
+  --rendering-driver opengl3 --resolution 1280x854 --fixed-fps 60 \
+  -- --capture=build/offscreen/shot.png --acorns=3 --freeze
+```
+
+`--fixed-fps 60` makes animation advance by a fixed delta instead of wall-clock
+time; `--freeze` parks the ranger on his mark with a calm cone. Two runs of the
+same commit are byte-identical (verified by pixel diff), so a before/after pair
+differs only where the change is. Without both, every capture is a different
+moment and comparisons are meaningless.

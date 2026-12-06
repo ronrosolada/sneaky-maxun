@@ -9,6 +9,7 @@ const PATROL_SPEED := 82.0
 const CHASE_SPEED := 118.0
 
 var waypoints: Array = []
+var _spawn_pos := Vector2.ZERO
 var wp_index := 0
 var wait_time := 0.0
 var facing := Vector2.RIGHT
@@ -43,12 +44,22 @@ func _ready() -> void:
 	add_child(_sprite)
 	_sprite.global_position = global_position + Vector2(-66, -93)
 	_sprite.play("walk_down")
+	_spawn_pos = global_position
 
 
 func _physics_process(delta: float) -> void:
 	if Globals.phase in ["won", "caught"]:
 		seen = false
 		velocity = Vector2.ZERO
+		_update_sprite()
+		queue_redraw()
+		return
+
+	if Globals.debug_freeze:
+		# Reproducible captures: same spot, same facing, calm cone.
+		global_position = _spawn_pos
+		velocity = Vector2.ZERO
+		seen = false
 		_update_sprite()
 		queue_redraw()
 		return

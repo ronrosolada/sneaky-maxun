@@ -936,6 +936,31 @@ func _run() -> void:
 	var on_verge: float = guard.trail_edge_alpha(Vector2(200, 51))
 	var on_grass: float = guard.trail_edge_alpha(Vector2(200, 57))
 	guard._trail = PackedVector2Array()
+	_check("acorn glow phase is derived from position, not the global RNG",
+		is_equal_approx(AcornPickup.bob_phase(Vector2(120, 80)), AcornPickup.bob_phase(Vector2(120, 80)))
+		and not is_equal_approx(AcornPickup.bob_phase(Vector2(120, 80)), AcornPickup.bob_phase(Vector2(400, 80)))
+		and AcornPickup.bob_phase(Vector2(5, 5)) < TAU,
+		"a=%.3f b=%.3f" % [AcornPickup.bob_phase(Vector2(120, 80)), AcornPickup.bob_phase(Vector2(400, 80))])
+
+	# Two capture runs must render the same park, or no visual review can be
+	# trusted. The patrol walks on accumulated frame time, so require the freeze
+	# flag to actually hold the ranger still.
+	# Drag him off his post first: asserting "he did not move" from wherever the
+	# patrol happened to leave him proves nothing if he was already idle.
+	guard.global_position = guard._spawn_pos + Vector2(430, 260)
+	Globals.debug_freeze = true
+	# The freeze snaps him home; measure from where he comes to rest.
+	for i in 2:
+		await get_tree().physics_frame
+	var parked: Vector2 = guard.global_position
+	for i in 20:
+		await get_tree().physics_frame
+	var parked_drift: float = guard.global_position.distance_to(parked)
+	Globals.debug_freeze = false
+	var home_drift: float = parked.distance_to(guard._spawn_pos)
+	_check("capture freeze parks the ranger on his mark", parked_drift < 0.5 and home_drift < 0.5,
+		"drift=%.2fpx from_mark=%.2fpx" % [parked_drift, home_drift])
+
 	_check("the outline's fade spans several samples, not a cut",
 		ParkGuard.TRAIL_FEATHER / ParkGuard.EDGE_STEP >= 4.0,
 		"fade=%.0fpx samples=%.1f" % [ParkGuard.TRAIL_FEATHER, ParkGuard.TRAIL_FEATHER / ParkGuard.EDGE_STEP])

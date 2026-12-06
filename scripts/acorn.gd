@@ -15,7 +15,9 @@ func _ready() -> void:
 	# Above the scenery overlay (8): pickups must stay visible.
 	z_index = 9
 	add_to_group("acorns")
-	_t = randf() * TAU
+	# Phase from position, not global randf(): the global RNG is seeded per
+	# launch, so every run drew a different glow and no two captures matched.
+	_t = bob_phase(global_position)
 
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()
@@ -62,3 +64,9 @@ func _on_body_entered(body: Node2D) -> void:
 	tw.tween_property(_sprite, "scale", Vector2(0.05, 0.05), 0.16).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(self, "modulate:a", 0.0, 0.16)
 	tw.tween_callback(queue_free)
+
+
+## Deterministic bob offset for an acorn at `p`, so the same park looks the same
+## in every launch, every capture and on every device.
+static func bob_phase(p: Vector2) -> float:
+	return fposmod(absf(p.x * 0.7 + p.y * 1.3), TAU)

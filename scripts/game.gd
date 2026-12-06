@@ -411,6 +411,8 @@ func _spawn_player() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--alert="):
 			_forced_alert = clampf(arg.trim_prefix("--alert=").to_float(), 0.0, 0.99)
+		if arg == "--freeze":
+			Globals.debug_freeze = true
 		if arg.begins_with("--acorns="):
 			Globals.acorns = clampi(arg.trim_prefix("--acorns=").to_int(), 0, ACORN_TOTAL)
 		if arg.begins_with("--player="):
