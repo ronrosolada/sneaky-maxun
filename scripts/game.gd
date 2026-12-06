@@ -501,6 +501,16 @@ func verge_tuft_side(travel: float) -> int:
 	return 1 if h % 2 == 0 else -1
 
 
+## Rotation for the terminus tile at one end of the route. The tile opens on its
+## north edge (art faces -y), so it has to be turned until that opening points
+## back down the spine - inward at the head, and inward again at the tail, which
+## leaves the closed rounded end facing out of the park at both ends.
+func path_cap_rotation(points: PackedVector2Array, end_idx: int) -> float:
+	var inward := 1 if end_idx == 0 else -1
+	var back := _snap90((points[end_idx + inward] - points[end_idx]).normalized())
+	return Vector2.UP.angle_to(back)
+
+
 func _draw() -> void:
 	var grass := Art.tex("environment/grass_01.png")
 	if grass:
@@ -640,10 +650,7 @@ func _draw() -> void:
 	var end_tile := Art.tex("environment/path_end.png")
 	if end_tile and path.size() >= 2:
 		for end_idx in [0, path.size() - 1]:
-			var inward := 1 if end_idx == 0 else -1
-			var tip := path[end_idx]
-			var back := _snap90((path[end_idx + inward] - tip).normalized())
-			draw_set_transform(tip, Vector2.UP.angle_to(back), Vector2.ONE)
+			draw_set_transform(path[end_idx], path_cap_rotation(path, end_idx), Vector2.ONE)
 			draw_texture_rect(end_tile, Rect2(-half, Vector2(64, 64)), false)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# Clumps of lawn leaning over the dirt give the verge an uneven edge; the

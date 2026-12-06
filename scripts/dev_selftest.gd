@@ -572,7 +572,14 @@ func _run() -> void:
 		and guard.cone_under_alpha(1.0, 0.2) > guard.cone_under_alpha(1.0, 0.6),
 		"calm=%.3f base=%.3f tip=%.3f" % [guard.cone_under_alpha(0.0, 0.0), guard.cone_under_alpha(1.0, 0.0), guard.cone_under_alpha(1.0, 0.9)])
 	# A capped tail and a bare head read as a path sliced off mid-lawn.
-	_check("both path ends are capped", game_src.contains("for end_idx in [0, path.size() - 1]:") and game_src.contains('Art.tex("environment/path_end.png")') and not game_src.contains('environment/path_t_end.png'))
+	# Source strings cannot see a reversed sign, so probe the rotation itself:
+	# the tile's opening (its -y edge) must point into the route at both ends.
+	var cap_probe := PackedVector2Array([Vector2.ZERO, Vector2(100, 0), Vector2(200, 0)])
+	var head_open: Vector2 = Vector2.UP.rotated(game.path_cap_rotation(cap_probe, 0))
+	var tail_open: Vector2 = Vector2.UP.rotated(game.path_cap_rotation(cap_probe, 2))
+	_check("both path ends are capped", game_src.contains('Art.tex("environment/path_end.png")')
+		and head_open.dot(Vector2.RIGHT) > 0.99 and tail_open.dot(Vector2.LEFT) > 0.99,
+		"head=%s tail=%s" % [str(head_open), str(tail_open)])
 	_check("path generator emits every scatter", build_src.contains("for v in range(3 if kind == 'straight_h' else 1):"))
 	_check("path stamps cycle through the scatters", game_src.contains("path_hs[stamp % path_hs.size()]") and game_src.contains("stamp += 1"))
 	# Threat clarity is gameplay, not decoration: the edge ray must actually
