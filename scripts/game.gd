@@ -375,7 +375,7 @@ func _draw() -> void:
 	var x := 40.0
 	while x < WORLD.size.x - 40.0:
 		if stripe % 2 == 0:
-			draw_rect(Rect2(x, 40.0, 96.0, WORLD.size.y - 80.0), Color(0.36, 0.52, 0.30, 0.16))
+			draw_rect(Rect2(x, 40.0, 96.0, WORLD.size.y - 80.0), Color(0.36, 0.52, 0.30, 0.09))
 		x += 96.0
 		stripe += 1
 

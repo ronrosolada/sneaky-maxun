@@ -148,3 +148,26 @@ Two tablet-side gotchas worth keeping:
 - Screenshots kept coming back black. The screen was sleeping, and the lock
   screen swallowed every swipe. `svc power stayon true` plus
   `locksettings set-disabled true` on this test tablet made captures reliable.
+
+
+## Grass pass (Planie review)
+
+A blind review named the grass the weakest thing on screen — "large, repetitive,
+sharply faceted green patches", placeholder rather than designed. Two causes:
+
+- The overlay pass was one 2.7x scale of the 64px tile, which magnified the
+  tile's own facets into big flat shapes. Replaced with three incommensurate
+  scales (1.7/2.3/3.1) at 0.09-0.26 alpha so it reads as mottling.
+- Variant patches were a fixed 190 over a 3.3M px world, so most of the lawn
+  showed the raw base tile. Now roughly one per 12k px^2, drawn at 0.72 alpha.
+
+The alpha matters: at full alpha the variants washed out the base detail and
+the ground went flat, which a reviewer marked down for lost depth. Mown stripes
+came down from 0.16 to 0.09 for the same reason.
+
+Tiles were also softened in place (wraparound-safe blur, high-contrast sprig
+marks preserved). A nearest-neighbour zoom confirms the patch edges are soft
+irregular shapes, not clean polygons; the remaining read of "facets" at 100%
+zoom is large-scale tonal banding, which is the intended flat style.
+
+Blind A/B went 6/10 faceted original -> 8/10 with depth intact.
