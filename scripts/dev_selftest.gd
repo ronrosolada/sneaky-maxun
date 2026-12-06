@@ -104,6 +104,16 @@ func _run() -> void:
 		and sides_up >= 5 and sides_down >= 5 and near_edge,
 		"tufts=%d radii=%d up=%d down=%d near_edge=%s repeat=%s" % [
 			fr_a.size(), radii.size(), sides_up, sides_down, near_edge, fr_a == fr_b])
+	# Same 600 px of path: straight versus one hard corner. Any difference in
+	# count can only come from the curvature rule, so this proves it is live.
+	var straight := PackedVector2Array([Vector2(0, 0), Vector2(600, 0)])
+	var corner := PackedVector2Array([Vector2(0, 0), Vector2(300, 0), Vector2(300, 300)])
+	var n_straight: int = game.path_fringe(straight).size()
+	var n_corner: int = game.path_fringe(corner).size()
+	_check("a tight turn carries a thinner fringe than a straight run",
+		n_corner < n_straight, "straight=%d corner=%d" % [n_straight, n_corner])
+	_check("the fringe stays sparse enough for a bend",
+		fr_a.size() <= 100, "tufts=%d" % fr_a.size())
 
 	# The park must not read as a diorama: butterflies keep it alive, and they
 	# must stay below every element the player has to see or touch.

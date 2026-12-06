@@ -593,14 +593,29 @@ func path_fringe(points: PackedVector2Array) -> Array[Vector3]:
 		if tangent == Vector2.ZERO:
 			tangent = Vector2.RIGHT
 		var nrm := Vector2(-tangent.y, tangent.x)
+		# Planie: the bends went busy. The inner edge compresses exactly where the
+		# path turns, so thin the fringe by local curvature before anything else.
+		# A short lookahead is blind to this path: it is smoothed, so the turn is
+		# spread over a wide arc rather than concentrated on one vertex.
+		var t_prev := _point_along(points, maxf(at - 70.0, 0.0))
+		var t_next := _point_along(points, minf(at + 70.0, total))
+		var turn := 0.0
+		# At the very ends one sample collapses onto p; that is straight, not a turn.
+		if t_prev.distance_to(p) > 0.5 and t_next.distance_to(p) > 0.5:
+			turn = 1.0 - ((t_next - p).normalized().dot((p - t_prev).normalized()))
+		var calm := clampf(1.0 - turn * 2.6, 0.30, 1.0)
 		# Only the edge is ragged: the two body strokes keep the walkable width.
 		for side in [-1.0, 1.0]:
-			if rng.randf() < 0.7:
-				var d := rng.randf_range(21.0, 31.0)
-				var r := rng.randf_range(3.5, 8.5)
+			# Draw every value before deciding, so a skipped tuft still advances the
+			# stream. Otherwise two paths of equal length sample different points and
+			# no density comparison between them means anything.
+			var roll := rng.randf()
+			var d := rng.randf_range(21.0, 31.0)
+			var r := rng.randf_range(3.5, 8.5) * (0.65 + 0.35 * calm)
+			if roll < 0.62 * calm:
 				var q: Vector2 = p + nrm * (d * side)
 				out.append(Vector3(q.x, q.y, r * side))
-		at += rng.randf_range(16.0, 30.0)
+		at += rng.randf_range(21.0, 34.0)
 	return out
 
 
