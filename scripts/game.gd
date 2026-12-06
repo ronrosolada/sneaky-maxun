@@ -568,6 +568,12 @@ func path_geometry() -> PackedVector2Array:
 	return _smooth(path_spine(), 7)
 
 
+## Half the walkable trail width, straight from the edge ramp that draws it, so
+## anything that reasons about "on the trail" cannot drift from the artwork.
+func path_corridor_half() -> float:
+	return float(PATH_EDGE_RAMP[0][0])
+
+
 ## How strongly the ragged verge paints at `travel` along the route, as a
 ## fraction of the band's own alpha. Deterministic so the park looks the same in
 ## every frame and every capture, and 0 for roughly a quarter of the runs where

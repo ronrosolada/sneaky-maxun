@@ -335,14 +335,26 @@ func _run() -> void:
 	probe._on_body_entered(player)
 	probe._on_body_entered(player)
 	# queue_free() is deferred, so "still valid" proves nothing on its own: step
-	# into the tween and require the sprite to have grown.
-	for i in 6:
+	# into the tween and require the sprite to have grown. A fixed six-frame
+	# window made this flaky - the pop is time-based, so frame pacing decided
+	# whether it passed. Watch for the peak instead, and stop as soon as it shows.
+	var peak := 0.0
+	var collected := false
+	var stopped := false
+	for i in 90:
 		await get_tree().process_frame
-	var grew := is_instance_valid(probe) and probe._sprite.scale.x > 0.6
-	var popped := grew and probe._collected and not probe.monitoring
+		if is_instance_valid(probe):
+			if is_instance_valid(probe._sprite):
+				peak = maxf(peak, probe._sprite.scale.x)
+			collected = probe._collected
+			stopped = not probe.monitoring
+		if peak > 0.6:
+			break
+	var grew := peak > 0.6
+	var popped := grew and collected and stopped
 	_check("a collected acorn pops and counts once",
 		Globals.acorns == before + 1 and popped,
-		"acorns=%d alive=%s scale=%.2f" % [Globals.acorns, str(is_instance_valid(probe)), probe._sprite.scale.x if is_instance_valid(probe) else -1.0])
+		"acorns=%d peak=%.2f collected=%s stopped=%s" % [Globals.acorns, peak, str(collected), str(stopped)])
 
 	# Collect every acorn by walking the body onto it.
 	player.invuln = 999.0
@@ -892,6 +904,32 @@ func _run() -> void:
 	_check("a shadow is squashed flat and fades at the edge",
 		soft and GroundShadow.centre_alpha() >= 0.24 and GroundShadow.centre_alpha() <= 0.34,
 		"layers=%d alpha=%.2f" % [GroundShadow.STEPS.size(), GroundShadow.centre_alpha()])
+	# Planie: the cone's outline must appear over the trail and nowhere else.
+	# Measured against a controlled segment so the real trail's shape cannot
+	# accidentally satisfy or defeat the taper.
+	var seg := PackedVector2Array([Vector2(0, 0), Vector2(400, 0)])
+	_check("distance to the trail is measured against the segment, not its line",
+		absf(Geom.dist_to_polyline(seg, Vector2(200, 7)) - 7.0) < 0.01
+		and absf(Geom.dist_to_polyline(seg, Vector2(-10, 0)) - 10.0) < 0.01
+		and absf(Geom.dist_to_polyline(seg, Vector2(410, 0)) - 10.0) < 0.01,
+		"mid=%.2f before=%.2f after=%.2f" % [
+			Geom.dist_to_polyline(seg, Vector2(200, 7)),
+			Geom.dist_to_polyline(seg, Vector2(-10, 0)),
+			Geom.dist_to_polyline(seg, Vector2(410, 0))])
+	guard._trail = seg
+	guard._trail_half = 56.0
+	var on_trail: float = guard.trail_edge_alpha(Vector2(200, 0))
+	var on_verge: float = guard.trail_edge_alpha(Vector2(200, 51))
+	var on_grass: float = guard.trail_edge_alpha(Vector2(200, 57))
+	guard._trail = PackedVector2Array()
+	_check("the cone outline never sprouts from the ranger's boots",
+		ParkGuard.near_body(Vector2(10, 0), Vector2(20, 0))
+		and not ParkGuard.near_body(Vector2(120, 0), Vector2(160, 0)),
+		"clear=%.0f" % ParkGuard.EDGE_CLEAR)
+	_check("the cone outline fades across the verge and stops on grass",
+		on_trail >= 0.15 and on_verge > 0.0 and on_verge < on_trail and on_grass == 0.0,
+		"trail=%.3f verge=%.3f grass=%.3f" % [on_trail, on_verge, on_grass])
+
 	# Both figures must use the one recipe, or the park grows two shadow styles.
 	var hero_src := FileAccess.get_file_as_string("res://scripts/player.gd")
 	var ranger_src := FileAccess.get_file_as_string("res://scripts/guard.gd")

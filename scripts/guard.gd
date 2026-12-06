@@ -14,6 +14,8 @@ var wait_time := 0.0
 var facing := Vector2.RIGHT
 var seen := false
 var _last_distance := 9999.0
+var _trail := PackedVector2Array()
+var _trail_half := 56.0
 var _sprite: AnimatedSprite2D
 
 
@@ -235,6 +237,82 @@ func _draw() -> void:
 			draw_line(e * VIEW_RANGE * from_t, e * VIEW_RANGE * to_t,
 				Color(1.0, 0.90, 0.40, cone_ray_alpha(Globals.alert, (from_t + to_t) * 0.5)), ink.y)
 
+	# Planie: the cone's outline disappeared where it crossed the tan trail - the
+	# one place the fill has almost no contrast. Outline ONLY the stretch that
+	# lies over the trail; outlining grass would double every edge and turn a
+	# soft sightline into a cartoon wedge.
+	if _trail_ref().size() > 0:
+		_draw_trail_edge(half)
+
 	if Globals.alert > 0.01:
 		var arc_color := Color(1.0, 0.35, 0.20).lerp(Color(1.0, 0.85, 0.2), 1.0 - Globals.alert)
 		draw_arc(Vector2.ZERO, 23.0, -PI * 0.5, -PI * 0.5 + TAU * Globals.alert, 32, arc_color, 3.0)
+
+
+## Faint dark outline on the cone boundary where - and only where - it crosses
+## the trail, tapered so it fades in and out instead of ending in a stub.
+## The trail is static, so smooth it once on first use. Doing this in _ready
+## measurably delayed the first gameplay frame, so it is paid here instead.
+func _trail_ref() -> PackedVector2Array:
+	if _trail.is_empty():
+		var world := get_parent()
+		if world != null and world.has_method("path_geometry"):
+			_trail = world.path_geometry()
+			_trail_half = world.path_corridor_half()
+	return _trail
+
+
+func _draw_trail_edge(half: float) -> void:
+	var ink := Color(0.30, 0.20, 0.04)
+	for sgn in [-1.0, 1.0]:
+		var e := Vector2(cos(half * sgn), sin(half * sgn))
+		var prev := Vector2.ZERO
+		for i in 13:
+			var here := e * VIEW_RANGE * (float(i) / 12.0)
+			if i > 0:
+				_draw_trail_seg(prev, here, ink)
+			prev = here
+	var arc_steps := 18
+	for i in arc_steps:
+		var a0 := -half + 2.0 * half * float(i) / float(arc_steps)
+		var a1 := -half + 2.0 * half * float(i + 1) / float(arc_steps)
+		_draw_trail_seg(Vector2(cos(a0), sin(a0)) * VIEW_RANGE,
+			Vector2(cos(a1), sin(a1)) * VIEW_RANGE, ink)
+
+
+## The ranger's own feet stand on the trail, so the outline would otherwise
+## sprout from his boots. Nothing is drawn inside this radius.
+const EDGE_CLEAR := 44.0
+
+
+static func near_body(a: Vector2, b: Vector2) -> bool:
+	return minf(a.length(), b.length()) < EDGE_CLEAR
+
+
+func _draw_trail_seg(a: Vector2, b: Vector2, ink: Color) -> void:
+	if near_body(a, b):
+		return
+	var mid := (to_global(a) + to_global(b)) * 0.5
+	var a_here := trail_edge_alpha(mid)
+	if a_here <= 0.001:
+		return
+	draw_line(a, b, Color(ink.r, ink.g, ink.b, a_here), 2.5)
+
+
+## How strongly the cone boundary may be outlined at a world position: zero on
+## grass, strongest over the middle of the trail, faded across the verge.
+func trail_edge_alpha(world_p: Vector2) -> float:
+	const PEAK := 0.24
+	const FEATHER := 10.0
+	var trail := _trail_ref()
+	if trail.is_empty():
+		return 0.0
+	var d := Geom.dist_to_polyline(trail, world_p)
+	if d >= _trail_half:
+		return 0.0
+	var inner := _trail_half - FEATHER
+	if d <= inner:
+		return PEAK
+	# maxf, not just the early return above: the ramp itself must never emit a
+	# negative alpha if the feather is ever widened past the corridor.
+	return maxf(0.0, PEAK * (1.0 - (d - inner) / FEATHER))
