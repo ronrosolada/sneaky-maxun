@@ -245,6 +245,16 @@ func _run() -> void:
 	_check("crouch ring clears body footprint", ring_r - ring_w * 0.5 > 44.0, "inner=%.1f" % (ring_r - ring_w * 0.5))
 	_check("crouch ring stroke is visible", ring_w >= 3.0, "width=%.1f" % ring_w)
 
+	# Crouch squash: sprite gets shorter and wider while sneaking, back to base when standing.
+	var squash_player: SneakyPlayer = SneakyPlayer.new()
+	squash_player.sneak = false
+	var standing_scale: Vector2 = squash_player.crouch_squash_scale()
+	squash_player.sneak = true
+	var crouch_scale: Vector2 = squash_player.crouch_squash_scale()
+	squash_player.free()
+	_check("sneak squashes sprite shorter", crouch_scale.y < standing_scale.y, "stand=%s crouch=%s" % [standing_scale, crouch_scale])
+	_check("sneak squash widens sprite", crouch_scale.x > standing_scale.x, "stand=%s crouch=%s" % [standing_scale, crouch_scale])
+
 	# Sprite-sheet contract: every declared frame must lie inside its atlas.
 	var maxun := Art.maxun_frames()
 	var contract_ok := true

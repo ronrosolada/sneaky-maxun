@@ -9,6 +9,9 @@ const RADIUS := 16.0
 ## Crouch ring must clear the ~88 px body footprint (half-width 44) to be seen.
 const CROUCH_RING_RADIUS := 50.0
 const CROUCH_RING_WIDTH := 4.0
+## Sprite scale: standing base, and the squashed crouch (wider, shorter) pose.
+const SPRITE_BASE_SCALE := 0.85
+const SPRITE_CROUCH_SCALE := Vector2(0.92, 0.78)
 
 var facing := Vector2.RIGHT
 var sneak := false
@@ -56,7 +59,16 @@ func setup_camera(bounds: Rect2) -> void:
 	camera.limit_bottom = int(bounds.end.y)
 
 
+## Returns the sprite scale for the current stance: a squash while sneaking.
+func crouch_squash_scale() -> Vector2:
+	if sneak:
+		return SPRITE_CROUCH_SCALE
+	return Vector2(SPRITE_BASE_SCALE, SPRITE_BASE_SCALE)
+
+
 func _physics_process(delta: float) -> void:
+	if _sprite != null:
+		_sprite.scale = crouch_squash_scale()
 	invuln = maxf(0.0, invuln - delta)
 	Globals.run_time += delta if Globals.phase in ["collect", "escape"] else 0.0
 
