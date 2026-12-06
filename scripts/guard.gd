@@ -120,6 +120,12 @@ func drawn_half_angle() -> float:
 	return FOV * (0.75 if player != null and player.sneak else 1.0) * 0.5
 
 
+## Cones are a readability aid, not scenery: they thin out when the ranger is
+## far from Maxun, so the park does not sit under a flat wash of yellow.
+static func cone_visibility(distance: float) -> float:
+	return clampf(1.6 - distance / (VIEW_RANGE * 1.7), 0.15, 1.0)
+
+
 func _can_see(player) -> bool:
 	var to_player: Vector2 = player.global_position - global_position
 	var distance := to_player.length()
@@ -156,7 +162,7 @@ func _draw() -> void:
 	# Match the real detection arc: crouching narrows it in _can_see, so the
 	# drawn wedge has to narrow with it or the outer edges lie.
 	var half := drawn_half_angle()
-	var base_alpha := vision_opacity().x
+	var base_alpha := vision_opacity().x * cone_visibility(_last_distance)
 	for b in range(bands):
 		var near := VIEW_RANGE * float(b) / float(bands)
 		var far := VIEW_RANGE * float(b + 1) / float(bands)

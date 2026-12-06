@@ -467,6 +467,16 @@ func _run() -> void:
 		var bush_base := 3.0
 		_check("bush shadow sits on its base at scale %.2f" % bush_scale, absf(bush_off.y - bush_base * bush_scale) <= 0.01, "off=%.2f base=%.2f" % [bush_off.y, bush_base * bush_scale])
 
+	# Vision cones must stay readable at their own reach and thin out when far,
+	# otherwise the whole park sits under a yellow wash (device review note).
+	var guard_script := load("res://scripts/guard.gd")
+	_check("cone is full strength at close range", guard_script.cone_visibility(0.0) >= 0.99)
+	_check("cone is full strength at its own reach", guard_script.cone_visibility(300.0) >= 0.99)
+	_check("cone fades to a hint at long range", guard_script.cone_visibility(4000.0) <= 0.16)
+	_check("cone fades monotonically", guard_script.cone_visibility(700.0) < guard_script.cone_visibility(400.0))
+	_check("cone alpha uses the distance fade",
+		FileAccess.get_file_as_string("res://scripts/guard.gd").contains("vision_opacity().x * cone_visibility(_last_distance)"))
+
 	# Detection capsule should hug its contents and leave status text unobscured.
 	var hud_node = get_tree().get_first_node_in_group("hud")
 	_check("detection capsule has balanced right padding", absf(hud_node._alert_pill.size.x - hud_node._alert_bg.position.x - hud_node._alert_bg.size.x - 12.0) < 0.1)
