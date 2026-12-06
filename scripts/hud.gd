@@ -18,6 +18,8 @@ const BAR_H := 8.0
 var _acorn_group: Control
 var _acorn_icon: TextureRect
 var _acorn_label: Label
+var _counter_pop := 0.0
+var _last_acorns := -1
 var _clock_icon: TextureRect
 var _timer: Label
 var _status: Label
@@ -58,6 +60,7 @@ func _ready() -> void:
 
 	_acorn_icon = _icon(_acorn_group, "ui/icon_acorn.png", Vector2(0, 0), 28.0)
 	_acorn_label = _label(_acorn_group, Vector2(32, 1), 20, Color(0.99, 0.97, 0.88))
+	_acorn_group.pivot_offset = Vector2(34, 17)
 
 	# --- clock, top-right --------------------------------------------------
 	_clock_icon = _icon(root, "ui/icon_clock.png", Vector2(0, 0), 22.0)
@@ -353,6 +356,16 @@ func _process(delta: float) -> void:
 		_alert_icon.modulate.a = 0.55
 
 	_again.visible = Globals.phase == "won" or Globals.phase == "caught"
+	# Picking up an acorn has to land somewhere: without a pop the counter just
+	# silently changes a digit the child is not looking at.
+	if _last_acorns >= 0 and Globals.acorns > _last_acorns:
+		_counter_pop = 1.0
+	_last_acorns = Globals.acorns
+	if _counter_pop > 0.0:
+		_counter_pop = maxf(0.0, _counter_pop - delta * 3.2)
+	var pop_scale: float = 1.0 + 0.32 * _counter_pop * _counter_pop
+	_acorn_group.scale = Vector2(pop_scale, pop_scale)
+
 	if Globals.phase == "won":
 		_message.visible = true
 		_message_panel.visible = true

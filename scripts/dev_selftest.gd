@@ -690,6 +690,18 @@ func _run() -> void:
 		"shade=%.2f top=%.3f" % [shade_a, title_top])
 	# The win screen must offer a visible tap target, not just the words "tap the
 	# screen": a child on a tablet needs something that looks pressable.
+	# Collecting an acorn must be felt in the HUD, not just counted.
+	Globals.acorns = 0
+	hud_node._process(0.016)
+	Globals.acorns = 1
+	hud_node._process(0.016)
+	var pop_top: float = hud_node._acorn_group.scale.x
+	hud_node._process(0.20)
+	var pop_later: float = hud_node._acorn_group.scale.x
+	Globals.acorns = 0
+	hud_node._process(0.016)
+	_check("collected acorns pop the counter", pop_top > 1.20 and pop_later < pop_top and pop_later >= 1.0,
+		"top=%.2f later=%.2f" % [pop_top, pop_later])
 	var again_h: float = 0.0
 	var again_live := true
 	for outcome in ["won", "caught"]:
