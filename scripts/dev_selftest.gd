@@ -386,6 +386,18 @@ func _run() -> void:
 	var game_src := FileAccess.get_file_as_string("res://scripts/game.gd")
 	_check("bush draw uses measured base offset", game_src.contains("_draw_shadow(shadow_tex, pos + boff"))
 	_check("bush draw has no fixed offset", not game_src.contains("pos + Vector2(3, 9)"))
+	# Depth order: scenery is one canvas item, so trees in front of the player
+	# need a separate layer above the characters or Maxun draws over them.
+	var canopy_script := load("res://scripts/canopy.gd")
+	_check("canopy occludes when tree is nearer", canopy_script.occludes(1300.0, 1200.0))
+	_check("canopy opens when tree is farther", not canopy_script.occludes(1100.0, 1200.0))
+	var player_src := FileAccess.get_file_as_string("res://scripts/player.gd")
+	var player_z := 0.0
+	for line in player_src.split("\n"):
+		if line.strip_edges().begins_with("z_index"):
+			player_z = line.split("=")[1].strip_edges().to_float()
+	_check("canopy sits above the character", player_z > 0.0 and 7.0 > player_z)
+	_check("canopy refreshes with player depth", game_src.contains("_canopy.refresh(trees, _canopy_y)"))
 	# Fences are the perimeter; unshadowed rails read as a decal on the grass.
 	_check("fence run draws contact shading", game_src.contains("_draw_fence_shadow(rect)"))
 	_check("fence tiles shadow before rails", game_src.find("_draw_fence_shadow(rect)") < game_src.find("draw_texture_rect_region(fence_h"))

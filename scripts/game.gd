@@ -9,6 +9,7 @@ const AcornScript := preload("res://scripts/acorn.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const TouchScript := preload("res://scripts/touch_controls.gd")
 const TitleScript := preload("res://scripts/title_screen.gd")
+const CanopyScript := preload("res://scripts/canopy.gd")
 
 const WORLD := Rect2(0, 0, 2200, 1500)
 const SPAWN := Vector2(720, 1160)
@@ -16,6 +17,8 @@ const GATE_POS := Vector2(2070, 240)
 const ACORN_TOTAL := 6
 
 var player
+var _canopy
+var _canopy_y := -1.0
 var bushes: Array[Dictionary] = []
 var walls: Array[Rect2] = []
 var trees: Array[Dictionary] = []
@@ -107,6 +110,11 @@ func _process(delta: float) -> void:
 				get_tree().reload_current_scene()
 
 	Globals.touch_interact = false
+
+	if _canopy and player:
+		if absf(player.global_position.y - _canopy_y) > 0.5:
+			_canopy_y = player.global_position.y
+			_canopy.refresh(trees, _canopy_y)
 
 	if Globals.phase != _phase_seen:
 		_phase_seen = Globals.phase
@@ -332,6 +340,14 @@ func _spawn_player() -> void:
 			var parts: PackedStringArray = arg.trim_prefix("--player=").split(",")
 			if parts.size() == 2:
 				player.global_position = Vector2(float(parts[0]), float(parts[1]))
+
+	# Trees nearer the camera than Maxun repaint above him, so trunks occlude
+	# the character instead of the character sliding over the canopy.
+	_canopy = CanopyScript.new()
+	_canopy.z_index = 7
+	add_child(_canopy)
+	_canopy_y = player.global_position.y
+	_canopy.refresh(trees, _canopy_y)
 
 
 func _spawn_guards() -> void:
