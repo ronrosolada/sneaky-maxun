@@ -55,15 +55,26 @@ func _ready() -> void:
 	queue_redraw()
 
 
-## `-- --phase=won|caught` forces an end state so the result panels can be
+## `-- --phase=won|caught|escape` forces an end state so the result panels can be
 ## captured and reviewed without having to actually escape or get spotted.
 func _apply_phase_override() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if not arg.begins_with("--phase="):
 			continue
-		var want := arg.get_slice("=", 1)
-		if want in ["won", "caught", "escape"]:
-			Globals.phase = want
+		apply_phase_state(arg.get_slice("=", 1))
+
+
+## Puts the game into a named end state using the same bookkeeping as real play.
+func apply_phase_state(want: String) -> void:
+	match want:
+		"won":
+			Globals.phase = "won"
+		"caught":
+			# Real capture sets this timer; leaving it at 0 respawns on frame one.
+			_catch_player()
+		"escape":
+			Globals.acorns = ACORN_TOTAL
+			_on_acorn_collected(null)
 
 
 func _process(delta: float) -> void:

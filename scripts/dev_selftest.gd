@@ -228,5 +228,16 @@ func _run() -> void:
 	Globals.phase = saved_phase
 	Globals.message = saved_message
 
+	# Capture hook: --phase=caught/escape must still hold after frames run.
+	game.apply_phase_state("caught")
+	for i in 60:
+		await get_tree().process_frame
+	_check("phase override caught holds", Globals.phase == "caught", "phase=%s" % Globals.phase)
+	game.apply_phase_state("escape")
+	for i in 60:
+		await get_tree().process_frame
+	_check("phase override escape holds", Globals.phase == "escape" and Globals.acorns >= 6, "phase=%s acorns=%d" % [Globals.phase, Globals.acorns])
+	_check("phase override escape message set", Globals.message == escape_message, "message=%s" % Globals.message)
+
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
