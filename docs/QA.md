@@ -100,3 +100,51 @@ The old HUD used three wide text pills (430 + 380 + 380 px of a 1280 viewport,
 so 93% of the top bar). It now uses the pack's acorn / clock / eye icons with
 short numerals and a 236x8 detection bar, leaving the top edge almost entirely
 to the park. Verified on the tablet: nothing clipped, nothing overlapping.
+
+
+## Guard, HUD and input pass (Cody review)
+
+Cody returned fix-required on `hud.gd` and `guard.gd`. Both correctness bugs were
+reproduced against the source before any edit:
+
+- **Chase speed inverted.** `velocity = facing * CHASE_SPEED * alert`, and
+  `alert` starts at 0.3 on sight, so a guard that had just spotted you moved
+  35 px/s against its own 82 px/s patrol. It now lerps from 1.08x patrol
+  (97 px/s) up to the full 118 px/s, so pursuit never drops below a walk.
+- **The drawn cone lied while sneaking.** `_can_see` narrows the arc to 0.75
+  FOV for a crouching player but `_draw` always used the full 72 degrees, so
+  9 degrees each side of the wedge was fiction. The half-angle now comes from
+  one `drawn_half_angle()` that both paths share.
+
+Also taken from the review:
+
+- The HUD anchors to the raw screen edge, so it now tracks
+  `DisplayServer.get_display_safe_area()` and nudges inward, refreshed every
+  frame so rotation and cutouts are handled.
+- A crouch ring was only drawn while hidden, so sneaking had no feedback on
+  the character. It now draws whenever sneaking and brightens when hidden.
+
+Regression cover went from 11 checks to 17. Re-introducing either bug turns the
+suite red (chase 38.4 against patrol 82.0; half-angle 0.6 against 0.45 rad).
+
+### Result panels
+
+The win and caught text floated bare over the park. Both now sit on the pack's
+`panel_9slice.png` through a `StyleBoxTexture` with 28 px texture margins;
+capture confirms the frame scales without stretching or tiling. Because
+capturing an end state used to mean chasing a guard and hoping,
+`-- --phase=won|caught|escape` now forces the state.
+
+### Tablet run
+
+Install 3245 ms, cold start ok, logcat clean apart from a known Camera HAL
+`FFATAL` line that is not game code. HUD corners, joystick and SNEAK all fully
+on screen with no clipping.
+
+Two tablet-side gotchas worth keeping:
+
+- `adb install` started failing `INSTALL_FAILED_USER_RESTRICTED`. Clearing
+  `verifier_verify_adb_installs` and `package_verifier_enable` fixed it.
+- Screenshots kept coming back black. The screen was sleeping, and the lock
+  screen swallowed every swipe. `svc power stayon true` plus
+  `locksettings set-disabled true` on this test tablet made captures reliable.
