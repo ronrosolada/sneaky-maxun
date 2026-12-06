@@ -511,6 +511,10 @@ func _run() -> void:
 	# to a hard edge; stretching a flat axis is both seamless and correctly sized.
 	var fence_body := game_src.substr(game_src.find("func _draw_fence_shadow"), 1200)
 	_check("fence band stretches instead of tiling", not fence_body.contains(", true,"), "tiled=%s" % fence_body.contains(", true,"))
+	# Contact shadows stay inside the light band the art assumes; stacked passes
+	# at full strength read as a halo around every prop.
+	_check("contact shadows stay light", game.SHADOW_CORE_A <= 0.18 and game.SHADOW_PASS_A <= 0.42,
+		"core=%.2f pass=%.2f" % [game.SHADOW_CORE_A, game.SHADOW_PASS_A])
 	_check("prop shadow is drawn once", not game_src.contains("draw_texture_rect(shadow,"))
 	_check("fence shadow draws the flat strips",
 		game_src.contains('Art.tex("characters/fence_shadow_h.png")') and game_src.contains('Art.tex("characters/fence_shadow_v.png")'))

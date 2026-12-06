@@ -2,6 +2,11 @@ extends Node2D
 ## Sneaky Maxun — vertical slice.
 ## A hand-built park: sneak, collect six acorns, then reach the gate.
 
+## Contact shadows sit under the light band the art assumes: stacking a core and
+## two passes at full strength read as a dark halo, not contact.
+const SHADOW_CORE_A := 0.12
+const SHADOW_PASS_A := 0.38
+
 ## The lawn carries texture, never detail: these stay subordinate to the actors.
 const LAWN_STRIPE_INK := Color(0.36, 0.52, 0.30, 0.03)
 const LAWN_SPECK_INK := Color(0.282, 0.392, 0.220, 0.24)
@@ -779,9 +784,9 @@ func _draw_shadow(tex: Texture2D, centre: Vector2, w: float, h: float, passes: i
 			core[i] += centre
 		draw_colored_polygon(core, Color(0.06, 0.14, 0.05, furniture_shadow_opacity().x))
 	else:
-		draw_circle(centre, h * 0.46, Color(0.06, 0.14, 0.05, 0.30))
+		draw_circle(centre, h * 0.46, Color(0.06, 0.14, 0.05, SHADOW_CORE_A))
 	for _i in passes:
-		draw_texture_rect(tex, rect, false, Color(1, 1, 1, 0.72 * (furniture_shadow_opacity().y if furniture else 1.0)))
+		draw_texture_rect(tex, rect, false, Color(1, 1, 1, SHADOW_PASS_A * (furniture_shadow_opacity().y if furniture else 1.0)))
 
 
 # Opaque bounds of an imported art file, measured once at a solid-pixel alpha
