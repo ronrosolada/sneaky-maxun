@@ -25,6 +25,7 @@ var _flowers := PackedVector2Array()
 var _grass_tiles: Array[Dictionary] = []
 var _props: Array[Dictionary] = []
 var _caught_timer := 0.0
+var _forced_alert := -1.0
 var _gate_armed := false
 var _phase_seen := ""
 
@@ -77,6 +78,8 @@ func _process(delta: float) -> void:
 					break
 			if not any_seen:
 				Globals.alert = maxf(0.0, Globals.alert - delta * 0.38)
+			if _forced_alert >= 0.0:
+				Globals.alert = _forced_alert
 			if Globals.alert >= 1.0:
 				_catch_player()
 		"caught":
@@ -272,6 +275,8 @@ func _spawn_player() -> void:
 
 	# Dev/testing convenience: --player=x,y drops Maxun at a coordinate.
 	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--alert="):
+			_forced_alert = clampf(arg.trim_prefix("--alert=").to_float(), 0.0, 0.99)
 		if arg.begins_with("--player="):
 			var parts: PackedStringArray = arg.trim_prefix("--player=").split(",")
 			if parts.size() == 2:

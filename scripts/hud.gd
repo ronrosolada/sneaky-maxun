@@ -21,7 +21,9 @@ var _hint: Label
 var _hint_panel: Panel
 var _alert_bg: Panel
 var _alert_fill: ColorRect
+var _alert_pill: Panel
 var _alert_icon: TextureRect
+var _alert_label: Label
 var _alert_pulse := 0.0
 
 
@@ -77,35 +79,52 @@ func _ready() -> void:
 	_status.offset_bottom = 66
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	# --- detection, a thin bar just under the top edge ---------------------
+	# --- detection meter ---------------------------------------------------
+	# It used to be a bare sliver under the top edge with the eye floating
+	# detached to its left, and reviewers could not tell what it measured. Put the
+	# eye and the bar inside one capsule with a word on it, so the widget says
+	# what it is before a ranger ever shows up.
+	_alert_pill = Panel.new()
+	var pill_style := StyleBoxFlat.new()
+	pill_style.bg_color = Color(0.90, 0.95, 0.86, 0.80)
+	pill_style.set_corner_radius_all(int((BAR_H + 24.0) * 0.5))
+	pill_style.border_color = Color(0.16, 0.24, 0.14, 0.30)
+	pill_style.set_border_width_all(1)
+	_alert_pill.add_theme_stylebox_override("panel", pill_style)
+	_alert_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_alert_pill.anchor_left = 0.5
+	_alert_pill.anchor_right = 0.5
+	_alert_pill.offset_left = -BAR_W * 0.5 - 76
+	_alert_pill.offset_right = BAR_W * 0.5 + 76
+	_alert_pill.offset_top = 22
+	_alert_pill.offset_bottom = 22 + BAR_H + 24
+	root.add_child(_alert_pill)
+
+	_alert_icon = _icon(_alert_pill, "ui/icon_eye.png", Vector2(9, 12), 20.0)
+
+	_alert_label = _label(_alert_pill, Vector2(34, 0), 13, Color(0.10, 0.17, 0.09, 0.92))
+	_alert_label.text = "DETECTION"
+	_alert_label.size = Vector2(112, BAR_H + 24)
+	_alert_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+
 	_alert_bg = Panel.new()
 	var track_style := StyleBoxFlat.new()
-	track_style.bg_color = Color(0.04, 0.07, 0.04, 0.55)
-	track_style.set_corner_radius_all(4)
+	# A near-black track read as an inactive slot; give the empty channel enough
+	# contrast to look like a meter waiting to fill.
+	track_style.bg_color = Color(0.16, 0.26, 0.16, 0.55)
+	track_style.set_corner_radius_all(int(BAR_H * 0.5))
 	_alert_bg.add_theme_stylebox_override("panel", track_style)
 	_alert_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_alert_bg)
-	_alert_bg.anchor_left = 0.5
-	_alert_bg.anchor_right = 0.5
-	_alert_bg.offset_left = -BAR_W * 0.5
-	_alert_bg.offset_right = BAR_W * 0.5
-	_alert_bg.offset_top = 26
-	_alert_bg.offset_bottom = 26 + BAR_H + 4
+	_alert_bg.position = Vector2(152, 12)
+	_alert_bg.size = Vector2(BAR_W - 106, BAR_H)
+	_alert_pill.add_child(_alert_bg)
 
 	_alert_fill = ColorRect.new()
 	_alert_fill.color = Color(0.35, 0.80, 0.38)
 	_alert_fill.position = Vector2(2, 2)
-	_alert_fill.size = Vector2(0, BAR_H)
+	_alert_fill.size = Vector2(0, BAR_H - 4)
 	_alert_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_alert_bg.add_child(_alert_fill)
-
-	_alert_icon = _icon(root, "ui/icon_eye.png", Vector2.ZERO, 20.0)
-	_alert_icon.anchor_left = 0.5
-	_alert_icon.anchor_right = 0.5
-	_alert_icon.offset_left = -BAR_W * 0.5 - 26
-	_alert_icon.offset_right = -BAR_W * 0.5 - 6
-	_alert_icon.offset_top = 22
-	_alert_icon.offset_bottom = 42
 
 	# --- centre message, on the pack's 9-slice panel -----------------------
 	_message_panel = Panel.new()
@@ -242,13 +261,22 @@ func _process(delta: float) -> void:
 	else:
 		_status.text = ""
 
-	_alert_fill.size.x = (BAR_W - 4.0) * clampf(Globals.alert, 0.0, 1.0)
+	_alert_fill.size.x = (_alert_bg.size.x - 4.0) * clampf(Globals.alert, 0.0, 1.0)
 	var c := Color(0.35, 0.82, 0.38).lerp(Color(0.96, 0.78, 0.18), clampf(Globals.alert * 2.0, 0.0, 1.0))
 	if Globals.alert > 0.5:
 		c = c.lerp(Color(0.95, 0.26, 0.20), clampf((Globals.alert - 0.5) * 2.0, 0.0, 1.0))
 	_alert_fill.color = c
 
 	# Pulse the eye while a ranger is actively tracking you.
+	if Globals.alert > 0.66:
+		_alert_label.text = "SPOTTED"
+	elif Globals.alert > 0.30:
+		_alert_label.text = "SEEN"
+	elif Globals.alert > 0.05:
+		_alert_label.text = "WARY"
+	else:
+		_alert_label.text = "DETECTION"
+
 	if Globals.alert > 0.15:
 		_alert_pulse += delta * 6.0
 		var s := 1.0 + 0.14 * sin(_alert_pulse)

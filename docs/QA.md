@@ -214,3 +214,20 @@ the terminus now caps with `path_t_end` aimed by its measured south mouth.
 
 Rule for next time: check that the tile's turn angle matches the spine's before
 writing rotation code. Rotation cannot change an elbow's chirality or its angle.
+
+
+## Detection meter
+
+Reported as "ambiguous" in review: a bare 8px sliver under the top edge with the
+eye icon floating detached to its left. It now sits in one light capsule with
+the eye inside it and the word DETECTION, and the word changes with level
+(WARY / SEEN / SPOTTED) as the fill grows green -> yellow -> red.
+
+`-- --alert=0.15|0.45|0.95` pins the meter to a level for screenshots; without
+that hook the states are only reachable by actually being chased, which made
+them unreviewable. The three states are captured and confirmed filling and
+relabelling correctly.
+
+Track contrast needed two passes: a near-black channel on a dark capsule read as
+an inactive slot, so the capsule was inverted to pale-on-grass with a darker
+channel. Check HUD contrast against grass, not against the capsule alone.
