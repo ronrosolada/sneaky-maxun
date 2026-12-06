@@ -80,6 +80,11 @@ func _run() -> void:
 
 	var player = get_tree().get_first_node_in_group("player")
 	_check("player spawned", player != null)
+	# Presence, not behaviour: the headless display server accepts the call and
+	# still reports the screen as not kept on, so this can only be proven on a
+	# device. The pin guards against the line being dropped in a refactor.
+	_check("the screen is held awake while playing",
+		FileAccess.get_file_as_string("res://scripts/game.gd").contains("screen_set_keep_on(true)"))
 	var guards = get_tree().get_nodes_in_group("guards")
 	_check("two guards present", guards.size() == 2, "found %d" % guards.size())
 

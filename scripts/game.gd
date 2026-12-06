@@ -60,6 +60,11 @@ var _phase_seen := ""
 
 
 func _ready() -> void:
+	# Android dims the panel after a minute of sitting still, which is exactly
+	# what sneaking looks like. Hold the screen on for the whole session.
+	if DisplayServer.has_method("screen_set_keep_on"):
+		DisplayServer.screen_set_keep_on(true)
+
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	Globals.reset()
 	Globals.acorns_total = ACORN_TOTAL
