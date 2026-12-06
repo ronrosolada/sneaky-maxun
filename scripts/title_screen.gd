@@ -59,14 +59,16 @@ func _ready() -> void:
 	_card.add_theme_stylebox_override("panel", card_style)
 	_card.anchor_left = 0.5
 	_card.anchor_right = 0.5
-	_card.anchor_top = 0.5
-	_card.anchor_bottom = 0.5
+	# Band the card across the top: the key art puts the hero dead centre, so any
+	# centred card buries the one character the screen is selling. The band is
+	# proportional, not a fixed pixel height: a 720-px-tall window used to slice
+	# the card's top border off the screen.
+	_card.anchor_top = 0.04
+	_card.anchor_bottom = 0.475
 	_card.offset_left = -350
 	_card.offset_right = 350
-	# Band the card across the top: the key art puts the hero dead centre, so any
-	# centred card buries the one character the screen is selling.
-	_card.offset_top = -397
-	_card.offset_bottom = -25
+	_card.offset_top = 0.0
+	_card.offset_bottom = 0.0
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_card)
 

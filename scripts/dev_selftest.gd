@@ -883,6 +883,17 @@ func _run() -> void:
 	# The pill has to wear the park's paper-and-ink recipe, not a smooth capsule:
 	# small radius, a real border, near-opaque cream.
 	var pill_style: StyleBoxFlat = hud_node._alert_pill.get_theme_stylebox("panel")
+	# Planie caught "ESCAPED!" in forest green while every other surface used
+	# warm ink. Both outcome headlines must stay in the warm family: green above
+	# red, or a blue that rivals red, means a saturated colour crept back in.
+	var hud_consts := load("res://scripts/hud.gd")
+	var esc_ink: Color = hud_consts.ESCAPED_INK
+	var spot_ink: Color = hud_consts.SPOTTED_INK
+	var warm_ok: bool = esc_ink.g <= esc_ink.r and esc_ink.b <= esc_ink.r * 0.55 \
+		and spot_ink.g <= spot_ink.r and spot_ink.b <= spot_ink.r * 0.55
+	_check("outcome headlines are warm ink, not a saturated colour", warm_ok,
+		"escaped=%s spotted=%s" % [str(esc_ink), str(spot_ink)])
+
 	_check("detection pill wears the paper and ink recipe",
 		pill_style is StyleBoxFlat and pill_style.corner_radius_top_left <= 8
 		and pill_style.border_width_top >= 2 and pill_style.bg_color.a >= 0.9,
@@ -896,9 +907,26 @@ func _run() -> void:
 	var shade_a: float = title_node._shade.color.a
 	var on_paper: bool = title_node._title.get_parent() == title_node._card
 	var slice_card: bool = title_node._card.get_theme_stylebox("panel") is StyleBoxTexture
+	# Fixed pixel offsets put the card's top edge off-screen in a 720-px window,
+	# and the suite's own window is 854 tall, so it would never see that. Shrink
+	# to 720, measure, and put the window back.
+	var win: Window = title_node.get_window()
+	var orig_size: Vector2i = win.size
+	win.size = Vector2i(1600, 720)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var view: Rect2 = title_node.get_viewport().get_visible_rect()
+	var cr: Rect2 = title_node._card.get_global_rect()
+	var card_fits: bool = cr.position.x >= 0.0 and cr.position.y >= 0.0 \
+		and cr.end.x <= view.size.x and cr.end.y <= view.size.y
+	var short_h: float = view.size.y
+	win.size = orig_size
+	await get_tree().process_frame
 	title_node.queue_free()
 	_check("title sits on the paper card", shade_a <= 0.20 and on_paper and slice_card,
 		"shade=%.2f on_paper=%s slice=%s" % [shade_a, on_paper, slice_card])
+	_check("the whole title card stays on screen in a 720-px window", card_fits,
+		"card=%s viewport_h=%.0f" % [str(cr), short_h])
 	# The win screen must offer a visible tap target, not just the words "tap the
 	# screen": a child on a tablet needs something that looks pressable.
 	# Sound: every cue must be a real, original file that actually plays. A

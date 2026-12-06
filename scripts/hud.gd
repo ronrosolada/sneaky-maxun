@@ -9,7 +9,8 @@ extends CanvasLayer
 const BAR_W := 236.0
 ## Outcome cards speak in two tones: a coloured headline, warm body copy.
 const HEADLINE_INK := Color(0.227, 0.184, 0.141)
-const ESCAPED_INK := Color(0.153, 0.341, 0.235)
+# Planie: forest green was the only surface off the warm-ink recipe.
+const ESCAPED_INK := Color(0.27, 0.21, 0.10)
 const SPOTTED_INK := Color(0.545, 0.220, 0.180)
 const BODY_INK := Color(0.267, 0.220, 0.169)
 
