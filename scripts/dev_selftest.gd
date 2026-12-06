@@ -211,8 +211,13 @@ func _run() -> void:
 		_check("%s shadow overlaps feet on both sides" % furniture_name, left_contact and right_contact)
 
 	var saved_phase: String = Globals.phase
-	for phase in ["won", "caught"]:
+	var saved_message: String = Globals.message
+	Globals.acorns = 5
+	game._on_acorn_collected(null)
+	var escape_message: String = Globals.message
+	for phase in ["won", "caught", "escape"]:
 		Globals.phase = phase
+		Globals.message = escape_message if phase == "escape" else ""
 		hud._process(0.0)
 		await get_tree().process_frame
 		var label: Label = hud._message
@@ -221,6 +226,7 @@ func _run() -> void:
 		_check("%s message respects panel padding" % phase, inner.encloses(label.get_rect()))
 		_check("%s message text fits label" % phase, label.get_minimum_size().x <= inner.size.x and label.get_minimum_size().y <= inner.size.y)
 	Globals.phase = saved_phase
+	Globals.message = saved_message
 
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)

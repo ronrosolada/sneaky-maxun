@@ -121,7 +121,7 @@ func _on_acorn_collected(_acorn: Node) -> void:
 	Globals.acorns += 1
 	if Globals.acorns >= ACORN_TOTAL and Globals.phase != "won":
 		Globals.phase = "escape"
-		Globals.message = "All six acorns! The gate is open."
+		Globals.message = "All six acorns!\nThe gate is open."
 		Globals.message_timer = 4.0
 		_gate_armed = true
 	queue_redraw()
