@@ -37,6 +37,7 @@ const ACORN_TOTAL := 6
 
 var player
 var _canopy
+var _ambient: Ambient
 var _canopy_y := -1.0
 var bushes: Array[Dictionary] = []
 var walls: Array[Rect2] = []
@@ -76,6 +77,11 @@ func _ready() -> void:
 	_build_bushes()
 	_build_props()
 	_spawn_acorns()
+	# Life: the park never sits perfectly still in the game this one is measured
+	# against. Butterflies are below every gameplay element, so they can only add.
+	_ambient = Ambient.new()
+	_ambient.name = "Ambient"
+	add_child(_ambient)
 	_spawn_player()
 	_spawn_guards()
 	_sfx = Sfx.new()

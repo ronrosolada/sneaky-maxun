@@ -106,3 +106,13 @@ def panel(button=False):
     return (r(4,7,88,86,22,'#60482D',o=.15)+r(5,6,86,85,21,'#644A32',o=.27)+
             r(6,4,84,84,20,'#DAB07C' if button else 'paper','#96744F',2,.97 if button else 1.0)+
             r(10,8,76,75,16,'none','#FFF1CC' if button else '#E9CCA0',1.4,.9))
+
+def butterfly():
+    """A park butterfly: cream wings with amber cores, dark body and antennae.
+    Small on purpose, it reads as movement, not as a pickup."""
+    return (p('M11 10 Q4 3.5 2.5 8.5 Q1.5 14 7 14 Q10 14 11 12Z','#F7EDD2') +
+            p('M13 10 Q20 3.5 21.5 8.5 Q22.5 14 17 14 Q14 14 13 12Z','#F7EDD2') +
+            p('M11 10 Q6 4.5 4 8.5 Q3 12.5 7 12.5 Q9.5 12.5 11 11Z','#E9B562') +
+            p('M13 10 Q18 4.5 20 8.5 Q21 12.5 17 12.5 Q14.5 12.5 13 11Z','#E9B562') +
+            p('M12 5 Q14 9 12 15','none','#5B4630',2) +
+            p('M11 5 Q8.5 2.5 7.5 1.5 M13 5 Q15.5 2.5 16.5 1.5','none','#5B4630',1.2))

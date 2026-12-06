@@ -1510,6 +1510,34 @@
       "provenance": "programmatic vector"
     },
     {
+      "path": "assets/pilot/props/butterfly.png",
+      "pixel_size": [
+        24,
+        20
+      ],
+      "anchor": [
+        12,
+        10
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          24,
+          20
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ambient",
+        "prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
       "path": "assets/pilot/ui/joystick_base.png",
       "pixel_size": [
         224,
@@ -1960,7 +1988,7 @@
       "path": "assets/pilot/contact_sheet.png",
       "pixel_size": [
         1568,
-        2320
+        2464
       ],
       "anchor": [
         0,
@@ -1971,7 +1999,7 @@
         "rows": 1,
         "cell_size": [
           1568,
-          2320
+          2464
         ]
       },
       "row_order": [
@@ -2038,6 +2066,7 @@
           "assets/pilot/props/soda_can.png",
           "assets/pilot/props/chips_bag.png",
           "assets/pilot/props/picnic_basket.png",
+          "assets/pilot/props/butterfly.png",
           "assets/pilot/ui/joystick_base.png",
           "assets/pilot/ui/joystick_knob.png",
           "assets/pilot/ui/button_sneak.png",

@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 from PIL import Image
 from characters import ROWS, maxun, ranger
-from items import FOOD, joystick, panel, round_button, symbol
+from items import FOOD, butterfly, joystick, panel, round_button, symbol
 from park import ENV, fence, grass, path, verge_tuft
 from promotional import app_icon, key_art
 from vector import PALETTE, contact, render, r, save
@@ -88,6 +88,7 @@ def main():
         single('environment/'+n,w,h,art,[w//2,y],['park','world_prop'])
     for n,(y,art) in FOOD.items():
         single('props/'+n,64,64,art,[32,y],['pickup','food'])
+    single('props/butterfly',24,20,butterfly(),[12,10],['ambient','prop'])
     single('ui/joystick_base',224,224,joystick(),tags=['ui','touch'])
     single('ui/joystick_knob',96,96,joystick(True),tags=['ui','touch'])
     for control,icon in [('sneak','sneak'),('interact','hand')]:

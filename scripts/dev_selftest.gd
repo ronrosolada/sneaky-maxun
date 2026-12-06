@@ -83,6 +83,37 @@ func _run() -> void:
 	# Presence, not behaviour: the headless display server accepts the call and
 	# still reports the screen as not kept on, so this can only be proven on a
 	# device. The pin guards against the line being dropped in a refactor.
+	# The park must not read as a diorama: butterflies keep it alive, and they
+	# must stay below every element the player has to see or touch.
+	var ambient := game.get_node_or_null("Ambient")
+	var motes: Array = ambient.get_children() if ambient != null else []
+	_check("the park has butterflies", ambient != null and motes.size() >= 3,
+		"layer=%s motes=%d" % ["none" if ambient == null else "ok", motes.size()])
+	var acorn_top: float = float(_z_index_of("res://scripts/acorn.gd"))
+	_check("butterflies never draw over the player or a pickup",
+		ambient != null and ambient.z_index < player.z_index and ambient.z_index < acorn_top,
+		"ambient=%s player=%s acorn=%s" % [
+			"none" if ambient == null else str(ambient.z_index),
+			str(player.z_index), str(acorn_top)])
+	var flew := 0
+	var inside := true
+	var mote_start: Array[Vector2] = []
+	for m in motes:
+		mote_start.append((m as Sprite2D).position)
+	for i in 40:
+		await get_tree().process_frame
+	for i in motes.size():
+		var spr := motes[i] as Sprite2D
+		if spr.position.distance_to(mote_start[i]) > 0.5:
+			flew += 1
+		if not Ambient.FLIT.grow(1.0).has_point(spr.position):
+			inside = false
+	# Zero butterflies would pass a bare "all of them moved" loop, so demand a
+	# layer with something in it.
+	_check("butterflies drift and stay inside the park",
+		motes.size() >= 3 and flew == motes.size() and inside,
+		"flew=%d/%d inside=%s" % [flew, motes.size(), inside])
+
 	_check("the screen is held awake while playing",
 		FileAccess.get_file_as_string("res://scripts/game.gd").contains("screen_set_keep_on(true)"))
 	var guards = get_tree().get_nodes_in_group("guards")
