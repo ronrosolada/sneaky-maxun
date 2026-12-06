@@ -598,12 +598,10 @@ func _draw() -> void:
 	for t in trees:
 		var pos: Vector2 = t["pos"]
 		var r: float = t["radius"]
-		if shadow_tex:
-			# The pack's shadow texture peaks at 36%% alpha, so a single pass reads
-			# as a faint smudge. Stacking passes builds real contact occlusion.
-			_draw_shadow(shadow_tex, pos + Vector2(4, 9), r * 1.9, r * 0.66, 3)
+		var ts := clampf(r / 70.0, 0.45, 0.70)
+		# The tree atlas already includes root contact shading. A second broad
+		# procedural shadow reads as a detached pedestal beneath the trunk.
 		if tree_tex:
-			var ts := clampf(r / 70.0, 0.45, 0.70)
 			draw_texture_rect(tree_tex, Rect2(pos - Vector2(96, 175) * ts, Vector2(192, 192) * ts), false)
 		else:
 			draw_circle(pos, r, Color(0.16, 0.36, 0.16))
