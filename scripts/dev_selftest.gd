@@ -157,5 +157,18 @@ func _run() -> void:
 	_check("production path segments stay connected", max_gap < 48.0, "max gap=%f" % max_gap)
 	_check("production path bends stay smooth", max_turn < deg_to_rad(5.0), "max degrees=%f" % rad_to_deg(max_turn))
 
+	var patch: ArrayMesh = game.picnic_patch_mesh()
+	_check("picnic patch reuses cached mesh", patch == game.picnic_patch_mesh())
+	var arrays: Array = patch.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var bounded := verts.size() == 65
+	var feathered := true
+	for i in verts.size():
+		bounded = bounded and absf(verts[i].x) <= 128.01 and absf(verts[i].y) <= 55.01
+		feathered = feathered and is_equal_approx(colors[i].a, 0.2 if i < 33 else 0.0)
+	_check("picnic patch stays inside planned footprint", bounded)
+	_check("picnic patch fades to transparent perimeter", feathered)
+
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)

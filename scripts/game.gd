@@ -24,6 +24,8 @@ var _speckles := PackedVector2Array()
 var _flowers := PackedVector2Array()
 var _grass_tiles: Array[Dictionary] = []
 var _props: Array[Dictionary] = []
+var _picnic_patch: ArrayMesh
+
 var _caught_timer := 0.0
 var _forced_alert := -1.0
 var _gate_armed := false
@@ -258,7 +260,7 @@ func _build_props() -> void:
 	# bed offsets are fixed, not random, so the layout stays reviewable.
 	var beds := [
 		[Vector2(350, 860), 1.0], [Vector2(1440, 880), 1.0],
-		[Vector2(1650, 1180), 1.4], [Vector2(860, 1060), 0.9],
+		[Vector2(860, 1060), 0.9],
 		[Vector2(470, 1130), 0.9],
 	]
 	# grass_01 has a fully opaque 64x64 border, so at bed sizes it stamps visible
@@ -373,6 +375,33 @@ func _add_title_screen() -> void:
 
 # --- ground and prop painting ------------------------------------------
 
+# One deterministic, feathered patch; shared geometry is inspectable by tests.
+func picnic_patch_mesh() -> ArrayMesh:
+	if _picnic_patch != null:
+		return _picnic_patch
+	var vertices := PackedVector3Array([Vector3.ZERO])
+	var colors := PackedColorArray([Color("a28b56", 0.20)])
+	var indices := PackedInt32Array()
+	for ring in [0.55, 1.0]:
+		for i in range(32):
+			var angle := TAU * float(i) / 32.0
+			var irregular := 0.97 + 0.03 * sin(angle * 3.0 + 0.4)
+			vertices.append(Vector3(cos(angle) * 128.0, sin(angle) * 55.0, 0.0) * ring * irregular)
+			colors.append(Color("a28b56", 0.20 if ring < 1.0 else 0.0))
+	for i in range(32):
+		var a := 1 + i
+		var b := 1 + (i + 1) % 32
+		indices.append_array(PackedInt32Array([0, a, b, a, a + 32, b + 32, a, b + 32, b]))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	_picnic_patch = ArrayMesh.new()
+	_picnic_patch.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return _picnic_patch
+
+
 func path_spine() -> PackedVector2Array:
 	return PackedVector2Array([
 		SPAWN, Vector2(640, 1020), Vector2(980, 930), Vector2(1140, 700),
@@ -434,6 +463,11 @@ func _draw() -> void:
 			draw_rect(Rect2(x, 40.0, 96.0, WORLD.size.y - 80.0), Color(0.36, 0.52, 0.30, 0.09))
 		x += 96.0
 		stripe += 1
+
+	# Soft wear beneath the table and cooler, never across the fence to the basket.
+	draw_set_transform(Vector2(1680, 1200))
+	draw_mesh(picnic_patch_mesh(), null)
+	draw_set_transform(Vector2.ZERO)
 
 	# Grass speckles and flower clusters (under the path, where they overlap).
 	for p in _speckles:
