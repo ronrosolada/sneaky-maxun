@@ -4,6 +4,7 @@ extends CanvasLayer
 
 var _tap_panel: Panel
 var _shade: ColorRect
+var _card: Panel
 var _title: Label
 var _tap: Label
 var _t := 0.0
@@ -42,18 +43,43 @@ func _ready() -> void:
 	root.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	_title = _label(root, 66, 0.045, 0.195)
+	# Planie's review: the outcome cards read as one paper family while this
+	# screen was pale lettering with heavy outlines laid straight over the park.
+	# Same card, same ink, so all three surfaces match.
+	_card = Panel.new()
+	var card_style := StyleBoxTexture.new()
+	var panel_tex := Art.tex("ui/panel_9slice.png")
+	if panel_tex:
+		card_style.texture = panel_tex
+		card_style.set_texture_margin_all(28)
+	card_style.content_margin_left = 44
+	card_style.content_margin_right = 44
+	card_style.content_margin_top = 30
+	card_style.content_margin_bottom = 30
+	_card.add_theme_stylebox_override("panel", card_style)
+	_card.anchor_left = 0.5
+	_card.anchor_right = 0.5
+	_card.anchor_top = 0.5
+	_card.anchor_bottom = 0.5
+	_card.offset_left = -350
+	_card.offset_right = 350
+	# Band the card across the top: the key art puts the hero dead centre, so any
+	# centred card buries the one character the screen is selling.
+	_card.offset_top = -397
+	_card.offset_bottom = -25
+	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_card)
+
+	_title = _label(_card, 60, 0.05, 0.31)
 	var title := _title
 	title.text = "SNEAKY MAXUN"
-	title.add_theme_color_override("font_color", Color(1.0, 0.97, 0.80))
-	title.add_theme_color_override("font_outline_color", Color(0.07, 0.11, 0.05, 0.98))
-	title.add_theme_constant_override("outline_size", 14)
+	title.add_theme_color_override("font_color", Color(0.20, 0.13, 0.07))
+	title.add_theme_constant_override("outline_size", 0)
 
-	var subtitle := _label(root, 23, 0.205, 0.265)
+	var subtitle := _label(_card, 22, 0.36, 0.47)
 	subtitle.text = "A quiet park. Six acorns. One way out."
-	subtitle.add_theme_color_override("font_color", Color(0.96, 0.97, 0.90))
-	subtitle.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.03, 0.96))
-	subtitle.add_theme_constant_override("outline_size", 9)
+	subtitle.add_theme_color_override("font_color", Color(0.34, 0.26, 0.17))
+	subtitle.add_theme_constant_override("outline_size", 0)
 
 	_tap_panel = Panel.new()
 	# Use the pack's bevelled button frame rather than a hand-rolled StyleBoxFlat,
@@ -72,27 +98,26 @@ func _ready() -> void:
 		tap_style = slice
 	else:
 		var flat := tap_style as StyleBoxFlat
-		flat.bg_color = Color(0.05, 0.09, 0.04, 0.80)
-		flat.border_color = Color(0.70, 0.92, 0.55, 0.82)
+		flat.bg_color = Color(0.97, 0.93, 0.80, 0.98)
+		flat.border_color = Color(0.38, 0.29, 0.18, 1.0)
 		flat.set_border_width_all(2)
-		flat.set_corner_radius_all(18)
+		flat.set_corner_radius_all(14)
 	_tap_panel.add_theme_stylebox_override("panel", tap_style)
 	_tap_panel.anchor_left = 0.5
 	_tap_panel.anchor_right = 0.5
-	_tap_panel.anchor_top = 0.88
-	_tap_panel.anchor_bottom = 0.88
+	_tap_panel.anchor_top = 0.66
+	_tap_panel.anchor_bottom = 0.66
 	_tap_panel.offset_left = -150
 	_tap_panel.offset_right = 150
-	_tap_panel.offset_top = -30
-	_tap_panel.offset_bottom = 30
+	_tap_panel.offset_top = -28
+	_tap_panel.offset_bottom = 28
 	_tap_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_tap_panel)
+	_card.add_child(_tap_panel)
 
-	_tap = _label(_tap_panel, 28, 0.0, 1.0)
+	_tap = _label(_tap_panel, 27, 0.0, 1.0)
 	_tap.text = "TAP TO START"
-	_tap.add_theme_color_override("font_color", Color(1.0, 0.98, 0.86))
-	_tap.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.03, 0.96))
-	_tap.add_theme_constant_override("outline_size", 7)
+	_tap.add_theme_color_override("font_color", Color(0.26, 0.17, 0.09))
+	_tap.add_theme_constant_override("outline_size", 0)
 
 	get_tree().paused = true
 

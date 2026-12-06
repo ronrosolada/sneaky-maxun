@@ -32,7 +32,25 @@ def main():
     rows=data['files']
     assets={entry['path']:entry for entry in rows}
     actual={x.relative_to(ROOT).as_posix() for x in (ROOT/'assets/pilot').rglob('*.png')}
-    assert len(assets)==len(rows) and assets.keys()==actual
+    # Two producers write into assets/pilot: build.py (manifested) and a small
+    # set of sidecars below. Everything else on disk must be in the manifest,
+    # so stray hand-dropped PNGs still fail the check.
+    # fence_* come from tools/make_fence_shadow.py.
+    # grass_0[23]_soft are hand-authored overlays: still needs a generator, so
+    # they can never be rebuilt from source. Tracked, not silently accepted.
+    # fence_* come from tools/make_fence_shadow.py. The grass overlays and the
+    # three Android launcher icons are hand-authored: they are load-bearing
+    # (export_presets.cfg points at the icons) but cannot be rebuilt from
+    # source. Listed here so they are never mistaken for junk.
+    sidecars={'assets/pilot/characters/fence_shadow_h.png',
+              'assets/pilot/characters/fence_shadow_v.png',
+              'assets/pilot/environment/grass_02_soft.png',
+              'assets/pilot/environment/grass_03_soft.png',
+              'assets/pilot/ui/launcher_main_192.png',
+              'assets/pilot/ui/launcher_fg_432.png',
+              'assets/pilot/ui/launcher_bg_432.png'}
+    assert len(assets)==len(rows) and assets.keys()<=actual
+    assert actual-assets.keys()==sidecars, sorted(actual-assets.keys())
     required={f'assets/pilot/{group}/{item}.png' for group,names in REQUIRED.items() for item in names.split()}
     required.add('assets/pilot/contact_sheet.png')
     assert required <= actual, required-actual
@@ -114,7 +132,9 @@ def main():
     for n,size in [('app_icon_1024',(1024,1024)),('key_art_1920x1080',(1920,1080))]:
         assert imgs[f'assets/pilot/keyart/{n}.png'].size==size
     board='assets/pilot/contact_sheet.png'
-    assert set(assets[board]['layout']['row_major_paths'])==actual-{board}
+    # The contact sheet indexes everything build.py produced; sidecars are
+    # outside that family by definition.
+    assert set(assets[board]['layout']['row_major_paths'])==set(assets.keys())-{board}
     print(f'PASS: {len(actual)} RGBA/sRGB PNGs, {len(required)} requested files, manifest and contact-sheet index agree.')
     print(f'PASS: {frame_count} unique-in-row, shadow-free registered animation cells; planted feet at y=150 (±1 px).')
     print('PASS: silhouette heights (px) '+', '.join(f'{k} {min(v)}–{max(v)}' for k,v in heights.items())+'.')

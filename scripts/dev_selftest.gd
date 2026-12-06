@@ -887,16 +887,18 @@ func _run() -> void:
 		pill_style is StyleBoxFlat and pill_style.corner_radius_top_left <= 8
 		and pill_style.border_width_top >= 2 and pill_style.bg_color.a >= 0.9,
 		"r=%d bw=%d a=%.2f" % [pill_style.corner_radius_top_left, pill_style.border_width_top, pill_style.bg_color.a])
-	# The title card has to show the key art, not a murky version of it, and the
-	# title must clear the central tree.
+	# The title used to be outlined lettering laid straight over the park, which
+	# read as a poster next to the paper outcome cards. Keep the key art visible,
+	# put the words on the card.
 	var title_node = load("res://scripts/title_screen.gd").new()
 	add_child(title_node)
 	await get_tree().process_frame
 	var shade_a: float = title_node._shade.color.a
-	var title_top: float = title_node._title.anchor_top
+	var on_paper: bool = title_node._title.get_parent() == title_node._card
+	var slice_card: bool = title_node._card.get_theme_stylebox("panel") is StyleBoxTexture
 	title_node.queue_free()
-	_check("title card keeps the key art readable", shade_a <= 0.20 and title_top <= 0.06,
-		"shade=%.2f top=%.3f" % [shade_a, title_top])
+	_check("title sits on the paper card", shade_a <= 0.20 and on_paper and slice_card,
+		"shade=%.2f on_paper=%s slice=%s" % [shade_a, on_paper, slice_card])
 	# The win screen must offer a visible tap target, not just the words "tap the
 	# screen": a child on a tablet needs something that looks pressable.
 	# Sound: every cue must be a real, original file that actually plays. A

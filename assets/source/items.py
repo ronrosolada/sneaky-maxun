@@ -104,5 +104,5 @@ def joystick(knob=False):
 
 def panel(button=False):
     return (r(4,7,88,86,22,'#60482D',o=.15)+r(5,6,86,85,21,'#644A32',o=.27)+
-            r(6,4,84,84,20,'#DAB07C' if button else 'paper','#96744F',2,.97 if button else .94)+
+            r(6,4,84,84,20,'#DAB07C' if button else 'paper','#96744F',2,.97 if button else 1.0)+
             r(10,8,76,75,16,'none','#FFF1CC' if button else '#E9CCA0',1.4,.9))
