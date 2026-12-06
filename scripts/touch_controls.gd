@@ -94,9 +94,11 @@ func _draw() -> void:
 	draw_circle(sneak, BUTTON_RADIUS + 12.0, Color(0.04, 0.10, 0.06, 0.34))
 	draw_circle(sneak, BUTTON_RADIUS + 4.0, Color(0.04, 0.07, 0.04, 0.20))
 	var button := _sneak_pressed if active and _sneak_pressed else _sneak_idle
+	# Move artwork only: the hold target must not shift under the finger.
+	var pressed_offset := Vector2(0, 3) if active else Vector2.ZERO
 	if button:
 		draw_texture_rect(button,
-			Rect2(sneak - Vector2(64, 64) * su, Vector2(128, 128) * su), false,
+			Rect2(sneak + pressed_offset - Vector2(64, 64) * su, Vector2(128, 128) * su), false,
 			Color(1, 1, 1, 0.98 if active else 0.88))
 	else:
 		var fill := Color(0.36, 0.78, 0.40, 0.44) if active else Color(1.0, 1.0, 1.0, 0.13)
@@ -104,6 +106,11 @@ func _draw() -> void:
 		draw_arc(sneak, BUTTON_RADIUS, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.62), 2.5, true)
 	if active:
 		draw_arc(sneak, BUTTON_RADIUS + 3.0, 0.0, TAU, 48, Color(0.62, 1.0, 0.58, 0.92), 4.0, true)
+	if active:
+		var confirmation := Rect2(sneak + Vector2(-58, -94), Vector2(116, 24))
+		draw_rect(confirmation, Color(0.04, 0.12, 0.05, 0.92))
+		draw_string(ThemeDB.fallback_font, confirmation.position + Vector2(0, 18), "SNEAKING",
+			HORIZONTAL_ALIGNMENT_CENTER, confirmation.size.x, 16, Color(0.78, 1.0, 0.70))
 	# The asset button carries a paw icon; put the label on its lower rim so it reads as one control.
 	var label_w := 92.0
 	var label_x := sneak.x - label_w * 0.5
