@@ -131,5 +131,10 @@ func _draw() -> void:
 	# The character itself is the Planie sprite; keep a soft contact shadow and a pale foot halo.
 	draw_circle(Vector2(0, 30), 30.0, Color(0.94, 0.92, 0.74, 0.12))
 	draw_circle(Vector2(0, 30), 20.0, Color(0.06, 0.10, 0.06, 0.26))
-	if is_hidden:
+	# Crouch feedback: a soft green ring while sneaking, so the stance is
+	# visible at a glance. It brightens into a full halo when fully hidden.
+	if sneak:
+		var ring := Color(0.58, 0.92, 0.55, 0.55 if is_hidden else 0.34)
+		draw_arc(Vector2(0, 30), 24.0, 0.0, TAU, 32, ring, 2.0)
+	elif is_hidden:
 		draw_arc(Vector2(0, 30), 24.0, 0.0, TAU, 32, Color(0.62, 0.95, 0.60, 0.50), 2.0)

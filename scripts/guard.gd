@@ -65,7 +65,10 @@ func _physics_process(delta: float) -> void:
 	if seen and Globals.alert > 0.3 and player != null:
 		var to_player: Vector2 = player.global_position - global_position
 		facing = to_player.normalized()
-		velocity = facing * CHASE_SPEED * clampf(Globals.alert, 0.0, 1.0)
+		# Alert starts at 0.3, so a bare multiply made a guard slower than its
+		# own patrol the moment it spotted you. Floor it just above patrol pace.
+		var rush := lerpf(PATROL_SPEED * 1.08, CHASE_SPEED, clampf(Globals.alert, 0.0, 1.0))
+		velocity = facing * rush
 	else:
 		_patrol(delta)
 
@@ -136,22 +139,27 @@ func _draw() -> void:
 	# solid yellow slab covering the park, while light should thin with range.
 	var steps := 20
 	var bands := 7
+	# Match the real detection arc: crouching narrows it in _can_see, so the
+	# drawn wedge has to narrow with it or the outer edges lie.
+	var player = get_tree().get_first_node_in_group("player")
+	var live_fov := FOV * (0.75 if player != null and player.sneak else 1.0)
+	var half := live_fov * 0.5
 	var base_alpha := 0.13 + 0.20 * Globals.alert
 	for b in range(bands):
 		var near := VIEW_RANGE * float(b) / float(bands)
 		var far := VIEW_RANGE * float(b + 1) / float(bands)
 		var a_here := base_alpha * (1.0 - float(b) / float(bands) * 0.78)
 		var poly := PackedVector2Array([
-			Vector2(cos(-FOV * 0.5), sin(-FOV * 0.5)) * near,
-			Vector2(cos(FOV * 0.5), sin(FOV * 0.5)) * near,
-			Vector2(cos(FOV * 0.5), sin(FOV * 0.5)) * far,
-			Vector2(cos(-FOV * 0.5), sin(-FOV * 0.5)) * far,
+			Vector2(cos(-half), sin(-half)) * near,
+			Vector2(cos(half), sin(half)) * near,
+			Vector2(cos(half), sin(half)) * far,
+			Vector2(cos(-half), sin(-half)) * far,
 		])
 		draw_colored_polygon(poly, Color(1.0, 0.84, 0.26, a_here))
 	# Faint edge rays so the sight line still reads on busy grass.
 	var edge_color := Color(1.0, 0.90, 0.40, 0.22 + 0.20 * Globals.alert)
 	for sign in [-1.0, 1.0]:
-		var e := Vector2(cos(FOV * 0.5 * sign), sin(FOV * 0.5 * sign))
+		var e := Vector2(cos(half * sign), sin(half * sign))
 		draw_line(Vector2.ZERO, e * VIEW_RANGE, edge_color, 1.5)
 
 	if Globals.alert > 0.01:

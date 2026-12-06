@@ -9,6 +9,7 @@ extends CanvasLayer
 const BAR_W := 236.0
 const BAR_H := 8.0
 
+var _acorn_group: Control
 var _acorn_icon: TextureRect
 var _acorn_label: Label
 var _clock_icon: TextureRect
@@ -23,6 +24,11 @@ var _alert_icon: TextureRect
 var _alert_pulse := 0.0
 
 
+## Display cutouts (punch-hole, rounded corners) eat the outer few px on real
+## phones, and the HUD anchors to the raw edge, so track the safe inset.
+var _inset := Vector2.ZERO
+
+
 func _ready() -> void:
 	layer = 10
 
@@ -32,14 +38,14 @@ func _ready() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	# --- acorns, top-left --------------------------------------------------
-	var acorn_group := Control.new()
-	acorn_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(acorn_group)
-	acorn_group.position = Vector2(16, 12)
-	acorn_group.size = Vector2(120, 34)
+	_acorn_group = Control.new()
+	_acorn_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_acorn_group)
+	_acorn_group.position = Vector2(16, 12)
+	_acorn_group.size = Vector2(120, 34)
 
-	_acorn_icon = _icon(acorn_group, "ui/icon_acorn.png", Vector2(0, 0), 28.0)
-	_acorn_label = _label(acorn_group, Vector2(32, 1), 20, Color(0.99, 0.97, 0.88))
+	_acorn_icon = _icon(_acorn_group, "ui/icon_acorn.png", Vector2(0, 0), 28.0)
+	_acorn_label = _label(_acorn_group, Vector2(32, 1), 20, Color(0.99, 0.97, 0.88))
 
 	# --- clock, top-right --------------------------------------------------
 	_clock_icon = _icon(root, "ui/icon_clock.png", Vector2(0, 0), 22.0)
@@ -170,7 +176,31 @@ func _label(parent: Control, pos: Vector2, size: int, color: Color) -> Label:
 	return l
 
 
+func _refresh_inset() -> void:
+	var screen := Vector2(DisplayServer.window_get_size())
+	var safe := Vector2(DisplayServer.get_display_safe_area().size)
+	if screen.x <= 0.0 or screen.y <= 0.0:
+		return
+	_inset = ((screen - safe) * 0.5).max(Vector2.ZERO) + Vector2(4, 4)
+
+
+## `a` and `b` are the widget's base left/top and right/bottom offsets; the
+## inward nudge is applied on whichever edge the widget is anchored to.
+func _shift(ctrl: Control, a: float, b: float) -> void:
+	if ctrl.anchor_left == 1.0 and ctrl.anchor_right == 1.0:
+		ctrl.offset_left = a - _inset.x
+		ctrl.offset_right = b - _inset.x
+		return
+	ctrl.offset_left = a + _inset.x
+	ctrl.offset_right = b + _inset.x
+	if ctrl.anchor_top == 1.0 and ctrl.anchor_bottom == 1.0:
+		ctrl.offset_top = ctrl.offset_top - _inset.y
+		ctrl.offset_bottom = ctrl.offset_bottom - _inset.y
+
+
 func _process(delta: float) -> void:
+	_refresh_inset()
+	_shift(_acorn_group, 16 + _inset.x, 136 + _inset.x)
 	_acorn_label.text = "%d/%d" % [Globals.acorns, Globals.acorns_total]
 	_timer.text = _format_time(Globals.run_time)
 
