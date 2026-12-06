@@ -690,10 +690,14 @@ func _run() -> void:
 		"shade=%.2f top=%.3f" % [shade_a, title_top])
 	# The win screen must offer a visible tap target, not just the words "tap the
 	# screen": a child on a tablet needs something that looks pressable.
-	Globals.phase = "won"
-	hud_node._process(0.0)
-	var again_h: float = hud_node._again.size.y
-	var again_live: bool = hud_node._again.visible and hud_node._again.pressed.get_connections().size() > 0
+	var again_h: float = 0.0
+	var again_live := true
+	for outcome in ["won", "caught"]:
+		Globals.phase = outcome
+		hud_node._process(0.0)
+		again_h = hud_node._again.size.y
+		if not hud_node._again.visible or hud_node._again.pressed.get_connections().is_empty():
+			again_live = false
 	Globals.phase = ""
 	hud_node._process(0.0)
 	_check("outcome panel offers a play again button", again_live and again_h >= 48.0,
