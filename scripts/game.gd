@@ -27,6 +27,9 @@ const GuardScript := preload("res://scripts/guard.gd")
 
 ## Where the first ranger stands; the --conecheck pose is measured from here.
 var _guard_a_mark := Vector2.ZERO
+## The ranger himself, kept for capture instrumentation only.
+var _guard_a_ref: Node2D = null
+var _conecheck_struck := false
 const AcornScript := preload("res://scripts/acorn.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const TouchScript := preload("res://scripts/touch_controls.gd")
@@ -128,7 +131,23 @@ func apply_phase_state(want: String) -> void:
 			_on_acorn_collected(null)
 
 
+## The --conecheck stance can only be struck once the ranger and Maxun both
+## exist, which is after _ready, so it lands on the first frame instead.
+func _strike_conecheck_pose() -> void:
+	if not Globals.debug_conecheck or _conecheck_struck:
+		return
+	if _guard_a_ref == null or player == null:
+		return
+	_conecheck_struck = true
+	player.global_position = _guard_a_ref.global_position + Vector2(0, 150)
+	var xf: Transform2D = get_viewport().get_canvas_transform()
+	var g: Vector2 = _guard_a_ref.global_position
+	print("CONEDBG guard_world=%s guard_screen=%s inside150_screen=%s rot=%.3f" % [
+		g, xf * g, xf * (g + Vector2(0, 150)), _guard_a_ref.rotation])
+
+
 func _process(delta: float) -> void:
+	_strike_conecheck_pose()
 	if Globals.message_timer > 0.0:
 		Globals.message_timer -= delta
 		if Globals.message_timer <= 0.0:
@@ -426,10 +445,6 @@ func _spawn_player() -> void:
 			if parts.size() == 2:
 				player.global_position = Vector2(float(parts[0]), float(parts[1]))
 
-	if Globals.debug_conecheck:
-		# Fixed stance: ranger on his mark looking down, Maxun 150px inside the
-		# wedge. Same pose every run, so the fill can be diffed honestly.
-		player.global_position = _guard_a_mark + Vector2(0, 150)
 
 	# Trees nearer the camera than Maxun repaint above him, so trunks occlude
 	# the character instead of the character sliding over the canopy.
@@ -446,6 +461,7 @@ func _spawn_guards() -> void:
 	guard_a.position = guard_a.waypoints[0]
 	add_child(guard_a)
 	_guard_a_mark = guard_a.position
+	_guard_a_ref = guard_a
 
 	var guard_b := GuardScript.new()
 	guard_b.waypoints = [Vector2(1550, 760), Vector2(2000, 760), Vector2(2000, 380), Vector2(1550, 380)]

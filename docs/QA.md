@@ -280,12 +280,14 @@ timeout 240 xvfb-run -a -s "-screen 0 1400x1000x24" godot --path . \
 Two runs are byte-identical, so a fill/alpha change can be diffed against a
 re-render of the old value.
 
-**Open defect (measured 2026-12-07):** with the fill forced loud (red, alpha
-0.65) only **11,566 px** change, where the wedge's own geometry implies roughly
-35,000 px at this resolution — most of the sculpted wedge is not reaching the
-frame. Raising the calm alpha from 0.13 to 0.30 moved only **27 px** past the
-8/255 diff threshold (peak 20/255). Alpha is therefore not the lever Planie
-asked for; the draw area itself has to be fixed first.
+**Corrected 2026-12-07:** the first footprint measurement was wrong. The pose
+hook placed Maxun before the ranger existed, so "inside the cone" was really the
+map origin and the wedge sat offscreen; the apparent "80% of the wedge missing"
+was that artifact. With the pose fixed (guards placed on the first frame,
+rotation set explicitly) the wedge renders where it should, and the fill's
+weakness is simply alpha: 13% shifts sunlit grass by ~3/255, 22% by ~6/255, 30%
+by ~11/255 mid-range and ~20/255 near the ranger. Calm is now 30%, pinned by the
+constants `CONE_FILL_CALM/_Y`.
 
 ## Windowed trail scan (Cody, 2026-12-07)
 

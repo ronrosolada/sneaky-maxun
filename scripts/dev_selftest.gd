@@ -646,16 +646,16 @@ func _run() -> void:
 	var calm_angle: float = cue_guard.drawn_half_angle()
 	Globals.alert = 1.0
 	var urgent_cue: Vector2 = cue_guard.vision_opacity()
-	_check("calm guard overlay stays subtle but visible", calm_cue.is_equal_approx(Vector2(0.13, 0.16)),
+	_check("calm guard overlay stays subtle but visible", calm_cue.is_equal_approx(Vector2(ParkGuard.CONE_FILL_CALM, ParkGuard.CONE_FILL_CALM_Y)),
 		"calm=%s" % str(calm_cue))
 	Globals.alert = 0.5
-	_check("mid-alert cue follows intended blend", cue_guard.vision_opacity().is_equal_approx(Vector2(0.23, 0.29)),
+	_check("mid-alert cue follows intended blend", cue_guard.vision_opacity().is_equal_approx(Vector2((ParkGuard.CONE_FILL_CALM + ParkGuard.CONE_FILL_ALERT) * 0.5, (ParkGuard.CONE_FILL_CALM_Y + ParkGuard.CONE_FILL_ALERT_Y) * 0.5)),
 		"mid=%s" % str(cue_guard.vision_opacity()))
 	Globals.alert = -1.0
 	_check("negative alert clamps calm cue", cue_guard.vision_opacity().is_equal_approx(calm_cue))
 	Globals.alert = 2.0
 	_check("excess alert clamps urgent cue", cue_guard.vision_opacity().is_equal_approx(urgent_cue))
-	_check("urgent guard warning retains contrast", is_equal_approx(urgent_cue.x, 0.33) and is_equal_approx(urgent_cue.y, 0.42))
+	_check("urgent guard warning retains contrast", is_equal_approx(urgent_cue.x, ParkGuard.CONE_FILL_ALERT) and is_equal_approx(urgent_cue.y, ParkGuard.CONE_FILL_ALERT_Y))
 	# Planie asked for a cone that fades radially into the lawn. Pin the SHAPE
 	# of that fade, not just the peak: strictly decreasing, still solid near
 	# the ranger, and effectively gone by the far edge.
@@ -990,6 +990,28 @@ func _run() -> void:
 	var home_drift: float = parked.distance_to(guard._spawn_pos)
 	_check("capture freeze parks the ranger on his mark", parked_drift < 0.5 and home_drift < 0.5,
 		"drift=%.2fpx from_mark=%.2fpx" % [parked_drift, home_drift])
+
+	# The cone-check stance is the only way the wedge gets judged, so pin its
+	# geometry: a hook that silently parks Maxun at the map origin (as it did
+	# when it ran before the rangers existed) makes every capture meaningless.
+	Globals.debug_conecheck = true
+	Globals.debug_freeze = true
+	game._conecheck_struck = false
+	game._strike_conecheck_pose()
+	# The ranger only takes the stance on his own frame, so let him.
+	for i in 3:
+		await get_tree().physics_frame
+	var stance_ok := false
+	var stance_detail := "not struck"
+	if game._guard_a_ref != null and game.player != null:
+		var want_g: Vector2 = game._guard_a_ref.global_position + Vector2(0, 150)
+		var off: float = game.player.global_position.distance_to(want_g)
+		var rot: float = game._guard_a_ref.rotation
+		stance_ok = off < 0.5 and absf(rot - PI / 2.0) < 0.01
+		stance_detail = "off=%.2f rot=%.3f" % [off, rot]
+	Globals.debug_conecheck = false
+	Globals.debug_freeze = false
+	_check("the cone-check stance really stands Maxun inside the wedge", stance_ok, stance_detail)
 
 	_check("the outline's fade spans several samples, not a cut",
 		ParkGuard.TRAIL_FEATHER / ParkGuard.EDGE_STEP >= 4.0,

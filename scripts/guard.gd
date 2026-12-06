@@ -3,6 +3,11 @@ class_name ParkGuard
 ## Park ranger with a patrolling route and a cone of vision.
 ## Feeding the shared Globals.alert meter keeps all guards in sync.
 
+## Cone fill strength, measured against the lawn rather than guessed.
+const CONE_FILL_CALM := 0.30
+const CONE_FILL_ALERT := 0.46
+const CONE_FILL_CALM_Y := 0.24
+const CONE_FILL_ALERT_Y := 0.48
 const VIEW_RANGE := 300.0
 const FOV := deg_to_rad(72.0)
 const PATROL_SPEED := 82.0
@@ -59,6 +64,9 @@ func _physics_process(delta: float) -> void:
 		# Reproducible captures: same spot, same facing, calm cone.
 		if Globals.debug_conecheck:
 			facing = Vector2.DOWN
+			# The freeze returns before the movement pass rotates the node, so
+			# set the rotation here or the wedge keeps pointing his patrol way.
+			rotation = facing.angle()
 			# The freeze returns before the awareness pass, so _last_distance
 			# would stay 9999 and the fill would sit at its 15% floor. Pin it to
 			# the pose's real distance so the wedge is judged at full strength.
@@ -171,7 +179,11 @@ func vision_opacity() -> Vector2:
 	var urgency := clampf(Globals.alert, 0.0, 1.0)
 	# The calm floor has to be visible on sunlit grass: the player must be able to
 	# read where a relaxed ranger can see without the cone shouting.
-	return Vector2(lerpf(0.13, 0.33, urgency), lerpf(0.16, 0.42, urgency))
+	# Measured on the --conecheck pose: 13% shifts sunlit grass by ~3/255, which
+	# is why Planie called the wedge invisible; 22% only reaches ~6/255; 30%
+	# lands ~11/255 at mid-range and ~20/255 near the ranger while the falloff
+	# still takes the tip to nothing, so it reads without becoming a slab.
+	return Vector2(lerpf(CONE_FILL_CALM, CONE_FILL_ALERT, urgency), lerpf(CONE_FILL_CALM_Y, CONE_FILL_ALERT_Y, urgency))
 
 
 ## Radial falloff for the cone fill, sampled at each band's middle and reaching
