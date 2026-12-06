@@ -83,6 +83,28 @@ func _run() -> void:
 	# Presence, not behaviour: the headless display server accepts the call and
 	# still reports the screen as not kept on, so this can only be proven on a
 	# device. The pin guards against the line being dropped in a refactor.
+	# Planie: the dirt track read as a ribbon because its edge ran unbroken.
+	# The fringe must exist, stay near the edge, vary in size, and repeat exactly.
+	var fr_a: Array[Vector3] = game.path_fringe(game.path_geometry())
+	var fr_b: Array[Vector3] = game.path_fringe(game.path_geometry())
+	var radii := {}
+	var sides_up := 0
+	var sides_down := 0
+	var near_edge := true
+	for f in fr_a:
+		radii[snappedf(absf(f.z), 0.25)] = true
+		if f.z > 0.0:
+			sides_up += 1
+		else:
+			sides_down += 1
+		if absf(f.z) < 3.0 or absf(f.z) > 9.0:
+			near_edge = false
+	_check("the trail edge is bitten by grass, not ruled",
+		fr_a.size() >= 25 and fr_a == fr_b and radii.size() >= 4
+		and sides_up >= 5 and sides_down >= 5 and near_edge,
+		"tufts=%d radii=%d up=%d down=%d near_edge=%s repeat=%s" % [
+			fr_a.size(), radii.size(), sides_up, sides_down, near_edge, fr_a == fr_b])
+
 	# The park must not read as a diorama: butterflies keep it alive, and they
 	# must stay below every element the player has to see or touch.
 	var ambient := game.get_node_or_null("Ambient")

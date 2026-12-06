@@ -574,6 +574,48 @@ func verge_alpha(travel: float, band: Array) -> float:
 	return 0.45 + 0.55 * float(h - 26) / 74.0
 
 
+## Grass tufts that bite into the dirt edge, so the trail is broken by the lawn
+## instead of outlined by it. Deterministic: the same park in every capture, and
+## independent of the prop RNG so dressing order cannot shift them.
+func path_fringe(points: PackedVector2Array) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 90210
+	var total := 0.0
+	for i in range(points.size() - 1):
+		total += points[i].distance_to(points[i + 1])
+	var at := 0.0
+	while at < total:
+		var p := _point_along(points, at)
+		var ahead := _point_along(points, minf(at + 8.0, total))
+		var behind := _point_along(points, maxf(at - 8.0, 0.0))
+		var tangent := (ahead - behind).normalized()
+		if tangent == Vector2.ZERO:
+			tangent = Vector2.RIGHT
+		var nrm := Vector2(-tangent.y, tangent.x)
+		# Only the edge is ragged: the two body strokes keep the walkable width.
+		for side in [-1.0, 1.0]:
+			if rng.randf() < 0.7:
+				var d := rng.randf_range(21.0, 31.0)
+				var r := rng.randf_range(3.5, 8.5)
+				var q: Vector2 = p + nrm * (d * side)
+				out.append(Vector3(q.x, q.y, r * side))
+		at += rng.randf_range(16.0, 30.0)
+	return out
+
+
+## Circles are banned in the path block on purpose: per-point disks once widened
+## the track and stacked translucent wash over its texture. This is the one place
+## they are allowed, and only on the fringe list, whose offsets are pinned to the
+## edge by path_fringe() - never down the spine.
+func _draw_path_fringe(points: PackedVector2Array) -> void:
+	for tuft in path_fringe(points):
+		var fr := absf(tuft.z)
+		var fpos := Vector2(tuft.x, tuft.y)
+		draw_circle(fpos, fr, Color(0.26, 0.38, 0.19, 0.85))
+		draw_circle(fpos + Vector2(0.0, -fr * 0.35), fr * 0.62, Color(0.36, 0.50, 0.26, 0.9))
+
+
 ## Which side of the path gets a verge clump at `travel`: 0 for none, and the
 ## sign picks the side. Deterministic, so captures and the shipping park match.
 func verge_tuft_side(travel: float) -> int:
@@ -739,6 +781,9 @@ func _draw() -> void:
 			stamp += 1
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			travelled += step
+	# The track's outline used to run unbroken, which Planie read as a ribbon
+	# laid over the lawn. Tufts straddle that edge so grass bites in.
+	_draw_path_fringe(path)
 	# Both ends. path_end is a closed rounded stub that opens on its north edge,
 	# so each cap is rotated to point that opening back down the spine. Both ends
 	# need one: a bare head read as a path sliced off mid-lawn, and path_t_end is
