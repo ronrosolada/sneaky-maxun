@@ -408,6 +408,76 @@
       "width": 38
     },
     {
+      "path": "assets/pilot/environment/path_straight_h_b.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "terrain",
+        "tile",
+        "dirt_overlay"
+      ],
+      "provenance": "programmatic vector",
+      "ports": [
+        "E",
+        "W"
+      ],
+      "centerline": 32,
+      "width": 38
+    },
+    {
+      "path": "assets/pilot/environment/path_straight_h_c.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        0,
+        0
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "terrain",
+        "tile",
+        "dirt_overlay"
+      ],
+      "provenance": "programmatic vector",
+      "ports": [
+        "E",
+        "W"
+      ],
+      "centerline": 32,
+      "width": 38
+    },
+    {
       "path": "assets/pilot/environment/path_straight_v.png",
       "pixel_size": [
         64,
@@ -1816,6 +1886,8 @@
           "assets/pilot/environment/grass_02.png",
           "assets/pilot/environment/grass_03.png",
           "assets/pilot/environment/path_straight_h.png",
+          "assets/pilot/environment/path_straight_h_b.png",
+          "assets/pilot/environment/path_straight_h_c.png",
           "assets/pilot/environment/path_straight_v.png",
           "assets/pilot/environment/path_corner_ne.png",
           "assets/pilot/environment/path_t_end.png",

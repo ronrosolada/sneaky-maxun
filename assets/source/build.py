@@ -70,8 +70,12 @@ def main():
     for i in range(1,4):
         single(f'environment/grass_{i:02}',64,64,grass(i),[0,0],['terrain','tile','seamless'],scale=1)
     for kind,edges in {'straight_h':'EW','straight_v':'NS','corner_ne':'NE','t_end':'ESW','end':'N','cross':'NESW'}.items():
-        single('environment/path_'+kind,64,64,path(kind),[0,0],['terrain','tile','dirt_overlay'],scale=1,
-               ports=list(edges),centerline=32,width=38)
+        # The straight run is stamped hundreds of times, so it ships three stone
+        # scatters: the same stones every 48 px read as an obvious repeat.
+        for v in range(3 if kind == 'straight_h' else 1):
+            suffix = '' if v == 0 else '_' + 'bc'[v - 1]
+            single('environment/path_'+kind+suffix,64,64,path(kind, v),[0,0],['terrain','tile','dirt_overlay'],scale=1,
+                   ports=list(edges),centerline=32,width=38)
     for kind,edges in {'h':'EW','v':'NS','corner':'SW'}.items():
         single('environment/fence_'+kind,64,64,fence(kind),[32,56],['fence','tile'],scale=1,ports=list(edges))
     for n,(w,h,y,art) in ENV.items():

@@ -528,6 +528,23 @@ func _run() -> void:
 		for j in range(i + 1, crowns.size()):
 			if crowns[i] == crowns[j]:
 				distinct = false
+	# The straight run is one sprite stamped every 48 px, so identical stones in
+	# every tile read as a repeat along the whole track.
+	var stones: Array[PackedByteArray] = []
+	for suffix in ["", "_b", "_c"]:
+		var tile := Image.load_from_file("res://assets/pilot/environment/path_straight_h%s.png" % suffix)
+		stones.append(PackedByteArray() if tile == null else tile.get_data())
+	var stones_vary := true
+	for i in stones.size():
+		for j in range(i + 1, stones.size()):
+			if stones[i] == stones[j]:
+				stones_vary = false
+	_check("path stones vary between stamps", stones_vary, "tiles=%d" % stones.size())
+	# The pixel check above reads committed art, so it cannot notice the generator
+	# quietly dropping to one scatter: assert the build really emits all three.
+	var build_src := FileAccess.get_file_as_string("res://assets/source/build.py")
+	_check("path generator emits every scatter", build_src.contains("for v in range(3 if kind == 'straight_h' else 1):"))
+	_check("path stamps cycle through the scatters", game_src.contains("path_hs[stamp % path_hs.size()]") and game_src.contains("stamp += 1"))
 	# Threat clarity is gameplay, not decoration: the edge ray must actually
 	# strengthen as exposure rises, or a hunting ranger's cone reads as calm.
 	var calm_ink: Vector2 = guard.cone_edge_ink(0.0)

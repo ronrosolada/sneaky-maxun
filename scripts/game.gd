@@ -561,8 +561,15 @@ func _draw() -> void:
 	# the cell margins and seams visible, so the stroke is narrowed to the art
 	# instead: 38px band + the tile's own 10px edging.
 	const PATH_SCALE := 1.0
-	var path_h := Art.tex("environment/path_straight_h.png")
-	if path_h:
+	# Three stone scatters cycled along the run; one tile repeated every 48 px
+	# was the last obvious stamp in the park.
+	var path_hs: Array[Texture2D] = []
+	for suffix in ["", "_b", "_c"]:
+		var tile := Art.tex("environment/path_straight_h%s.png" % suffix)
+		if tile:
+			path_hs.append(tile)
+	if not path_hs.is_empty():
+		var stamp := 0
 		var step := 48.0
 		var total := 0.0
 		for i in range(path.size() - 1):
@@ -583,7 +590,8 @@ func _draw() -> void:
 				run += seg
 			var sw := 64.0
 			draw_set_transform(at, ang, Vector2.ONE)
-			draw_texture_rect(path_h, Rect2(Vector2(-sw, -sw) * 0.5, Vector2(sw, sw)), false)
+			draw_texture_rect(path_hs[stamp % path_hs.size()], Rect2(Vector2(-sw, -sw) * 0.5, Vector2(sw, sw)), false)
+			stamp += 1
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			travelled += step
 	# Terminus. path_t_end is closed on its north edge, so its mouth opens

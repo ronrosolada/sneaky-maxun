@@ -15,7 +15,7 @@ def grass(index):
     return art
 
 
-def path(kind):
+def path(kind, variant=0):
     roads = {'straight_h':'M-30 32 H94','straight_v':'M32 -30 V94',
              'corner_ne':'M32 -30 V12 Q32 32 52 32 H94',
              't_end':'M-30 32 H94 M32 32 V94', 'end':'M32 -30 V36',
@@ -25,6 +25,12 @@ def path(kind):
     coords = [(24,19),(28,28),(36,38),(42,27),(47,35)] if kind=='corner_ne' else [(9,31),(22,23),(28,37),(38,31),(49,41)]
     if kind in ('straight_v','end'):
         coords = [(y,x) for x,y in coords if kind!='end' or x<46]
+    # One tile stamped every 48 px repeats its stones down the whole track, so the
+    # straight run ships scatter variants: same band edges, different stones.
+    if variant and kind == 'straight_h':
+        coords = [(x + ((variant * 5 + j * 3) % 7) - 3, y + ((variant * 4 + j * 5) % 5) - 2)
+                  for j, (x, y) in enumerate(coords)]
+        coords = coords[:4] if variant == 1 else coords[1:]
     for j,(x,y) in enumerate(coords):
         art += e(x,y,1.3+(j%2)*.7,.75,'#9B6D40',o=.42)
         art += e(x+2,y-3,1.15,.65,'#E3B97A',o=.45)
