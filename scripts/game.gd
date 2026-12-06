@@ -252,6 +252,42 @@ func _build_props() -> void:
 		{"name": "stump", "pos": Vector2(1140, 1290), "anchor": Vector2(36, 58), "scale": 1.0, "sort_y": 1290.0},
 		{"name": "log", "pos": Vector2(1870, 1300), "anchor": Vector2(64, 61), "scale": 0.9, "sort_y": 1300.0},
 	]
+	# The level read as scattered objects on an open lawn because props sat in
+	# isolation with nothing between them. Ring each furnished spot with smaller
+	# dressing so the furniture sits in a made bed instead of on bare grass. The
+	# bed offsets are fixed, not random, so the layout stays reviewable.
+	var beds := [
+		[Vector2(350, 860), 1.0], [Vector2(1440, 880), 1.0],
+		[Vector2(1650, 1180), 1.4], [Vector2(860, 1060), 0.9],
+		[Vector2(470, 1130), 0.9],
+	]
+	# grass_01 has a fully opaque 64x64 border, so at bed sizes it stamps visible
+	# squares. Only soft-alpha art goes in the beds.
+	var bed_props := ["flowers_01", "rock_01", "grass_02_soft", "flowers_01", "rock_01"]
+	# Two rings: an inner scatter and a wider one, so a bed reaches out far enough
+	# to read as planting instead of a handful of dots by the legs.
+	var bed_offsets := [
+		Vector2(-58, 18), Vector2(62, 26), Vector2(-40, -30), Vector2(48, -26),
+		Vector2(-76, -8), Vector2(84, 6), Vector2(-18, 34), Vector2(22, 40),
+		Vector2(-118, 42), Vector2(126, 30), Vector2(-96, -58), Vector2(104, -52),
+		Vector2(-142, -12), Vector2(148, 14), Vector2(-30, 70), Vector2(44, 78),
+		Vector2(-160, 48), Vector2(166, 56),
+	]
+	for bed in beds:
+		var centre: Vector2 = bed[0]
+		var spread: float = bed[1]
+		for i in bed_offsets.size():
+			var nm: String = bed_props[i % bed_props.size()]
+			var off: Vector2 = Vector2(bed_offsets[i].x * spread, bed_offsets[i].y * spread)
+			# Flowers and tufts sit at 1x so the beds gain detail, not more noise.
+			# Outer-ring items shrink, so the bed fades away instead of ending on a
+			# hard ring of same-size props.
+			var sc := (0.62 if nm.begins_with("flowers") else 0.55) * (1.0 if i < 8 else 0.72)
+			_props.append({
+				"name": nm, "pos": centre + off,
+				"anchor": Vector2(32, 56), "scale": sc,
+				"sort_y": centre.y + off.y,
+			})
 	_props.sort_custom(func(a, b): return float(a["sort_y"]) < float(b["sort_y"]))
 
 
