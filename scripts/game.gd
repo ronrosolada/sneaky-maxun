@@ -599,8 +599,13 @@ func _draw() -> void:
 		var pos: Vector2 = t["pos"]
 		var r: float = t["radius"]
 		var ts := clampf(r / 70.0, 0.45, 0.70)
-		# The tree atlas already includes root contact shading. A second broad
-		# procedural shadow reads as a detached pedestal beneath the trunk.
+		if shadow_tex:
+			# The atlas shading is the canopy underside; the roots meet the grass
+			# with nothing dark under them and read as hovering. A tight patch
+			# sized to the measured root spread plants the trunk without the
+			# broad pedestal the old blob produced.
+			var contact: Vector3 = tree_shadow_geometry(ts)
+			_draw_shadow(shadow_tex, pos + Vector2(0, contact.z), contact.x, contact.y, 2)
 		if tree_tex:
 			draw_texture_rect(tree_tex, Rect2(pos - Vector2(96, 175) * ts, Vector2(192, 192) * ts), false)
 		else:
@@ -719,15 +724,73 @@ func _draw_shadow(tex: Texture2D, centre: Vector2, w: float, h: float, passes: i
 		draw_texture_rect(tex, rect, false, Color(1, 1, 1, 0.72 * (furniture_shadow_opacity().y if furniture else 1.0)))
 
 
-# Opaque sprite bases measured at alpha >= 128; other props retain their offset.
+# Opaque bounds of an imported art file, measured once at a solid-pixel alpha
+# threshold. get_used_rect() also counts faint anti-aliased tails, which sit
+# below the shape's real base and would misplace ground contact.
+static var _art_bounds: Dictionary = {}
+
+
+func _art_opaque_bounds(path: String) -> Rect2i:
+	if _art_bounds.has(path):
+		return _art_bounds[path]
+	var bounds := Rect2i()
+	var tex := Art.tex(path)
+	if tex:
+		var img := tex.get_image()
+		if img:
+			var w := img.get_width()
+			var h := img.get_height()
+			var min_x := w
+			var min_y := h
+			var max_x := -1
+			var max_y := -1
+			for y in h:
+				for x in w:
+					if img.get_pixel(x, y).a >= 0.5:
+						min_x = mini(min_x, x)
+						max_x = maxi(max_x, x)
+						min_y = mini(min_y, y)
+						max_y = maxi(max_y, y)
+			if max_x >= min_x and max_y >= min_y:
+				bounds = Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)
+	_art_bounds[path] = bounds
+	return bounds
+
+
+# Width of the solid footprint in the lowest rows. The tree's root flare is what
+# has to make contact with the ground.
+func _art_base_width(path: String) -> float:
+	var bounds := _art_opaque_bounds(path)
+	if bounds.size.y <= 0:
+		return 0.0
+	var img := Art.tex(path).get_image()
+	if img == null:
+		return 0.0
+	var min_x := bounds.end.x
+	var max_x := bounds.position.x
+	for y in range(maxi(bounds.position.y, bounds.end.y - 12), bounds.end.y):
+		for x in range(bounds.position.x, bounds.end.x):
+			if img.get_pixel(x, y).a >= 0.5:
+				min_x = mini(min_x, x)
+				max_x = maxi(max_x, x)
+	if max_x < min_x:
+		return 0.0
+	return float(max_x - min_x + 1)
+
+
+# Returns (width, height, centre offset) for the tree's ground contact patch.
+func tree_shadow_geometry(ts: float) -> Vector3:
+	var roots := _art_base_width("environment/tree_large.png")
+	if roots <= 0.0:
+		roots = 51.0
+	var width := roots * ts * 1.3
+	return Vector3(width, maxf(6.0, width * 0.34), 1.0)
+
+
 func prop_shadow_offset(name: String, anchor: Vector2, scale: float) -> Vector2:
-	if name in ["picnic_table", "bench"]:
-		return Vector2(2, -4.0 * scale)
-	if name == "cooler":
-		return Vector2(2, (56.0 - anchor.y) * scale)
-	if name == "basket":
-		return Vector2(2, (58.0 - anchor.y) * scale)
-	return Vector2(2, 4)
+	var bounds := _art_opaque_bounds("environment/%s.png" % name)
+	var base := float(bounds.end.y - 1) if bounds.size.y > 0 else anchor.y
+	return Vector2(2, (base + 1.0 - anchor.y) * scale)
 
 
 func _draw_prop(name: String, pos: Vector2, anchor: Vector2, scale: float) -> void:

@@ -184,7 +184,7 @@ func _run() -> void:
 	_check("picnic patch stays east of basket fence", foot.position.x > 1536.0)
 	_check("cooler shadow touches opaque base", game.prop_shadow_offset("cooler", Vector2(32, 59), 0.9).is_equal_approx(Vector2(2, -2.7)))
 	_check("basket shadow touches opaque base", game.prop_shadow_offset("basket", Vector2(32, 60), 0.9).is_equal_approx(Vector2(2, -1.8)))
-	_check("other prop shadows unchanged", game.prop_shadow_offset("radio", Vector2(32, 57), 0.5) == Vector2(2, 4))
+	_check("radio shadow sits on its opaque base", game.prop_shadow_offset("radio", Vector2(32, 57), 0.5).is_equal_approx(Vector2(2, -1.5)))
 
 	var shadow_image: Image = Art.tex("characters/contact_shadow.png").get_image()
 	var peak_alpha := 0.0
@@ -350,6 +350,37 @@ func _run() -> void:
 	_check("app pause clears touch input", Globals.touch_move == Vector2.ZERO and not Globals.touch_sneak and not Globals.touch_interact)
 	_check("app pause releases finger ownership", touch_probe._joy_index == -1 and touch_probe._sneak_index == -1)
 	touch_probe.queue_free()
+
+	# Ground contact has to sit on the art's opaque base. A positive offset puts
+	# the shadow below the placement point while the art ends above it, which is
+	# what made props read as hovering.
+	var game_node = get_tree().get_current_scene()
+	if game_node == null or not game_node.has_method("prop_shadow_offset"):
+		game_node = load("res://scenes/game.tscn").instantiate()
+		add_child(game_node)
+	var prop_specs := [
+		["park_sign", Vector2(64, 120), 0.95],
+		["bench", Vector2(64, 93), 1.0],
+		["lamp_post", Vector2(32, 171), 0.95],
+		["picnic_table", Vector2(96, 110), 1.0],
+		["radio", Vector2(32, 57), 0.5],
+		["basket", Vector2(32, 60), 0.9],
+		["cooler", Vector2(32, 59), 0.9],
+		["rock_01", Vector2(32, 56), 1.0],
+		["stump", Vector2(36, 58), 1.0],
+		["log", Vector2(64, 61), 0.9],
+	]
+	var hovering := []
+	for spec in prop_specs:
+		var off: Vector2 = game_node.prop_shadow_offset(spec[0], spec[1], spec[2])
+		if off.y > -1.0 * float(spec[2]):
+			hovering.append(spec[0])
+	_check("prop shadows hug the art base", hovering.is_empty())
+	var tree_contact: Vector3 = game_node.tree_shadow_geometry(0.5)
+	var measured_roots: float = game_node._art_base_width("environment/tree_large.png")
+	_check("tree root spread is measured from art", measured_roots >= 30.0 and measured_roots <= 90.0)
+	_check("tree contact patch tracks root spread", tree_contact.x >= measured_roots * 0.5 * 1.0 and tree_contact.x <= measured_roots * 0.5 * 1.7)
+	_check("tree contact patch stays flat against ground", tree_contact.y <= tree_contact.x * 0.6 and absf(tree_contact.z) <= 2.0)
 
 	# Detection capsule should hug its contents and leave status text unobscured.
 	var hud_node = get_tree().get_first_node_in_group("hud")
