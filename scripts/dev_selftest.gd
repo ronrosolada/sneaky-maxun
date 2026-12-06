@@ -543,6 +543,8 @@ func _run() -> void:
 	# The pixel check above reads committed art, so it cannot notice the generator
 	# quietly dropping to one scatter: assert the build really emits all three.
 	var build_src := FileAccess.get_file_as_string("res://assets/source/build.py")
+	# A capped tail and a bare head read as a path sliced off mid-lawn.
+	_check("both path ends are capped", game_src.contains("for end_idx in [0, path.size() - 1]:") and game_src.contains('Art.tex("environment/path_end.png")') and not game_src.contains('environment/path_t_end.png'))
 	_check("path generator emits every scatter", build_src.contains("for v in range(3 if kind == 'straight_h' else 1):"))
 	_check("path stamps cycle through the scatters", game_src.contains("path_hs[stamp % path_hs.size()]") and game_src.contains("stamp += 1"))
 	# Threat clarity is gameplay, not decoration: the edge ray must actually

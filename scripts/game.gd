@@ -594,14 +594,20 @@ func _draw() -> void:
 			stamp += 1
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			travelled += step
-	# Terminus. path_t_end is closed on its north edge, so its mouth opens
-	# south; aim that mouth back down the spine toward the player.
+	# Both ends. path_end is a closed rounded stub that opens on its north edge,
+	# so each cap is rotated to point that opening back down the spine. Both ends
+	# need one: a bare head read as a path sliced off mid-lawn, and path_t_end is
+	# a T-junction, so the old tail cap left a bar sticking out sideways.
 	var half := Vector2(32, 32)
-	var tip := path[path.size() - 1]
-	var back := _snap90((path[path.size() - 2] - tip).normalized())
-	draw_set_transform(tip, Vector2.DOWN.angle_to(back), Vector2.ONE)
-	draw_texture_rect(Art.tex("environment/path_t_end.png"), Rect2(-half, Vector2(64, 64)), false)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var end_tile := Art.tex("environment/path_end.png")
+	if end_tile and path.size() >= 2:
+		for end_idx in [0, path.size() - 1]:
+			var inward := 1 if end_idx == 0 else -1
+			var tip := path[end_idx]
+			var back := _snap90((path[end_idx + inward] - tip).normalized())
+			draw_set_transform(tip, Vector2.UP.angle_to(back), Vector2.ONE)
+			draw_texture_rect(end_tile, Rect2(-half, Vector2(64, 64)), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 	# Walls / fences.
