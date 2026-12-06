@@ -678,6 +678,16 @@ func _run() -> void:
 		pill_style is StyleBoxFlat and pill_style.corner_radius_top_left <= 8
 		and pill_style.border_width_top >= 2 and pill_style.bg_color.a >= 0.9,
 		"r=%d bw=%d a=%.2f" % [pill_style.corner_radius_top_left, pill_style.border_width_top, pill_style.bg_color.a])
+	# The win screen must offer a visible tap target, not just the words "tap the
+	# screen": a child on a tablet needs something that looks pressable.
+	Globals.phase = "won"
+	hud_node._process(0.0)
+	var again_h: float = hud_node._again.size.y
+	var again_live: bool = hud_node._again.visible and hud_node._again.pressed.get_connections().size() > 0
+	Globals.phase = ""
+	hud_node._process(0.0)
+	_check("outcome panel offers a play again button", again_live and again_h >= 48.0,
+		"h=%.0f live=%s" % [again_h, str(again_live)])
 	_check("status clears detection capsule", hud_node._status.position.y >= hud_node._alert_pill.position.y + hud_node._alert_pill.size.y + 8.0)
 
 	# Sprite-sheet contract: every declared frame must lie inside its atlas.

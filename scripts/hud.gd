@@ -22,6 +22,7 @@ var _clock_icon: TextureRect
 var _timer: Label
 var _status: Label
 var _message_panel: Panel
+var _again: Button
 var _message: Label
 var _message_body: Label
 var _hint: Label
@@ -161,8 +162,8 @@ func _ready() -> void:
 	_message_panel.anchor_bottom = 0.5
 	_message_panel.offset_left = -300
 	_message_panel.offset_right = 300
-	_message_panel.offset_top = -120
-	_message_panel.offset_bottom = 120
+	_message_panel.offset_top = -135
+	_message_panel.offset_bottom = 135
 
 	_message = _label(_message_panel, Vector2.ZERO, 40, HEADLINE_INK, false)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -179,9 +180,40 @@ func _ready() -> void:
 	_message_body.offset_left = 48
 	_message_body.offset_right = -48
 	_message_body.offset_top = 132
-	_message_body.offset_bottom = -30
+	_message_body.offset_bottom = -92
 	_message_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message_body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+
+	# A win screen that only says "tap the screen" offers no visible target. Give
+	# it a real button, 58 px tall so a child's fingertip lands on it on a tablet,
+	# drawn with the same cream card and ink edge as the rest of the HUD.
+	_again = Button.new()
+	_again.text = "PLAY AGAIN"
+	_again.focus_mode = Control.FOCUS_NONE
+	_again.mouse_filter = Control.MOUSE_FILTER_STOP
+	var again_style := StyleBoxFlat.new()
+	again_style.bg_color = Color(0.97, 0.93, 0.80, 0.98)
+	again_style.set_corner_radius_all(8)
+	again_style.border_color = Color(0.31, 0.23, 0.15, 0.90)
+	again_style.set_border_width_all(2)
+	again_style.shadow_color = Color(0.10, 0.08, 0.05, 0.20)
+	again_style.shadow_size = 3
+	_again.add_theme_stylebox_override("normal", again_style)
+	var again_hot: StyleBoxFlat = again_style.duplicate()
+	again_hot.bg_color = Color(1.0, 0.96, 0.84, 1.0)
+	_again.add_theme_stylebox_override("hover", again_hot)
+	_again.add_theme_stylebox_override("pressed", again_hot)
+	_again.add_theme_font_size_override("font_size", 22)
+	_again.add_theme_color_override("font_color", Color(0.24, 0.18, 0.11, 1.0))
+	_again.anchor_left = 0.5
+	_again.anchor_right = 0.5
+	_again.offset_left = -112
+	_again.offset_right = 112
+	_again.offset_top = 186
+	_again.offset_bottom = 244
+	_again.visible = false
+	_again.pressed.connect(_on_play_again)
+	_message_panel.add_child(_again)
 
 	# --- desktop-only hint -------------------------------------------------
 	_hint_panel = Panel.new()
@@ -320,20 +352,21 @@ func _process(delta: float) -> void:
 		_alert_icon.scale = Vector2.ONE
 		_alert_icon.modulate.a = 0.55
 
+	_again.visible = Globals.phase == "won" or Globals.phase == "caught"
 	if Globals.phase == "won":
 		_message.visible = true
 		_message_panel.visible = true
 		_message.text = "ESCAPED!"
 		_message.add_theme_color_override("font_color", ESCAPED_INK)
 		_message_body.visible = true
-		_message_body.text = "Tap the screen or press R\nto run it again"
+		_message_body.text = "Tap anywhere or press R"
 	elif Globals.phase == "caught":
 		_message.visible = true
 		_message_panel.visible = true
 		_message.text = "SPOTTED!"
 		_message.add_theme_color_override("font_color", SPOTTED_INK)
 		_message_body.visible = true
-		_message_body.text = "Back to the start..."
+		_message_body.text = "Back to the start"
 	elif Globals.message != "":
 		_message.visible = true
 		_message_panel.visible = true
@@ -353,3 +386,9 @@ func _process(delta: float) -> void:
 func _format_time(seconds: float) -> String:
 	var whole := int(seconds)
 	return "%d:%02d" % [whole / 60, whole % 60]
+
+
+## Restart straight from the button; the tap-anywhere path still works for
+## players who never touch it.
+func _on_play_again() -> void:
+	get_tree().reload_current_scene()
