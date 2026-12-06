@@ -186,6 +186,15 @@ func _run() -> void:
 	_check("basket shadow touches opaque base", game.prop_shadow_offset("basket", Vector2(32, 60), 0.9).is_equal_approx(Vector2(2, -1.8)))
 	_check("other prop shadows unchanged", game.prop_shadow_offset("radio", Vector2(32, 57), 0.5) == Vector2(2, 4))
 
+	var shadow_image: Image = Art.tex("characters/contact_shadow.png").get_image()
+	var peak_alpha := 0.0
+	for y in shadow_image.get_height():
+		for x in shadow_image.get_width():
+			peak_alpha = maxf(peak_alpha, shadow_image.get_pixel(x, y).a)
+	var opacity: Vector2 = game.furniture_shadow_opacity()
+	var composite := 1.0 - (1.0 - opacity.x) * pow(1.0 - peak_alpha * 0.72 * opacity.y, 2) * (1.0 - peak_alpha * 0.70 * opacity.y)
+	_check("furniture shadow retains soft visible contact", composite >= 0.30 and composite <= 0.50)
+
 	for furniture_name in ["picnic_table", "bench"]:
 		var anchor := Vector2(96, 110) if furniture_name == "picnic_table" else Vector2(64, 93)
 		var tex: Texture2D = Art.tex("environment/%s.png" % furniture_name)

@@ -691,17 +691,22 @@ func furniture_shadow_core(w: float, h: float) -> PackedVector2Array:
 	return points
 
 
+func furniture_shadow_opacity() -> Vector2:
+	# Core and texture multipliers: retain contact without a near-black puddle.
+	return Vector2(0.16, 0.50)
+
+
 func _draw_shadow(tex: Texture2D, centre: Vector2, w: float, h: float, passes: int, furniture := false) -> void:
 	var rect := Rect2(centre - Vector2(w, h) * 0.5, Vector2(w, h))
 	if furniture:
 		var core := furniture_shadow_core(w, h)
 		for i in core.size():
 			core[i] += centre
-		draw_colored_polygon(core, Color(0.06, 0.14, 0.05, 0.30))
+		draw_colored_polygon(core, Color(0.06, 0.14, 0.05, furniture_shadow_opacity().x))
 	else:
 		draw_circle(centre, h * 0.46, Color(0.06, 0.14, 0.05, 0.30))
 	for _i in passes:
-		draw_texture_rect(tex, rect, false, Color(1, 1, 1, 0.72))
+		draw_texture_rect(tex, rect, false, Color(1, 1, 1, 0.72 * (furniture_shadow_opacity().y if furniture else 1.0)))
 
 
 # Opaque sprite bases measured at alpha >= 128; other props retain their offset.
@@ -726,6 +731,6 @@ func _draw_prop(name: String, pos: Vector2, anchor: Vector2, scale: float) -> vo
 		_draw_shadow(shadow, pos + prop_shadow_offset(name, anchor, scale), sw, sh, 2, name in ["picnic_table", "bench"])
 		draw_texture_rect(shadow,
 			Rect2(pos + prop_shadow_offset(name, anchor, scale) - Vector2(sw, sh) * 0.5, Vector2(sw, sh)),
-			false, Color(1, 1, 1, 0.70))
+			false, Color(1, 1, 1, 0.70 * (furniture_shadow_opacity().y if name in ["picnic_table", "bench"] else 1.0)))
 	var size := Vector2(tex.get_width(), tex.get_height()) * scale
 	draw_texture_rect(tex, Rect2(pos - anchor * scale, size), false)
