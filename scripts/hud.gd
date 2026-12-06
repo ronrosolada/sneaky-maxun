@@ -1,7 +1,17 @@
 extends CanvasLayer
-## Minimal HUD for the vertical slice: objective, detection meter, state text.
+## Compact, icon-led HUD.
+##
+## The first pass used three wide text pills (430 + 380 + 380 px) covering 93%
+## of a 1280 wide viewport, which buried the top of the park. This version uses
+## the pack's own icons and short numerals so the top bar costs ~slivers of
+## screen instead of a full band.
 
-var _objective: Label
+const BAR_W := 236.0
+const BAR_H := 8.0
+
+var _acorn_icon: TextureRect
+var _acorn_label: Label
+var _clock_icon: TextureRect
 var _timer: Label
 var _status: Label
 var _message: Label
@@ -9,6 +19,8 @@ var _hint: Label
 var _hint_panel: Panel
 var _alert_bg: Panel
 var _alert_fill: ColorRect
+var _alert_icon: TextureRect
+var _alert_pulse := 0.0
 
 
 func _ready() -> void:
@@ -19,77 +31,76 @@ func _ready() -> void:
 	add_child(root)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	# Compact backing pills keep labels readable without a full-width scrim.
-	var obj_panel := _panel(root, Rect2(14, 10, 430, 48), Color(0.03, 0.05, 0.03, 0.78))
-	var stat_panel := _panel(root, Rect2(0, 0, 0, 0), Color(0.03, 0.05, 0.03, 0.78))
-	stat_panel.anchor_left = 1.0
-	stat_panel.anchor_right = 1.0
-	stat_panel.offset_left = -380
-	stat_panel.offset_right = -14
-	stat_panel.offset_top = 10
-	stat_panel.offset_bottom = 58
+	# --- acorns, top-left --------------------------------------------------
+	var acorn_group := Control.new()
+	acorn_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(acorn_group)
+	acorn_group.position = Vector2(16, 12)
+	acorn_group.size = Vector2(120, 34)
 
-	_objective = _label(root, 24, Color(0.96, 0.97, 0.90), 24)
-	_objective.position = Vector2(24, 18)
-	_objective.size = Vector2(520, 40)
+	_acorn_icon = _icon(acorn_group, "ui/icon_acorn.png", Vector2(0, 0), 28.0)
+	_acorn_label = _label(acorn_group, Vector2(32, 1), 20, Color(0.99, 0.97, 0.88))
 
-	_timer = _label(root, 20, Color(0.90, 0.93, 0.86), 22)
+	# --- clock, top-right --------------------------------------------------
+	_clock_icon = _icon(root, "ui/icon_clock.png", Vector2(0, 0), 22.0)
+	_clock_icon.anchor_left = 1.0
+	_clock_icon.anchor_right = 1.0
+	_clock_icon.offset_left = -104
+	_clock_icon.offset_right = -82
+	_clock_icon.offset_top = 14
+	_clock_icon.offset_bottom = 36
+
+	_timer = _label(root, Vector2.ZERO, 18, Color(0.93, 0.95, 0.88))
 	_timer.anchor_left = 1.0
 	_timer.anchor_right = 1.0
-	_timer.offset_left = -260
-	_timer.offset_right = -24
-	_timer.offset_top = 16
-	_timer.offset_bottom = 48
+	_timer.offset_left = -78
+	_timer.offset_right = -16
+	_timer.offset_top = 14
+	_timer.offset_bottom = 38
 	_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
-	_status = _label(root, 20, Color(0.75, 0.95, 0.65), 20)
-	_status.anchor_left = 1.0
-	_status.anchor_right = 1.0
-	_status.offset_left = -366
-	_status.offset_right = -270
-	_status.offset_top = 17
-	_status.offset_bottom = 47
-	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	# --- state word, floats under the icons --------------------------------
+	_status = _label(root, Vector2.ZERO, 15, Color(0.75, 0.95, 0.65))
+	_status.anchor_left = 0.5
+	_status.anchor_right = 0.5
+	_status.offset_left = -110
+	_status.offset_right = 110
+	_status.offset_top = 44
+	_status.offset_bottom = 66
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
-	# Detection panel, centered at the top.
-	_alert_bg = _panel(root, Rect2(0, 0, 0, 0), Color(0.05, 0.07, 0.05, 0.84), 11)
+	# --- detection, a thin bar just under the top edge ---------------------
+	_alert_bg = Panel.new()
+	var track_style := StyleBoxFlat.new()
+	track_style.bg_color = Color(0.04, 0.07, 0.04, 0.55)
+	track_style.set_corner_radius_all(4)
+	_alert_bg.add_theme_stylebox_override("panel", track_style)
+	_alert_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_alert_bg)
 	_alert_bg.anchor_left = 0.5
 	_alert_bg.anchor_right = 0.5
-	_alert_bg.offset_left = -190
-	_alert_bg.offset_right = 190
-	_alert_bg.offset_top = 10
-	_alert_bg.offset_bottom = 58
-
-	var alert_caption := _label(root, 78, Color(0.88, 0.92, 0.84, 0.96), 14)
-	alert_caption.text = "DETECTION"
-	alert_caption.anchor_left = 0.5
-	alert_caption.anchor_right = 0.5
-	alert_caption.offset_left = -80
-	alert_caption.offset_right = 80
-	alert_caption.offset_top = 15
-	alert_caption.offset_bottom = 33
-	alert_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-
-	var alert_track := Panel.new()
-	var track_style := StyleBoxFlat.new()
-	track_style.bg_color = Color(0.94, 0.96, 0.90, 0.26)
-	track_style.border_color = Color(1.0, 1.0, 1.0, 0.30)
-	track_style.set_border_width_all(1)
-	track_style.set_corner_radius_all(6)
-	alert_track.add_theme_stylebox_override("panel", track_style)
-	alert_track.position = Vector2(8, 34)
-	alert_track.size = Vector2(364, 12)
-	alert_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_alert_bg.add_child(alert_track)
+	_alert_bg.offset_left = -BAR_W * 0.5
+	_alert_bg.offset_right = BAR_W * 0.5
+	_alert_bg.offset_top = 26
+	_alert_bg.offset_bottom = 26 + BAR_H + 4
 
 	_alert_fill = ColorRect.new()
 	_alert_fill.color = Color(0.35, 0.80, 0.38)
-	_alert_fill.position = Vector2(10, 36)
-	_alert_fill.size = Vector2(0, 8)
+	_alert_fill.position = Vector2(2, 2)
+	_alert_fill.size = Vector2(0, BAR_H)
 	_alert_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_alert_bg.add_child(_alert_fill)
 
-	_message = _label(root, 44, Color(1.0, 0.95, 0.78), 44)
+	_alert_icon = _icon(root, "ui/icon_eye.png", Vector2.ZERO, 20.0)
+	_alert_icon.anchor_left = 0.5
+	_alert_icon.anchor_right = 0.5
+	_alert_icon.offset_left = -BAR_W * 0.5 - 26
+	_alert_icon.offset_right = -BAR_W * 0.5 - 6
+	_alert_icon.offset_top = 22
+	_alert_icon.offset_bottom = 42
+
+	# --- centre message ----------------------------------------------------
+	_message = _label(root, Vector2.ZERO, 40, Color(1.0, 0.95, 0.78))
 	_message.anchor_left = 0.5
 	_message.anchor_right = 0.5
 	_message.anchor_top = 0.5
@@ -102,65 +113,71 @@ func _ready() -> void:
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_message.visible = false
 
-	_hint_panel = _panel(root, Rect2(0, 0, 0, 0), Color(0.03, 0.05, 0.03, 0.72), 10)
+	# --- desktop-only hint -------------------------------------------------
+	_hint_panel = Panel.new()
+	var hint_style := StyleBoxFlat.new()
+	hint_style.bg_color = Color(0.03, 0.05, 0.03, 0.70)
+	hint_style.set_corner_radius_all(10)
+	_hint_panel.add_theme_stylebox_override("panel", hint_style)
+	_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_hint_panel)
 	_hint_panel.anchor_top = 1.0
 	_hint_panel.anchor_bottom = 1.0
 	_hint_panel.offset_left = 16
-	_hint_panel.offset_right = 800
-	_hint_panel.offset_top = -74
-	_hint_panel.offset_bottom = -38
+	_hint_panel.offset_right = 700
+	_hint_panel.offset_top = -66
+	_hint_panel.offset_bottom = -34
 
-	_hint = _label(root, 18, Color(0.92, 0.94, 0.88, 0.92), 18)
+	_hint = _label(root, Vector2(24, 0), 16, Color(0.92, 0.94, 0.88, 0.92))
 	_hint.anchor_top = 1.0
 	_hint.anchor_bottom = 1.0
 	_hint.offset_left = 24
-	_hint.offset_right = 780
-	_hint.offset_top = -68
-	_hint.offset_bottom = -40
+	_hint.offset_right = 690
+	_hint.offset_top = -60
+	_hint.offset_bottom = -36
 	if OS.has_feature("mobile"):
-		_hint.text = "Left stick to move  ·  hold SNEAK to creep"
+		_hint.text = ""
 		_hint.visible = false
 		_hint_panel.visible = false
 	else:
 		_hint.text = "WASD / arrows to move  ·  Shift to sneak  ·  R to restart after escaping"
 
 
-func _panel(parent: Control, rect: Rect2, bg: Color, radius := 12) -> Panel:
-	var p := Panel.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.border_color = Color(1, 1, 1, 0.14)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(radius)
-	p.add_theme_stylebox_override("panel", sb)
-	p.position = rect.position
-	p.size = rect.size
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(p)
-	return p
+func _icon(parent: Control, path: String, pos: Vector2, size: float) -> TextureRect:
+	var tr := TextureRect.new()
+	var tex := Art.tex(path)
+	if tex:
+		tr.texture = tex
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.custom_minimum_size = Vector2(size, size)
+	tr.size = Vector2(size, size)
+	tr.position = pos
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(tr)
+	return tr
 
 
-func _label(parent: Control, x: float, color: Color, font_size: int) -> Label:
+func _label(parent: Control, pos: Vector2, size: int, color: Color) -> Label:
 	var l := Label.new()
-	l.add_theme_font_size_override("font_size", font_size)
+	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	l.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.04, 0.92))
 	l.add_theme_constant_override("outline_size", 6)
+	l.position = pos
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(l)
 	return l
 
 
-func _process(_delta: float) -> void:
-	_objective.text = "ACORNS  %d / %d" % [Globals.acorns, Globals.acorns_total]
+func _process(delta: float) -> void:
+	_acorn_label.text = "%d/%d" % [Globals.acorns, Globals.acorns_total]
+	_timer.text = _format_time(Globals.run_time)
+
 	if Globals.phase == "escape":
-		_objective.text = "ESCAPE!  Reach the gate, top-right"
-	elif Globals.phase == "won":
-		_objective.text = "ACORNS  %d / %d" % [Globals.acorns, Globals.acorns_total]
-
-	_timer.text = "TIME  %s" % _format_time(Globals.run_time)
-
-	if Globals.hidden:
+		_status.text = "ESCAPE!  Gate is top-right"
+		_status.add_theme_color_override("font_color", Color(0.72, 0.98, 0.62))
+	elif Globals.hidden:
 		_status.text = "HIDDEN"
 		_status.add_theme_color_override("font_color", Color(0.62, 0.95, 0.60))
 	elif Globals.sneaking:
@@ -169,11 +186,22 @@ func _process(_delta: float) -> void:
 	else:
 		_status.text = ""
 
-	_alert_fill.size.x = 360.0 * clampf(Globals.alert, 0.0, 1.0)
+	_alert_fill.size.x = (BAR_W - 4.0) * clampf(Globals.alert, 0.0, 1.0)
 	var c := Color(0.35, 0.82, 0.38).lerp(Color(0.96, 0.78, 0.18), clampf(Globals.alert * 2.0, 0.0, 1.0))
 	if Globals.alert > 0.5:
 		c = c.lerp(Color(0.95, 0.26, 0.20), clampf((Globals.alert - 0.5) * 2.0, 0.0, 1.0))
 	_alert_fill.color = c
+
+	# Pulse the eye while a ranger is actively tracking you.
+	if Globals.alert > 0.15:
+		_alert_pulse += delta * 6.0
+		var s := 1.0 + 0.14 * sin(_alert_pulse)
+		_alert_icon.scale = Vector2(s, s)
+		_alert_icon.pivot_offset = _alert_icon.size * 0.5
+		_alert_icon.modulate.a = 1.0
+	else:
+		_alert_icon.scale = Vector2.ONE
+		_alert_icon.modulate.a = 0.55
 
 	if Globals.phase == "won":
 		_message.visible = true

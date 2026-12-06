@@ -93,3 +93,10 @@ Release review notes on this hardware:
 - grass is not a hard 64px grid; remaining "tiled" impression is the pack's
   low-poly art style, not a repeat artifact
 - detection cones dominate the frame and the top path runs under the HUD
+
+## HUD pass
+
+The old HUD used three wide text pills (430 + 380 + 380 px of a 1280 viewport,
+so 93% of the top bar). It now uses the pack's acorn / clock / eye icons with
+short numerals and a 236x8 detection bar, leaving the top edge almost entirely
+to the park. Verified on the tablet: nothing clipped, nothing overlapping.
