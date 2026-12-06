@@ -548,6 +548,9 @@ func _draw() -> void:
 	var fence_v := Art.tex("environment/fence_v.png")
 	if fence_h and fence_v:
 		for rect in walls:
+			# Contact shading under the rails. Without it the perimeter reads as
+			# a decal lying on the grass rather than something planted in it.
+			_draw_fence_shadow(rect)
 			if rect.size.x > rect.size.y:
 				var fx := rect.position.x
 				while fx < rect.end.x:
@@ -710,6 +713,22 @@ func furniture_shadow_core(w: float, h: float) -> PackedVector2Array:
 func furniture_shadow_opacity() -> Vector2:
 	# Core and texture multipliers: retain contact without a near-black puddle.
 	return Vector2(0.16, 0.50)
+
+
+# Soft contact band along a fence run. One stretched blob per wall keeps the
+# shading continuous instead of tiling a blob onto every 64 px segment.
+func _draw_fence_shadow(rect: Rect2) -> void:
+	var tex := Art.tex("characters/contact_shadow.png")
+	if tex == null:
+		return
+	if rect.size.x > rect.size.y:
+		var w := rect.size.x + 24.0
+		draw_texture_rect(tex, Rect2(rect.position.x - 12.0, rect.position.y + 24.0, w, 26.0), false, Color(1, 1, 1, 0.34))
+		draw_texture_rect(tex, Rect2(rect.position.x - 12.0, rect.position.y + 30.0, w, 16.0), false, Color(1, 1, 1, 0.22))
+	else:
+		var h := rect.size.y + 24.0
+		draw_texture_rect(tex, Rect2(rect.position.x + rect.size.x * 0.5 - 2.0, rect.position.y - 12.0, 20.0, h), false, Color(1, 1, 1, 0.30))
+		draw_texture_rect(tex, Rect2(rect.position.x + rect.size.x * 0.5 + 2.0, rect.position.y - 12.0, 12.0, h), false, Color(1, 1, 1, 0.20))
 
 
 func _draw_shadow(tex: Texture2D, centre: Vector2, w: float, h: float, passes: int, furniture := false) -> void:

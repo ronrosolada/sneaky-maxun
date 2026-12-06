@@ -386,6 +386,9 @@ func _run() -> void:
 	var game_src := FileAccess.get_file_as_string("res://scripts/game.gd")
 	_check("bush draw uses measured base offset", game_src.contains("_draw_shadow(shadow_tex, pos + boff"))
 	_check("bush draw has no fixed offset", not game_src.contains("pos + Vector2(3, 9)"))
+	# Fences are the perimeter; unshadowed rails read as a decal on the grass.
+	_check("fence run draws contact shading", game_src.contains("_draw_fence_shadow(rect)"))
+	_check("fence tiles shadow before rails", game_src.find("_draw_fence_shadow(rect)") < game_src.find("draw_texture_rect_region(fence_h"))
 	for bush_scale in [0.9, 1.0, 1.15]:
 		var bush_off: Vector2 = game_node.art_shadow_offset("environment/bush_large.png", Vector2(72, 104), bush_scale)
 		var bush_base: float = 106.0 - 104.0
