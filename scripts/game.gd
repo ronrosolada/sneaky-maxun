@@ -2,6 +2,7 @@ extends Node2D
 ## Sneaky Maxun — vertical slice.
 ## A hand-built park: sneak, collect six acorns, then reach the gate.
 
+const PICNIC_PATCH_POS := Vector2(1680, 1200)
 const PlayerScript := preload("res://scripts/player.gd")
 const GuardScript := preload("res://scripts/guard.gd")
 const AcornScript := preload("res://scripts/acorn.gd")
@@ -465,7 +466,7 @@ func _draw() -> void:
 		stripe += 1
 
 	# Soft wear beneath the table and cooler, never across the fence to the basket.
-	draw_set_transform(Vector2(1680, 1200))
+	draw_set_transform(PICNIC_PATCH_POS)
 	draw_mesh(picnic_patch_mesh(), null)
 	draw_set_transform(Vector2.ZERO)
 
@@ -689,6 +690,15 @@ func _draw_shadow(tex: Texture2D, centre: Vector2, w: float, h: float, passes: i
 		draw_texture_rect(tex, rect, false, Color(1, 1, 1, 0.72))
 
 
+# Opaque sprite bases measured at alpha >= 128; other props retain their offset.
+func prop_shadow_offset(name: String, anchor: Vector2, scale: float) -> Vector2:
+	if name == "cooler":
+		return Vector2(2, (56.0 - anchor.y) * scale)
+	if name == "basket":
+		return Vector2(2, (58.0 - anchor.y) * scale)
+	return Vector2(2, 4)
+
+
 func _draw_prop(name: String, pos: Vector2, anchor: Vector2, scale: float) -> void:
 	var tex := Art.tex("environment/%s.png" % name)
 	if tex == null:
@@ -697,9 +707,9 @@ func _draw_prop(name: String, pos: Vector2, anchor: Vector2, scale: float) -> vo
 	if shadow:
 		var sw := tex.get_width() * scale * 0.72
 		var sh := maxf(10.0, tex.get_height() * scale * 0.22)
-		_draw_shadow(shadow, pos + Vector2(2, 4), sw, sh, 2)
+		_draw_shadow(shadow, pos + prop_shadow_offset(name, anchor, scale), sw, sh, 2)
 		draw_texture_rect(shadow,
-			Rect2(pos + Vector2(2, 4) - Vector2(sw, sh) * 0.5, Vector2(sw, sh)),
+			Rect2(pos + prop_shadow_offset(name, anchor, scale) - Vector2(sw, sh) * 0.5, Vector2(sw, sh)),
 			false, Color(1, 1, 1, 0.70))
 	var size := Vector2(tex.get_width(), tex.get_height()) * scale
 	draw_texture_rect(tex, Rect2(pos - anchor * scale, size), false)

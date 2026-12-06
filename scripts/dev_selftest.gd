@@ -170,5 +170,21 @@ func _run() -> void:
 	_check("picnic patch stays inside planned footprint", bounded)
 	_check("picnic patch fades to transparent perimeter", feathered)
 
+	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var topology_ok := idx.size() == 288
+	for i in range(32):
+		var a := 1 + i
+		var b := 1 + (i + 1) % 32
+		var expected := PackedInt32Array([0, a, b, a, a + 32, b + 32, a, b + 32, b])
+		for j in range(9):
+			var k := i * 9 + j
+			topology_ok = topology_ok and k < idx.size() and idx[k] == expected[j]
+	_check("picnic mesh covers fan and feather band", topology_ok)
+	var foot := Rect2(game.PICNIC_PATCH_POS - Vector2(128, 55), Vector2(256, 110))
+	_check("picnic patch stays east of basket fence", foot.position.x > 1536.0)
+	_check("cooler shadow touches opaque base", game.prop_shadow_offset("cooler", Vector2(32, 59), 0.9).is_equal_approx(Vector2(2, -2.7)))
+	_check("basket shadow touches opaque base", game.prop_shadow_offset("basket", Vector2(32, 60), 0.9).is_equal_approx(Vector2(2, -1.8)))
+	_check("other prop shadows unchanged", game.prop_shadow_offset("radio", Vector2(32, 57), 0.5) == Vector2(2, 4))
+
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
