@@ -141,10 +141,14 @@ func _make_ground_detail() -> void:
 	trng.seed = 7719
 	var cols := int(WORLD.size.x / 64.0)
 	var rows := int(WORLD.size.y / 64.0)
-	for i in 72:
+	for i in 190:
 		_grass_tiles.append({
-			"pos": Vector2(trng.randi_range(0, cols - 1) * 64, trng.randi_range(0, rows - 1) * 64),
+			"pos": Vector2(
+				trng.randf_range(60.0, WORLD.size.x - 60.0),
+				trng.randf_range(60.0, WORLD.size.y - 60.0)),
 			"which": trng.randi_range(0, 1),
+			"size": trng.randf_range(0.85, 1.9),
+			"rot": trng.randf_range(-PI, PI),
 		})
 
 
@@ -319,18 +323,28 @@ func _draw() -> void:
 	var grass := Art.tex("environment/grass_01.png")
 	if grass:
 		draw_texture_rect(grass, Rect2(Vector2.ZERO, WORLD.size), true)
+		# A second pass at 3x scale and an odd angle suppresses the 64px grid
+		# rhythm that makes the lawn read as tiles rather than turf.
+		var wide := Rect2(-Vector2(220, 220), WORLD.size + Vector2(440, 440))
+		draw_set_transform(Vector2.ZERO, 0.11, Vector2(2.7, 2.7))
+		draw_texture_rect(grass, wide, true, Color(1, 1, 1, 0.55))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		# Slight darkening keeps the bright park green from fighting the path.
 		draw_rect(Rect2(Vector2.ZERO, WORLD.size), Color(0.08, 0.16, 0.06, 0.10))
 	else:
 		draw_rect(Rect2(Vector2.ZERO, WORLD.size), Color(0.34, 0.49, 0.28))
 
-	# Grass variants break up the repeating base tile.
+	# Grass variants break up the repeating base tile at assorted sizes and angles.
 	var grass2 := Art.tex("environment/grass_02.png")
 	var grass3 := Art.tex("environment/grass_03.png")
 	if grass2 and grass3:
 		for t in _grass_tiles:
 			var gt := grass2 if int(t["which"]) == 0 else grass3
-			draw_texture_rect(gt, Rect2(t["pos"], Vector2(64, 64)), false)
+			var gs := float(t["size"]) * 64.0
+			var gpos: Vector2 = t["pos"]
+			draw_set_transform(gpos, float(t["rot"]), Vector2.ONE)
+			draw_texture_rect(gt, Rect2(Vector2(-gs, -gs) * 0.5, Vector2(gs, gs)), false)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	# Mown stripes.
 	var stripe := 0
@@ -356,11 +370,35 @@ func _draw() -> void:
 		Vector2(1450, 640), Vector2(1620, 420), Vector2(1910, 330),
 		Vector2(2070, 250),
 	])
+	# Underlay stays procedural so the path always reads even without art.
 	draw_polyline(path, Color(0.43, 0.34, 0.22), 92.0, true)
 	draw_polyline(path, Color(0.62, 0.50, 0.33), 78.0, true)
 	for p in path:
 		draw_circle(p, 37.0, Color(0.62, 0.50, 0.33))
-		draw_circle(p, 29.0, Color(0.65, 0.53, 0.35, 0.65))
+
+	# The pack ships seamless path tiles; laying them along the same spine
+	# gives the track texture instead of a flat brown stroke.
+	var path_h := Art.tex("environment/path_straight_h.png")
+	if path_h:
+		var step := 56.0
+		var total := 0.0
+		for i in range(path.size() - 1):
+			total += path[i].distance_to(path[i + 1])
+		var travelled := 0.0
+		while travelled < total:
+			var at := _point_along(path, travelled)
+			var ahead := _point_along(path, minf(travelled + step, total))
+			var ang := (ahead - at).angle()
+			var sw := 64.0
+			if absf(cos(ang)) > 0.5:
+				draw_texture_rect(path_h, Rect2(at - Vector2(sw, sw) * 0.5, Vector2(sw, sw)), false)
+			else:
+				draw_set_transform(at, ang, Vector2.ONE)
+				draw_texture_rect(path_h, Rect2(Vector2(-sw, -sw) * 0.5, Vector2(sw, sw)), false)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			travelled += step
+	for p in path:
+		draw_circle(p, 29.0, Color(0.65, 0.53, 0.35, 0.22))
 
 	# Walls / fences.
 	var fence_h := Art.tex("environment/fence_h.png")
@@ -404,11 +442,9 @@ func _draw() -> void:
 		var pos: Vector2 = t["pos"]
 		var r: float = t["radius"]
 		if shadow_tex:
-			var sw := r * 1.8
-			var sh := r * 0.62
-			draw_texture_rect(shadow_tex,
-				Rect2(pos + Vector2(3, 8) - Vector2(sw, sh) * 0.5, Vector2(sw, sh)),
-				false, Color(1, 1, 1, 0.55))
+			# The pack's shadow texture peaks at 36%% alpha, so a single pass reads
+			# as a faint smudge. Stacking passes builds real contact occlusion.
+			_draw_shadow(shadow_tex, pos + Vector2(4, 9), r * 1.9, r * 0.66, 3)
 		if tree_tex:
 			var ts := clampf(r / 70.0, 0.45, 0.70)
 			draw_texture_rect(tree_tex, Rect2(pos - Vector2(96, 175) * ts, Vector2(192, 192) * ts), false)
@@ -423,11 +459,7 @@ func _draw() -> void:
 		var pos: Vector2 = b["pos"]
 		var r: float = b["radius"]
 		if shadow_tex:
-			var bsw := r * 1.5
-			var bsh := r * 0.52
-			draw_texture_rect(shadow_tex,
-				Rect2(pos + Vector2(2, 8) - Vector2(bsw, bsh) * 0.5, Vector2(bsw, bsh)),
-				false, Color(1, 1, 1, 0.50))
+			_draw_shadow(shadow_tex, pos + Vector2(3, 9), r * 1.6, r * 0.56, 3)
 		if bush_tex:
 			var bs := clampf(r / 78.0, 0.9, 1.15)
 			draw_texture_rect(bush_tex, Rect2(pos - Vector2(72, 104) * bs, Vector2(144, 128) * bs), false)
@@ -470,6 +502,26 @@ func _draw() -> void:
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(0.98, 1.0, 0.94))
 
 
+## Returns the point `dist` pixels along a polyline.
+func _point_along(points: PackedVector2Array, dist: float) -> Vector2:
+	var left := dist
+	for i in range(points.size() - 1):
+		var seg := points[i].distance_to(points[i + 1])
+		if left <= seg or i == points.size() - 2:
+			return points[i].lerp(points[i + 1], clampf(left / maxf(seg, 0.001), 0.0, 1.0))
+		left -= seg
+	return points[points.size() - 1]
+
+
+## Heavy contact shadow: the pack texture is weak, so stack passes plus a
+## procedural dark core so props read as sitting on the grass, not pasted on.
+func _draw_shadow(tex: Texture2D, centre: Vector2, w: float, h: float, passes: int) -> void:
+	var rect := Rect2(centre - Vector2(w, h) * 0.5, Vector2(w, h))
+	draw_circle(centre, h * 0.46, Color(0.06, 0.14, 0.05, 0.30))
+	for _i in passes:
+		draw_texture_rect(tex, rect, false, Color(1, 1, 1, 0.72))
+
+
 func _draw_prop(name: String, pos: Vector2, anchor: Vector2, scale: float) -> void:
 	var tex := Art.tex("environment/%s.png" % name)
 	if tex == null:
@@ -478,8 +530,9 @@ func _draw_prop(name: String, pos: Vector2, anchor: Vector2, scale: float) -> vo
 	if shadow:
 		var sw := tex.get_width() * scale * 0.72
 		var sh := maxf(10.0, tex.get_height() * scale * 0.22)
+		_draw_shadow(shadow, pos + Vector2(2, 4), sw, sh, 2)
 		draw_texture_rect(shadow,
 			Rect2(pos + Vector2(2, 4) - Vector2(sw, sh) * 0.5, Vector2(sw, sh)),
-			false, Color(1, 1, 1, 0.38))
+			false, Color(1, 1, 1, 0.70))
 	var size := Vector2(tex.get_width(), tex.get_height()) * scale
 	draw_texture_rect(tex, Rect2(pos - anchor * scale, size), false)
