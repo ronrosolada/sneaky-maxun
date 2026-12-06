@@ -210,5 +210,17 @@ func _run() -> void:
 					right_contact = right_contact or x > anchor.x
 		_check("%s shadow overlaps feet on both sides" % furniture_name, left_contact and right_contact)
 
+	var saved_phase: String = Globals.phase
+	for phase in ["won", "caught"]:
+		Globals.phase = phase
+		hud._process(0.0)
+		await get_tree().process_frame
+		var label: Label = hud._message
+		var panel: Panel = hud._message_panel
+		var inner := Rect2(Vector2(48, 30), panel.size - Vector2(96, 60))
+		_check("%s message respects panel padding" % phase, inner.encloses(label.get_rect()))
+		_check("%s message text fits label" % phase, label.get_minimum_size().x <= inner.size.x and label.get_minimum_size().y <= inner.size.y)
+	Globals.phase = saved_phase
+
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)

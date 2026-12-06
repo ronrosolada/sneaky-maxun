@@ -152,6 +152,11 @@ func _ready() -> void:
 
 	_message = _label(_message_panel, Vector2.ZERO, 40, Color(1.0, 0.95, 0.78))
 	_message.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# Panel (unlike PanelContainer) does not apply StyleBox content margins.
+	_message.offset_left = 48
+	_message.offset_right = -48
+	_message.offset_top = 30
+	_message.offset_bottom = -30
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
@@ -290,11 +295,11 @@ func _process(delta: float) -> void:
 	if Globals.phase == "won":
 		_message.visible = true
 		_message_panel.visible = true
-		_message.text = "ESCAPED!\n\nTap the screen or press R\nto run it again"
+		_message.text = "ESCAPED!\nTap the screen or press R\nto run it again"
 	elif Globals.phase == "caught":
 		_message.visible = true
 		_message_panel.visible = true
-		_message.text = "SPOTTED!\n\nBack to the start..."
+		_message.text = "SPOTTED!\nBack to the start..."
 	elif Globals.message != "":
 		_message.visible = true
 		_message_panel.visible = true
