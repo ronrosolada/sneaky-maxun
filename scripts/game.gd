@@ -394,16 +394,22 @@ func _draw() -> void:
 		Vector2(2070, 250),
 	])
 	# Underlay stays procedural so the path always reads even without art.
-	draw_polyline(path, Color(0.43, 0.34, 0.22), 92.0, true)
-	draw_polyline(path, Color(0.62, 0.50, 0.33), 78.0, true)
+	draw_polyline(path, Color(0.43, 0.34, 0.22), 58.0, true)
+	draw_polyline(path, Color(0.62, 0.50, 0.33), 48.0, true)
 	for p in path:
 		draw_circle(p, 37.0, Color(0.62, 0.50, 0.33))
 
 	# The pack ships seamless path tiles; laying them along the same spine
 	# gives the track texture instead of a flat brown stroke.
+	# The tile art carries a 38px band inside a 64px cell, but the underlay
+	# stroke was 78px wide, so the tiles painted a narrow strip down the middle
+	# of a wide flat stroke. Scaling the tiles up to meet the stroke just made
+	# the cell margins and seams visible, so the stroke is narrowed to the art
+	# instead: 38px band + the tile's own 10px edging.
+	const PATH_SCALE := 1.0
 	var path_h := Art.tex("environment/path_straight_h.png")
 	if path_h:
-		var step := 56.0
+		var step := 48.0
 		var total := 0.0
 		for i in range(path.size() - 1):
 			total += path[i].distance_to(path[i + 1])
@@ -413,9 +419,16 @@ func _draw() -> void:
 			var ahead := _point_along(path, minf(travelled + step, total))
 			var ang := (ahead - at).angle()
 			var sw := 64.0
-			if absf(cos(ang)) > 0.5:
-				draw_texture_rect(path_h, Rect2(at - Vector2(sw, sw) * 0.5, Vector2(sw, sw)), false)
-			else:
+			# Leave the junction to the corner tile: a straight tile stamped over
+			# it cuts the bend with a band at the wrong angle.
+			# 40 not 34: the corner tile paints out to 45px from the joint, and a
+			# straight tile stamped inside that radius cuts the bend it overlaps.
+			var near_bend := false
+			for j in range(1, path.size() - 1):
+				if at.distance_to(path[j]) < 40.0:
+					near_bend = true
+					break
+			if not near_bend:
 				draw_set_transform(at, ang, Vector2.ONE)
 				draw_texture_rect(path_h, Rect2(Vector2(-sw, -sw) * 0.5, Vector2(sw, sw)), false)
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -12,6 +12,13 @@ set -u
 HOST="${TABLET_HOST:-10.10.10.119}"
 
 adb start-server >/dev/null 2>&1 || true
+# start-server returns before the daemon is answering. Racing it makes every
+# probe below fail with "device not found" and burns all the retries, so block
+# until the server actually responds.
+for _ in $(seq 1 25); do
+  adb version >/dev/null 2>&1 && break
+  sleep 0.2
+done
 
 # Already connected? Reuse it.
 for d in $(adb devices | awk '$2=="device"{print $1}'); do
