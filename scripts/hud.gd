@@ -32,6 +32,7 @@ var _inset := Vector2.ZERO
 
 func _ready() -> void:
 	layer = 10
+	add_to_group("hud")
 
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -195,9 +196,11 @@ func _label(parent: Control, pos: Vector2, size: int, color: Color) -> Label:
 func _refresh_inset() -> void:
 	var screen := Vector2(DisplayServer.window_get_size())
 	var safe := Vector2(DisplayServer.get_display_safe_area().size)
+	var pad := Vector2(4, 4)
 	if screen.x <= 0.0 or screen.y <= 0.0:
+		_inset = pad
 		return
-	_inset = ((screen - safe) * 0.5).max(Vector2.ZERO) + Vector2(4, 4)
+	_inset = ((screen - safe) * 0.5).max(Vector2.ZERO) + pad
 
 
 ## `a` and `b` are the widget's base left/top and right/bottom offsets; the

@@ -78,5 +78,43 @@ func _run() -> void:
 		"pos=%s" % player.global_position)
 	_check("alert cleared after respawn", Globals.alert < 0.01, "alert=%f" % Globals.alert)
 
+	# Regression: a guard that has just spotted you used to move slower than its
+	# own patrol, because chase speed was multiplied by an alert that starts at
+	# 0.3. Assert pursuit keeps pace at the lowest alert that chases.
+	Globals.phase = "playing"
+	guard.global_position = watch_spot
+	guard.facing = Vector2.RIGHT
+	player.global_position = watch_spot + Vector2(140, 0)
+	player.invuln = 0.0
+	Globals.alert = 0.31
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var chase: float = guard.velocity.length()
+	_check("guard spots the player to chase", guard.seen, "seen=%s alert=%.2f" % [guard.seen, Globals.alert])
+	_check("chase beats patrol at low alert", chase > guard.PATROL_SPEED, "chase=%.1f patrol=%.1f" % [chase, guard.PATROL_SPEED])
+
+	# Regression: the drawn cone was always full FOV while the detection check
+	# narrows it to 0.75 while sneaking, so the outer edges of the wedge lied.
+	guard.facing = Vector2.RIGHT
+	player.global_position = watch_spot + Vector2(120, 0)
+	Globals.alert = 0.0
+	Globals.touch_sneak = false
+	await get_tree().physics_frame
+	_check("cone is honest when standing", guard._can_see(player), "should see an upright player in front")
+	Globals.touch_sneak = true
+	await get_tree().physics_frame
+	# 30 deg off axis: inside the full 72 deg cone, outside the narrowed 54 deg.
+	player.global_position = watch_spot + Vector2(cos(deg_to_rad(30)), sin(deg_to_rad(30))) * 120.0
+	await get_tree().physics_frame
+	_check("sneaking narrows the sight arc", not guard._can_see(player), "30 deg off axis should be hidden while crouched")
+	# The drawn wedge must narrow with it, not just the check.
+	_check("drawn cone matches the crouched arc", guard.drawn_half_angle() < guard.FOV * 0.5,
+		"half=%.1f full=%.1f" % [guard.drawn_half_angle(), guard.FOV * 0.5])
+	Globals.touch_sneak = false
+
+	# The HUD must keep clear of display cutouts, so it tracks a safe inset.
+	var hud: Node = get_tree().get_first_node_in_group("hud")
+	_check("hud tracks a safe-area inset", hud != null and hud._inset.y >= 4.0, "inset=%s" % (hud._inset if hud else "no hud"))
+
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)

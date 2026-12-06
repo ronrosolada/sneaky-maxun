@@ -112,6 +112,13 @@ func _patrol(delta: float) -> void:
 		velocity = facing * PATROL_SPEED
 
 
+## Half-angle the wedge is actually drawn at: it must match `_can_see`, which
+## narrows the arc while the player crouches, or the outer edges lie.
+func drawn_half_angle() -> float:
+	var player = get_tree().get_first_node_in_group("player")
+	return FOV * (0.75 if player != null and player.sneak else 1.0) * 0.5
+
+
 func _can_see(player) -> bool:
 	var to_player: Vector2 = player.global_position - global_position
 	var distance := to_player.length()
@@ -141,9 +148,7 @@ func _draw() -> void:
 	var bands := 7
 	# Match the real detection arc: crouching narrows it in _can_see, so the
 	# drawn wedge has to narrow with it or the outer edges lie.
-	var player = get_tree().get_first_node_in_group("player")
-	var live_fov := FOV * (0.75 if player != null and player.sneak else 1.0)
-	var half := live_fov * 0.5
+	var half := drawn_half_angle()
 	var base_alpha := 0.13 + 0.20 * Globals.alert
 	for b in range(bands):
 		var near := VIEW_RANGE * float(b) / float(bands)
