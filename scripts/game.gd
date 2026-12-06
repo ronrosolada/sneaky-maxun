@@ -31,6 +31,8 @@ var _props: Array[Dictionary] = []
 var _picnic_patch: ArrayMesh
 
 var _caught_timer := 0.0
+## True when running under the screenshot hook; end states must hold still.
+var _capture_mode := false
 var _forced_alert := -1.0
 var _gate_armed := false
 var _phase_seen := ""
@@ -54,6 +56,9 @@ func _ready() -> void:
 	_add_touch_controls()
 	_add_hud()
 	_add_title_screen()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--capture="):
+			_capture_mode = true
 	_apply_phase_override()
 	queue_redraw()
 
@@ -101,9 +106,7 @@ func _process(delta: float) -> void:
 			if Globals.alert >= 1.0:
 				_catch_player()
 		"caught":
-			_caught_timer -= delta
-			if _caught_timer <= 0.0:
-				_respawn()
+			_tick_caught(delta)
 		"won":
 			if Globals.touch_interact or Input.is_key_pressed(KEY_R) or Input.is_key_pressed(KEY_ENTER):
 				Globals.touch_interact = false
@@ -119,6 +122,17 @@ func _process(delta: float) -> void:
 	if Globals.phase != _phase_seen:
 		_phase_seen = Globals.phase
 		queue_redraw()
+
+
+## The capture harness shoots tens of frames in, which on a software renderer is
+## several seconds of game time; a capture run has to hold the caught state or
+## the panel is already gone when the shot lands.
+func _tick_caught(delta: float) -> void:
+	if _capture_mode:
+		return
+	_caught_timer -= delta
+	if _caught_timer <= 0.0:
+		_respawn()
 
 
 func _catch_player() -> void:

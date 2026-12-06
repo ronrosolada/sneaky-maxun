@@ -250,6 +250,16 @@ func _run() -> void:
 	for i in 60:
 		await get_tree().process_frame
 	_check("phase override caught holds", Globals.phase == "caught", "phase=%s" % Globals.phase)
+	# A capture run renders slowly, so the caught timer must not run down before
+	# the screenshot lands, or the SPOTTED panel is never in frame.
+	game._capture_mode = true
+	game._caught_timer = 0.05
+	game._tick_caught(1.0)
+	_check("caught timer holds during capture", is_equal_approx(game._caught_timer, 0.05), "timer=%.3f" % game._caught_timer)
+	game._capture_mode = false
+	game._tick_caught(0.01)
+	_check("caught timer runs during play", game._caught_timer < 0.05, "timer=%.3f" % game._caught_timer)
+	game._caught_timer = 0.0
 	game.apply_phase_state("escape")
 	for i in 60:
 		await get_tree().process_frame
