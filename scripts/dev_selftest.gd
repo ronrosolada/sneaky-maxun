@@ -265,8 +265,13 @@ func _run() -> void:
 		Globals.phase = "collect"
 		Globals.touch_sneak = true
 		player._physics_process(0.0)
+		# Simulate ending a run while concealed and sneaking.
+		player.is_hidden = true
+		Globals.hidden = true
 		Globals.phase = end_phase
 		player._physics_process(0.0)
+		_check("%s clears stealth flags" % end_phase, not Globals.sneaking and not Globals.hidden and not player.is_hidden)
+		_check("%s restores opaque sprite" % end_phase, is_equal_approx(player._sprite.modulate.a, 1.0))
 		_check("%s resets visible stance immediately" % end_phase, player._sprite.scale == standing_scale)
 	Globals.touch_sneak = false
 	Globals.phase = saved_phase

@@ -73,6 +73,9 @@ func _physics_process(delta: float) -> void:
 	if Globals.phase in ["won", "caught"]:
 		velocity = Vector2.ZERO
 		sneak = false
+		is_hidden = false
+		Globals.sneaking = false
+		Globals.hidden = false
 		_update_animation(Vector2.ZERO)
 		queue_redraw()
 		return
