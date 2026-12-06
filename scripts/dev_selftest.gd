@@ -344,7 +344,8 @@ func _run() -> void:
 	if draw_start >= 0:
 		var draw_source := guard_source.substr(draw_start)
 		_check("guard fill consumes opacity helper", draw_source.contains("var base_alpha := vision_opacity().x") and draw_source.contains("var a_here := base_alpha *") and draw_source.contains("draw_colored_polygon(poly, Color(1.0, 0.84, 0.26, a_here))"))
-		_check("guard rays consume opacity helper", draw_source.contains("var edge_color := Color(1.0, 0.90, 0.40, vision_opacity().y)") and draw_source.contains("draw_line(Vector2.ZERO, e * VIEW_RANGE, edge_color, 1.5)"))
+		_check("guard rays use the exposure helper", draw_source.contains("var ink := cone_edge_ink(Globals.alert)") and draw_source.contains("draw_line(Vector2.ZERO, e * VIEW_RANGE, Color(1.0, 0.90, 0.40, ink.x), ink.y)"),
+			"helper wired=%s" % draw_source.contains("cone_edge_ink(Globals.alert)"))
 
 	# Globals.reset() zeroes touch values but cannot clear finger ownership, so it
 	# may only run before the controls exist. A mid-run reset would leave a held
@@ -527,6 +528,12 @@ func _run() -> void:
 		for j in range(i + 1, crowns.size()):
 			if crowns[i] == crowns[j]:
 				distinct = false
+	# Threat clarity is gameplay, not decoration: the edge ray must actually
+	# strengthen as exposure rises, or a hunting ranger's cone reads as calm.
+	var calm_ink: Vector2 = guard.cone_edge_ink(0.0)
+	var hot_ink: Vector2 = guard.cone_edge_ink(1.0)
+	_check("cone edge sharpens with exposure", hot_ink.x >= calm_ink.x * 3.0 and hot_ink.y > calm_ink.y,
+		"calm=%.2f/%.1f hot=%.2f/%.1f" % [calm_ink.x, calm_ink.y, hot_ink.x, hot_ink.y])
 	_check("tree crowns are distinct sprites", distinct, "crowns=%d" % crowns.size())
 	_check("path edge ramps into the lawn", game_src.contains("for band in PATH_EDGE_RAMP"),
 		"bands=%d" % game.PATH_EDGE_RAMP.size())

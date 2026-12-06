@@ -153,6 +153,13 @@ func vision_opacity() -> Vector2:
 	return Vector2(lerpf(0.065, 0.33, urgency), lerpf(0.12, 0.42, urgency))
 
 
+## Alpha and width of the cone's edge ray. A flat single line disappeared on
+## bright grass; contrast has to grow with the threat the player is under.
+func cone_edge_ink(urgency: float) -> Vector2:
+	var t := clampf((clampf(urgency, 0.0, 1.0) - 0.25) / 0.75, 0.0, 1.0)
+	return Vector2(lerpf(0.12, 0.72, t), lerpf(1.5, 3.2, t))
+
+
 func _draw() -> void:
 	# Vision cone (local +X points along `facing` because the node is rotated).
 	# Drawn as radial bands that fade outward: a flat-filled wedge read as a
@@ -174,11 +181,15 @@ func _draw() -> void:
 			Vector2(cos(-half), sin(-half)) * far,
 		])
 		draw_colored_polygon(poly, Color(1.0, 0.84, 0.26, a_here))
-	# Faint edge rays so the sight line still reads on busy grass.
-	var edge_color := Color(1.0, 0.90, 0.40, vision_opacity().y)
+		# Edge rays so the sight line still reads on busy grass. One pale line
+	# vanishes against sunlit lawn, so exposure also buys width plus a dark
+	# undersweep: calm patrols stay quiet, a hunting ranger draws a hard edge.
+	var ink := cone_edge_ink(Globals.alert)
 	for sign in [-1.0, 1.0]:
 		var e := Vector2(cos(half * sign), sin(half * sign))
-		draw_line(Vector2.ZERO, e * VIEW_RANGE, edge_color, 1.5)
+		if ink.y > 2.0:
+			draw_line(Vector2.ZERO, e * VIEW_RANGE, Color(0.30, 0.20, 0.04, ink.x * 0.55), ink.y + 2.4)
+		draw_line(Vector2.ZERO, e * VIEW_RANGE, Color(1.0, 0.90, 0.40, ink.x), ink.y)
 
 	if Globals.alert > 0.01:
 		var arc_color := Color(1.0, 0.35, 0.20).lerp(Color(1.0, 0.85, 0.2), 1.0 - Globals.alert)
