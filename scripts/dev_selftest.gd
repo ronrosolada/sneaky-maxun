@@ -242,6 +242,13 @@ func _run() -> void:
 		var inner := Rect2(Vector2(48, 30), panel.size - Vector2(96, 60))
 		_check("%s message respects panel padding" % phase, inner.encloses(label.get_rect()))
 		_check("%s message text fits label" % phase, label.get_minimum_size().x <= inner.size.x and label.get_minimum_size().y <= inner.size.y)
+		# The panel splits outcome from instruction: one line each, never both in
+		# the headline, or the type hierarchy collapses again.
+		if phase != "escape":
+			_check("%s headline holds only the outcome" % phase, not label.text.contains("\n"), "text=%s" % label.text)
+		var body: Label = hud._message_body
+		_check("%s body respects panel padding" % phase, inner.encloses(body.get_rect()))
+		_check("%s body text fits label" % phase, body.get_minimum_size().x <= inner.size.x and body.get_minimum_size().y <= inner.size.y)
 	Globals.phase = saved_phase
 	Globals.message = saved_message
 
@@ -264,6 +271,9 @@ func _run() -> void:
 	for i in 60:
 		await get_tree().process_frame
 	_check("phase override escape holds", Globals.phase == "escape" and Globals.acorns == 6, "phase=%s acorns=%d" % [Globals.phase, Globals.acorns])
+	# Each outcome owns a tone: success reads green, failure reads rust.
+	_check("outcome headlines carry distinct tones", hud.ESCAPED_INK != hud.SPOTTED_INK and hud.ESCAPED_INK != hud.HEADLINE_INK)
+	_check("body copy is not headline ink", hud.BODY_INK != hud.HEADLINE_INK)
 	_check("phase override escape message set", Globals.message == escape_message, "message=%s" % Globals.message)
 
 	# Crouch cue must be visible: ring clears the 88 px body and is thick enough.

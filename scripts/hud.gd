@@ -7,6 +7,12 @@ extends CanvasLayer
 ## screen instead of a full band.
 
 const BAR_W := 236.0
+## Outcome cards speak in two tones: a coloured headline, warm body copy.
+const HEADLINE_INK := Color(0.227, 0.184, 0.141)
+const ESCAPED_INK := Color(0.153, 0.341, 0.235)
+const SPOTTED_INK := Color(0.545, 0.220, 0.180)
+const BODY_INK := Color(0.267, 0.220, 0.169)
+
 const BAR_H := 8.0
 
 var _acorn_group: Control
@@ -17,6 +23,7 @@ var _timer: Label
 var _status: Label
 var _message_panel: Panel
 var _message: Label
+var _message_body: Label
 var _hint: Label
 var _hint_panel: Panel
 var _alert_bg: Panel
@@ -152,15 +159,24 @@ func _ready() -> void:
 	_message_panel.offset_top = -120
 	_message_panel.offset_bottom = 120
 
-	_message = _label(_message_panel, Vector2.ZERO, 40, Color(1.0, 0.95, 0.78))
+	_message = _label(_message_panel, Vector2.ZERO, 40, HEADLINE_INK)
 	_message.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Panel (unlike PanelContainer) does not apply StyleBox content margins.
 	_message.offset_left = 48
 	_message.offset_right = -48
 	_message.offset_top = 30
-	_message.offset_bottom = -30
+	_message.offset_bottom = -120
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_message.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	# The outcome lands first, the next action reads second.
+	_message_body = _label(_message_panel, Vector2.ZERO, 24, BODY_INK)
+	_message_body.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_message_body.offset_left = 48
+	_message_body.offset_right = -48
+	_message_body.offset_top = 132
+	_message_body.offset_bottom = -30
+	_message_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_message_body.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 
 	# --- desktop-only hint -------------------------------------------------
 	_hint_panel = Panel.new()
@@ -297,17 +313,27 @@ func _process(delta: float) -> void:
 	if Globals.phase == "won":
 		_message.visible = true
 		_message_panel.visible = true
-		_message.text = "ESCAPED!\nTap the screen or press R\nto run it again"
+		_message.text = "ESCAPED!"
+		_message.add_theme_color_override("font_color", ESCAPED_INK)
+		_message_body.visible = true
+		_message_body.text = "Tap the screen or press R\nto run it again"
 	elif Globals.phase == "caught":
 		_message.visible = true
 		_message_panel.visible = true
-		_message.text = "SPOTTED!\nBack to the start..."
+		_message.text = "SPOTTED!"
+		_message.add_theme_color_override("font_color", SPOTTED_INK)
+		_message_body.visible = true
+		_message_body.text = "Back to the start..."
 	elif Globals.message != "":
 		_message.visible = true
 		_message_panel.visible = true
 		_message.text = Globals.message
+		_message.add_theme_color_override("font_color", HEADLINE_INK)
+		_message_body.visible = false
+		_message_body.text = ""
 	else:
 		_message.visible = false
+		_message_body.visible = false
 		_message_panel.visible = false
 
 
