@@ -248,3 +248,18 @@ time; `--freeze` parks the ranger on his mark with a calm cone. Two runs of the
 same commit are byte-identical (verified by pixel diff), so a before/after pair
 differs only where the change is. Without both, every capture is a different
 moment and comparisons are meaningless.
+
+## Comparing two captures
+
+With reproducible captures, a before/after pair differs only where the change
+is. Summarise it instead of eyeballing two screenshots:
+
+```
+python3 tools/art_diff.py build/offscreen/before.png build/offscreen/after.png \
+  --out build/offscreen/panel
+```
+
+It prints the changed-pixel count, the peak per-channel delta and the largest
+40px hotspots, and writes a BEFORE/AFTER crop around the biggest one. Exit 2
+means the two images are different sizes - one was captured without
+`--fixed-fps 60 --freeze`. Its own tests: `python3 tools/test_art_diff.py`.
