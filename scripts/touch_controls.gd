@@ -26,6 +26,16 @@ func _ready() -> void:
 	_sneak_pressed = Art.tex("ui/button_sneak_pressed.png")
 
 
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_joy_index = -1
+		_sneak_index = -1
+		Globals.touch_move = Vector2.ZERO
+		Globals.touch_sneak = false
+		Globals.touch_interact = false
+		queue_redraw()
+
+
 func _joy_center() -> Vector2:
 	return Vector2(150.0, size.y - 150.0)
 

@@ -307,6 +307,19 @@ func _run() -> void:
 		_check("guard fill consumes opacity helper", draw_source.contains("var base_alpha := vision_opacity().x") and draw_source.contains("var a_here := base_alpha *") and draw_source.contains("draw_colored_polygon(poly, Color(1.0, 0.84, 0.26, a_here))"))
 		_check("guard rays consume opacity helper", draw_source.contains("var edge_color := Color(1.0, 0.90, 0.40, vision_opacity().y)") and draw_source.contains("draw_line(Vector2.ZERO, e * VIEW_RANGE, edge_color, 1.5)"))
 
+	# Focus loss can swallow releases: neither finger ownership nor input may stick.
+	var touch_probe = load("res://scripts/touch_controls.gd").new()
+	add_child(touch_probe)
+	touch_probe._joy_index = 3
+	touch_probe._sneak_index = 4
+	Globals.touch_move = Vector2.RIGHT
+	Globals.touch_sneak = true
+	Globals.touch_interact = true
+	touch_probe.notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
+	_check("focus loss clears touch input", Globals.touch_move == Vector2.ZERO and not Globals.touch_sneak and not Globals.touch_interact)
+	_check("focus loss releases finger ownership", touch_probe._joy_index == -1 and touch_probe._sneak_index == -1)
+	touch_probe.queue_free()
+
 	# Detection capsule should hug its contents and leave status text unobscured.
 	var hud_node = get_tree().get_first_node_in_group("hud")
 	_check("detection capsule has balanced right padding", absf(hud_node._alert_pill.size.x - hud_node._alert_bg.position.x - hud_node._alert_bg.size.x - 12.0) < 0.1)
