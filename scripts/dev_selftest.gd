@@ -307,6 +307,29 @@ func _run() -> void:
 		_check("guard fill consumes opacity helper", draw_source.contains("var base_alpha := vision_opacity().x") and draw_source.contains("var a_here := base_alpha *") and draw_source.contains("draw_colored_polygon(poly, Color(1.0, 0.84, 0.26, a_here))"))
 		_check("guard rays consume opacity helper", draw_source.contains("var edge_color := Color(1.0, 0.90, 0.40, vision_opacity().y)") and draw_source.contains("draw_line(Vector2.ZERO, e * VIEW_RANGE, edge_color, 1.5)"))
 
+	# Globals.reset() zeroes touch values but cannot clear finger ownership, so it
+	# may only run before the controls exist. A mid-run reset would leave a held
+	# finger owning a control forever.
+	var game_source := FileAccess.get_file_as_string("res://scripts/game.gd")
+	var ready_start := game_source.find("func _ready() -> void:")
+	_check("game ready source exists", ready_start >= 0)
+	if ready_start >= 0:
+		var ready_block := game_source.substr(ready_start, game_source.find("\nfunc ", ready_start + 1) - ready_start)
+		var reset_at := ready_block.find("Globals.reset()")
+		var controls_at := ready_block.find("_add_touch_controls()")
+		_check("globals reset precedes touch control creation", reset_at >= 0 and controls_at >= 0 and reset_at < controls_at)
+	var reset_sites := 0
+	for file_name in DirAccess.get_files_at("res://scripts"):
+		# The harness itself names the symbol, so it is not a production call site.
+		if not file_name.ends_with(".gd") or file_name == "dev_selftest.gd":
+			continue
+		var text := FileAccess.get_file_as_string("res://scripts/" + file_name)
+		var cursor := text.find("Globals.reset(")
+		while cursor >= 0:
+			reset_sites += 1
+			cursor = text.find("Globals.reset(", cursor + 1)
+	_check("globals reset has a single call site", reset_sites == 1)
+
 	# Focus loss can swallow releases: neither finger ownership nor input may stick.
 	var touch_probe = load("res://scripts/touch_controls.gd").new()
 	add_child(touch_probe)
