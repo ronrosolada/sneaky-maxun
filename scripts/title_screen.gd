@@ -3,6 +3,8 @@ extends CanvasLayer
 ## Pauses the world until the player taps, so the first frame is always the title card.
 
 var _tap_panel: Panel
+var _shade: ColorRect
+var _title: Label
 var _tap: Label
 var _t := 0.0
 var _started := false
@@ -30,19 +32,23 @@ func _ready() -> void:
 	root.add_child(bg)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.05, 0.03, 0.30)
+	# Only enough shade to separate the words from the art. At 0.30 the key art
+	# went muddy and the foreground character lost its colour.
+	_shade = ColorRect.new()
+	var shade := _shade
+	shade.color = Color(0.02, 0.05, 0.03, 0.18)
 	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(shade)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var title := _label(root, 66, 0.09, 0.24)
+	_title = _label(root, 66, 0.045, 0.195)
+	var title := _title
 	title.text = "SNEAKY MAXUN"
 	title.add_theme_color_override("font_color", Color(1.0, 0.97, 0.80))
 	title.add_theme_color_override("font_outline_color", Color(0.07, 0.11, 0.05, 0.98))
 	title.add_theme_constant_override("outline_size", 14)
 
-	var subtitle := _label(root, 23, 0.25, 0.31)
+	var subtitle := _label(root, 23, 0.205, 0.265)
 	subtitle.text = "A quiet park. Six acorns. One way out."
 	subtitle.add_theme_color_override("font_color", Color(0.96, 0.97, 0.90))
 	subtitle.add_theme_color_override("font_outline_color", Color(0.04, 0.06, 0.03, 0.96))

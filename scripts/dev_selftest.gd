@@ -678,6 +678,16 @@ func _run() -> void:
 		pill_style is StyleBoxFlat and pill_style.corner_radius_top_left <= 8
 		and pill_style.border_width_top >= 2 and pill_style.bg_color.a >= 0.9,
 		"r=%d bw=%d a=%.2f" % [pill_style.corner_radius_top_left, pill_style.border_width_top, pill_style.bg_color.a])
+	# The title card has to show the key art, not a murky version of it, and the
+	# title must clear the central tree.
+	var title_node = load("res://scripts/title_screen.gd").new()
+	add_child(title_node)
+	await get_tree().process_frame
+	var shade_a: float = title_node._shade.color.a
+	var title_top: float = title_node._title.anchor_top
+	title_node.queue_free()
+	_check("title card keeps the key art readable", shade_a <= 0.20 and title_top <= 0.06,
+		"shade=%.2f top=%.3f" % [shade_a, title_top])
 	# The win screen must offer a visible tap target, not just the words "tap the
 	# screen": a child on a tablet needs something that looks pressable.
 	Globals.phase = "won"
