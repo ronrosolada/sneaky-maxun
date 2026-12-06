@@ -1286,6 +1286,34 @@
       "provenance": "programmatic vector"
     },
     {
+      "path": "assets/pilot/environment/exit_gate_open.png",
+      "pixel_size": [
+        192,
+        176
+      ],
+      "anchor": [
+        96,
+        153
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          192,
+          176
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "park",
+        "world_prop"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
       "path": "assets/pilot/props/acorn.png",
       "pixel_size": [
         64,
@@ -2002,6 +2030,7 @@
           "assets/pilot/environment/lamp_post.png",
           "assets/pilot/environment/park_sign.png",
           "assets/pilot/environment/exit_gate.png",
+          "assets/pilot/environment/exit_gate_open.png",
           "assets/pilot/props/acorn.png",
           "assets/pilot/props/sandwich.png",
           "assets/pilot/props/apple.png",

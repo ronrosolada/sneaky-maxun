@@ -189,7 +189,7 @@ def sign():
             p('M51 44 L55 38 L60 45 L56 44 L54 46Z','cream')+e(28,49,2,2,'#745239')+e(104,47,2,2,'#745239'))
 
 
-def gate():
+def gate(open_state=False):
     art = p('M21 152 L50 117 H145 L171 153 Q94 170 21 152Z','#E2A34A',o=.42)
     art += p('M28 151 L52 123 H142 L164 151 Q90 163 28 151Z','#F7CC7E',o=.4)
     for x in (32,147):
@@ -200,8 +200,23 @@ def gate():
     art += p('M39 50 Q58 20 96 22 Q139 22 154 48 L146 52 Q129 29 96 29 Q66 28 47 52Z','#C39055')
     art += r(72,33,48,29,7,'#684A33')+r(74,32,44,25,6,'amber')
     art += p('M84 45 h20 M97 38 l8 7 -8 7','none','#584429',3.5)
-    for x,dx in [(43,22),(149,-22)]:
-        art += p(f'M{x} 95 l{dx} 11 v36 l{-dx} -8Z','#865B39')+p(f'M{x} 97 l{dx} 10 M{x} 120 l{dx} 10','none','#C18D56',4)
+    # The two leaves swing flat back against their posts when the gate is open,
+    # so an open park exit looks open instead of looking like the same fence.
+    # A closed gate has to look closed: the leaves meet in the middle. At 22 px
+    # each they left a 62 px gap, so the "open" pose had nothing to change.
+    for x,dx in [(43,43),(149,-43)]:
+        if open_state:
+            # Swung right back against its post: thin, near-vertical, no longer
+            # crossing the path.
+            art += p(f'M{x} 95 l{6 if dx>0 else -6} 5 v38 l{-6 if dx>0 else 6} -4Z','#865B39')
+        else:
+            art += p(f'M{x} 95 l{dx} 11 v36 l{-dx} -8Z','#865B39')+p(f'M{x} 97 l{dx} 10 M{x} 120 l{dx} 10','none','#C18D56',4)
+    if not open_state:
+        # Shut is a silhouette question, not a geometry puzzle: one bar across
+        # the opening with a latch reads as "locked" at 40 px, where two 20 px
+        # leaves meeting in the middle just read as more fence.
+        art += p('M28 111 h136','none','#7A4E33',10)+p('M28 111 h136','none','#A9723F',4)
+        art += e(96,111,7.5,7.5,'#D9A94E')+e(96,111,3.2,3.2,'#6B4526')
     return art
 
 
@@ -211,7 +226,7 @@ ENV = {'tree_large':(192,192,175,canopy('tree_large')), 'tree_large_b':(192,192,
        'rock_01':(64,64,52,rock()),'flowers_01':(64,64,56,flowers()),'stump':(72,64,54,stump()),
        'log':(128,72,57,log()),'picnic_table':(192,128,106,table()),'basket':(64,64,57,basket()),
        'cooler':(64,64,55,cooler()),'radio':(64,64,53,radio()),'bench':(128,96,86,table(True)),
-       'lamp_post':(64,192,167,lamp()),'park_sign':(128,128,116,sign()),'exit_gate':(192,176,153,gate())}
+       'lamp_post':(64,192,167,lamp()),'park_sign':(128,128,116,sign()),'exit_gate':(192,176,153,gate()),'exit_gate_open':(192,176,153,gate(True))}
 
 
 def scenery(name, x, y, scale: float=1, shadow=True):

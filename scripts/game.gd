@@ -53,7 +53,6 @@ var _caught_timer := 0.0
 ## True when running under the screenshot hook; end states must hold still.
 var _capture_mode := false
 var _forced_alert := -1.0
-var _gate_armed := false
 var _phase_seen := ""
 
 
@@ -176,8 +175,14 @@ func _on_acorn_collected(_acorn: Node) -> void:
 		Globals.phase = "escape"
 		Globals.message = "All six acorns!\nThe gate is open."
 		Globals.message_timer = 4.0
-		_gate_armed = true
 	queue_redraw()
+
+
+## The open gate is its own sprite: the leaves swing flat back against the posts,
+## so a player holding all six acorns can see the way out has actually opened
+## instead of reading the same fence plus a message.
+func gate_texture_path(can_escape: bool) -> String:
+	return "environment/exit_gate_open.png" if can_escape else "environment/exit_gate.png"
 
 
 func _on_gate_entered(body: Node2D) -> void:
@@ -369,6 +374,8 @@ func _spawn_player() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--alert="):
 			_forced_alert = clampf(arg.trim_prefix("--alert=").to_float(), 0.0, 0.99)
+		if arg.begins_with("--acorns="):
+			Globals.acorns = clampi(arg.trim_prefix("--acorns=").to_int(), 0, ACORN_TOTAL)
 		if arg.begins_with("--player="):
 			var parts: PackedStringArray = arg.trim_prefix("--player=").split(",")
 			if parts.size() == 2:
@@ -790,7 +797,15 @@ func _draw() -> void:
 	var can_escape := Globals.acorns >= ACORN_TOTAL
 	var glow := Color(0.35, 0.95, 0.45, 0.34) if can_escape else Color(0.95, 0.85, 0.40, 0.18)
 	_draw_ground_glow(GATE_POS + Vector2(0, 10), Vector2(208.0, 100.0), glow)
-	var gate_tex := Art.tex("environment/exit_gate.png")
+	# A pool of light spilling out through the opening: the arrow sign says which
+	# way, this says the way is now open.
+	if can_escape:
+		# Soft light, not a hard beam: a squashed pair of circles reads as light
+		# spilling out onto the path instead of a translucent sticker.
+		draw_set_transform(GATE_POS + Vector2(0, 74), 0.0, Vector2(1.0, 0.62))
+		draw_circle(Vector2.ZERO, 74.0, Color(0.64, 1.0, 0.70, 0.09))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var gate_tex := Art.tex(gate_texture_path(can_escape))
 	if gate_tex:
 		var gs := 1.15
 		if shadow_tex:

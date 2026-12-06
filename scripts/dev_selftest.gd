@@ -723,6 +723,12 @@ func _run() -> void:
 		"shade=%.2f top=%.3f" % [shade_a, title_top])
 	# The win screen must offer a visible tap target, not just the words "tap the
 	# screen": a child on a tablet needs something that looks pressable.
+	# An open gate must look open: same sprite in both states was the bug.
+	var shut_img: Image = Art.tex(game.gate_texture_path(false)).get_image()
+	var open_img: Image = Art.tex(game.gate_texture_path(true)).get_image()
+	var differs: bool = shut_img.get_data() != open_img.get_data()
+	_check("an open gate looks open", differs and game.gate_texture_path(true) != game.gate_texture_path(false),
+		"differs=%s" % str(differs))
 	# Collecting an acorn must be felt in the HUD, not just counted.
 	Globals.acorns = 0
 	hud_node._process(0.016)
