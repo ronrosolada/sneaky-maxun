@@ -373,6 +373,93 @@
       "provenance": "programmatic vector"
     },
     {
+      "path": "assets/pilot/environment/verge_tuft.png",
+      "pixel_size": [
+        48,
+        32
+      ],
+      "anchor": [
+        24,
+        30
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          48,
+          32
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "environment",
+        "detail",
+        "verge"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/verge_tuft_b.png",
+      "pixel_size": [
+        48,
+        32
+      ],
+      "anchor": [
+        24,
+        30
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          48,
+          32
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "environment",
+        "detail",
+        "verge"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/environment/verge_tuft_c.png",
+      "pixel_size": [
+        48,
+        32
+      ],
+      "anchor": [
+        24,
+        30
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          48,
+          32
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "environment",
+        "detail",
+        "verge"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
       "path": "assets/pilot/environment/path_straight_h.png",
       "pixel_size": [
         64,
@@ -1845,7 +1932,7 @@
       "path": "assets/pilot/contact_sheet.png",
       "pixel_size": [
         1568,
-        2176
+        2320
       ],
       "anchor": [
         0,
@@ -1856,7 +1943,7 @@
         "rows": 1,
         "cell_size": [
           1568,
-          2176
+          2320
         ]
       },
       "row_order": [
@@ -1885,6 +1972,9 @@
           "assets/pilot/environment/grass_01.png",
           "assets/pilot/environment/grass_02.png",
           "assets/pilot/environment/grass_03.png",
+          "assets/pilot/environment/verge_tuft.png",
+          "assets/pilot/environment/verge_tuft_b.png",
+          "assets/pilot/environment/verge_tuft_c.png",
           "assets/pilot/environment/path_straight_h.png",
           "assets/pilot/environment/path_straight_h_b.png",
           "assets/pilot/environment/path_straight_h_c.png",

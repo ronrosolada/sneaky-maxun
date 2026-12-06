@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image
 from characters import ROWS, maxun, ranger
 from items import FOOD, joystick, panel, round_button, symbol
-from park import ENV, fence, grass, path
+from park import ENV, fence, grass, path, verge_tuft
 from promotional import app_icon, key_art
 from vector import PALETTE, contact, render, r, save
 
@@ -69,6 +69,12 @@ def main():
     single('characters/contact_shadow',128,48,contact(64,24,54,20,.37),[64,24],['effect','ground_shadow'])
     for i in range(1,4):
         single(f'environment/grass_{i:02}',64,64,grass(i),[0,0],['terrain','tile','seamless'],scale=1)
+    # Grass clumps that break the ruler-straight path edge; drawn on top of the
+    # tiles, so the clump art has to carry the bite rather than a wash band.
+    for v in range(3):
+        single('environment/verge_tuft' + ('' if v == 0 else '_' + 'bc'[v - 1]), 48, 32,
+               verge_tuft(v), [24, 30], ['environment', 'detail', 'verge'])
+
     for kind,edges in {'straight_h':'EW','straight_v':'NS','corner_ne':'NE','t_end':'ESW','end':'N','cross':'NESW'}.items():
         # The straight run is stamped hundreds of times, so it ships three stone
         # scatters: the same stones every 48 px read as an obvious repeat.

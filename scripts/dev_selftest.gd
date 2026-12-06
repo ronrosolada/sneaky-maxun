@@ -543,6 +543,34 @@ func _run() -> void:
 	# The pixel check above reads committed art, so it cannot notice the generator
 	# quietly dropping to one scatter: assert the build really emits all three.
 	var build_src := FileAccess.get_file_as_string("res://assets/source/build.py")
+	# Clumps must be irregular: a fixed side or full coverage reads as a fringe.
+	var tuft_sides: Array[int] = [0, 0, 0]
+	var tuft_samples := 60
+	for k in tuft_samples:
+		var side: int = game.verge_tuft_side(float(k) * 17.0)
+		tuft_sides[side + 1] += 1
+	_check("verge clumps break the path edge", tuft_sides[0] > 6 and tuft_sides[1] > 6 and tuft_sides[2] > 6
+		and tuft_sides[0] < tuft_samples / 2,
+		"left=%d none=%d right=%d" % [tuft_sides[0], tuft_sides[1], tuft_sides[2]])
+	# Ragged verge: the outer wash must actually break, but never so much that the
+	# track loses its edge. Sample the runs the route really uses.
+	var verge_vals: Array[float] = []
+	for k in 60:
+		verge_vals.append(game.verge_alpha(float(k) * game.VERGE_RUN, game.PATH_EDGE_RAMP[0]))
+	var verge_min: float = verge_vals.min()
+	var verge_max: float = verge_vals.max()
+	var verge_distinct := {}
+	for v in verge_vals:
+		verge_distinct[snappedf(v, 0.01)] = true
+	_check("path verge breaks up into runs", verge_min == 0.0 and verge_max > 0.9 and verge_distinct.size() >= 20,
+		"min=%.2f max=%.2f distinct=%d" % [verge_min, verge_max, verge_distinct.size()])
+	# The undersweep must support the warning without outrunning the fill: it
+	# ramps from nothing and dies off toward the tip instead of stepping on.
+	_check("cone undersweep eases in and tapers", guard.cone_under_alpha(0.0, 0.0) <= 0.001
+		and guard.cone_under_alpha(1.0, 0.0) > 0.20
+		and guard.cone_under_alpha(1.0, 0.9) < 0.05
+		and guard.cone_under_alpha(1.0, 0.2) > guard.cone_under_alpha(1.0, 0.6),
+		"calm=%.3f base=%.3f tip=%.3f" % [guard.cone_under_alpha(0.0, 0.0), guard.cone_under_alpha(1.0, 0.0), guard.cone_under_alpha(1.0, 0.9)])
 	# A capped tail and a bare head read as a path sliced off mid-lawn.
 	_check("both path ends are capped", game_src.contains("for end_idx in [0, path.size() - 1]:") and game_src.contains('Art.tex("environment/path_end.png")') and not game_src.contains('environment/path_t_end.png'))
 	_check("path generator emits every scatter", build_src.contains("for v in range(3 if kind == 'straight_h' else 1):"))

@@ -160,6 +160,15 @@ func cone_edge_ink(urgency: float) -> Vector2:
 	return Vector2(lerpf(0.12, 0.72, t), lerpf(1.5, 3.2, t))
 
 
+## Alpha of the dark undersweep at a point `along` the ray (0 at the ranger, 1 at
+## the tip). Zero while calm, and tapering to nothing so the line never reads as a
+## hard edge running the full length of the cone.
+func cone_under_alpha(urgency: float, along: float) -> float:
+	var ink := cone_edge_ink(urgency)
+	var under := clampf((ink.y - 1.5) / 1.7, 0.0, 1.0)
+	return ink.x * 0.55 * under * clampf(1.0 - along, 0.0, 1.0)
+
+
 func _draw() -> void:
 	# Vision cone (local +X points along `facing` because the node is rotated).
 	# Drawn as radial bands that fade outward: a flat-filled wedge read as a
@@ -187,8 +196,18 @@ func _draw() -> void:
 	var ink := cone_edge_ink(Globals.alert)
 	for sign in [-1.0, 1.0]:
 		var e := Vector2(cos(half * sign), sin(half * sign))
-		if ink.y > 2.0:
-			draw_line(Vector2.ZERO, e * VIEW_RANGE, Color(0.30, 0.20, 0.04, ink.x * 0.55), ink.y + 2.4)
+		# The dark undersweep is support for the warning, not a second ray: it
+		# eases in from nothing and tapers out along the ray, so it stays near
+		# the ranger instead of outrunning the fill all the way to the tip.
+		var segs := 5
+		for k in segs:
+			var from_t := float(k) / segs
+			var to_t := float(k + 1) / segs
+			var a_mid := cone_under_alpha(Globals.alert, (from_t + to_t) * 0.5)
+			if a_mid <= 0.001:
+				continue
+			draw_line(e * VIEW_RANGE * from_t, e * VIEW_RANGE * to_t,
+				Color(0.30, 0.20, 0.04, a_mid), ink.y + 2.4 * (1.0 - to_t))
 		draw_line(Vector2.ZERO, e * VIEW_RANGE, Color(1.0, 0.90, 0.40, ink.x), ink.y)
 
 	if Globals.alert > 0.01:

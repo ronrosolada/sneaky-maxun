@@ -219,3 +219,15 @@ def scenery(name, x, y, scale: float=1, shadow=True):
     rw = 32 if name.startswith('tree_large') else min(w*.48,75)
     shade = contact(w/2,ay-2,rw,min(w*.11,13)) if shadow else ''
     return g(f'translate({x} {y}) scale({scale}) translate({-w/2} {-ay})', shade+art)
+
+
+def verge_tuft(variant=0):
+    """Grass clump that leans over a path edge. Anchored at its base, 48x32."""
+    art = ''
+    for i in range(8):
+        bx = 9 + i * 4 + ((variant * 5 + i * 3) % 3)
+        hgt = 10 + ((variant * 7 + i * 5) % 10)
+        lean = ((variant * 11 + i * 7) % 9) - 4
+        art += p(f'M{bx} 30 q{lean} {-hgt//2} {lean*2} {-hgt}', 'none',
+                 'grass_deep' if i % 3 else 'grass_light', 1.6 + (i % 2) * 0.5, 0.92)
+    return art

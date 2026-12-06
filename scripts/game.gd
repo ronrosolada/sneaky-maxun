@@ -13,6 +13,8 @@ const TREE_VARIANTS: Array[String] = ["tree_large", "tree_large_b", "tree_large_
 ## Width and alpha of the ramp strokes that carry the path edge out into the
 ## grass. The widest band is the faintest, so the track reads as worn in.
 const PATH_EDGE_RAMP := [[58.0, 0.30], [56.0, 0.52], [54.0, 0.74], [52.0, 0.90]]
+## Length of one ragged verge run, and how much of a run may fall away to lawn.
+const VERGE_RUN := 26.0
 
 ## The lawn carries texture, never detail: these stay subordinate to the actors.
 const LAWN_STRIPE_INK := Color(0.36, 0.52, 0.30, 0.03)
@@ -479,6 +481,26 @@ func path_geometry() -> PackedVector2Array:
 	return _smooth(path_spine(), 7)
 
 
+## How strongly the ragged verge paints at `travel` along the route, as a
+## fraction of the band's own alpha. Deterministic so the park looks the same in
+## every frame and every capture, and 0 for roughly a quarter of the runs where
+## the lawn bites in deepest.
+func verge_alpha(travel: float, band: Array) -> float:
+	var h := absi(int(travel / VERGE_RUN) * 37 + int(band[0]) * 11) % 100
+	if h < 26:
+		return 0.0
+	return 0.45 + 0.55 * float(h - 26) / 74.0
+
+
+## Which side of the path gets a verge clump at `travel`: 0 for none, and the
+## sign picks the side. Deterministic, so captures and the shipping park match.
+func verge_tuft_side(travel: float) -> int:
+	var h := absi(int(travel * 17.0)) % 100
+	if h < 38:
+		return 0
+	return 1 if h % 2 == 0 else -1
+
+
 func _draw() -> void:
 	var grass := Art.tex("environment/grass_01.png")
 	if grass:
@@ -546,7 +568,23 @@ func _draw() -> void:
 	# Underlay stays procedural so the path always reads even without art.
 	# One wide stroke cut dead against the grass reads as a ribbon laid on top, so
 	# the outer 4 px each side ramps out instead of stopping at a hard edge.
-	for band in PATH_EDGE_RAMP:
+	# A constant-width outline read as a ruler line down the whole route, so the
+	# two outer wash bands are laid in short runs with gaps and uneven strength:
+	# the lawn bites into the dirt irregularly instead of tracing an exact verge.
+	# Only the wash is ragged; both body strokes below keep the walkable width.
+	var route_len := 0.0
+	for i in range(path.size() - 1):
+		route_len += path[i].distance_to(path[i + 1])
+	var wash_bands: Array = [PATH_EDGE_RAMP[0], PATH_EDGE_RAMP[1]]
+	for band in wash_bands:
+		var run := 0.0
+		while run < route_len:
+			var ink := verge_alpha(run, band)
+			if ink > 0.0:
+				draw_line(_point_along(path, run), _point_along(path, minf(run + VERGE_RUN, route_len)),
+					Color(0.43, 0.34, 0.22, ink * band[1]), band[0])
+			run += VERGE_RUN
+	for band in PATH_EDGE_RAMP.slice(2):
 		draw_polyline(path, Color(0.43, 0.34, 0.22, band[1]), band[0], true)
 	draw_polyline(path, Color(0.43, 0.34, 0.22), 50.0, true)
 	draw_polyline(path, Color(0.62, 0.50, 0.33), 48.0, true)
@@ -608,6 +646,25 @@ func _draw() -> void:
 			draw_set_transform(tip, Vector2.UP.angle_to(back), Vector2.ONE)
 			draw_texture_rect(end_tile, Rect2(-half, Vector2(64, 64)), false)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Clumps of lawn leaning over the dirt give the verge an uneven edge; the
+	# tile art itself is a straight 64 px band, so the bite has to sit on top.
+	var tuft_texes: Array[Texture2D] = []
+	for suffix in ["", "_b", "_c"]:
+		var tuft := Art.tex("environment/verge_tuft%s.png" % suffix)
+		if tuft:
+			tuft_texes.append(tuft)
+	if not tuft_texes.is_empty():
+		var at := 6.0
+		while at < route_len:
+			var side := verge_tuft_side(at)
+			if side != 0:
+				var pt := _point_along(path, at)
+				var tan := (_point_along(path, minf(at + 6.0, route_len)) - _point_along(path, maxf(at - 6.0, 0.0))).normalized()
+				var nrm := Vector2(-tan.y, tan.x) * float(side)
+				var reach := 25.0 + float(absi(int(at * 3.0)) % 5)
+				var tex := tuft_texes[absi(int(at * 5.0)) % tuft_texes.size()]
+				draw_texture_rect(tex, Rect2(pt + nrm * reach - Vector2(24, 28), Vector2(48, 32)), false)
+			at += 17.0
 
 
 	# Walls / fences.
