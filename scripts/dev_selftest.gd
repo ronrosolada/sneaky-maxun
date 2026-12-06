@@ -287,7 +287,13 @@ func _run() -> void:
 	var calm_angle: float = cue_guard.drawn_half_angle()
 	Globals.alert = 1.0
 	var urgent_cue: Vector2 = cue_guard.vision_opacity()
-	_check("calm guard overlay stays subtle", calm_cue.x <= 0.07 and calm_cue.y <= 0.13)
+	_check("calm guard overlay stays subtle but visible", calm_cue.x > 0.04 and calm_cue.x <= 0.07 and calm_cue.y > 0.08 and calm_cue.y <= 0.13)
+	Globals.alert = 0.5
+	_check("mid-alert cue follows intended blend", cue_guard.vision_opacity().is_equal_approx(Vector2(0.1975, 0.27)))
+	Globals.alert = -1.0
+	_check("negative alert clamps calm cue", cue_guard.vision_opacity().is_equal_approx(calm_cue))
+	Globals.alert = 2.0
+	_check("excess alert clamps urgent cue", cue_guard.vision_opacity().is_equal_approx(urgent_cue))
 	_check("urgent guard warning retains contrast", is_equal_approx(urgent_cue.x, 0.33) and is_equal_approx(urgent_cue.y, 0.42))
 	_check("cue urgency preserves cone geometry", is_equal_approx(calm_angle, cue_guard.drawn_half_angle()))
 	Globals.alert = saved_alert
