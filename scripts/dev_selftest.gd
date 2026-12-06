@@ -25,6 +25,16 @@ func _check(label: String, condition: bool, detail := "") -> void:
 		print("TEST FAIL  %s  %s" % [label, detail])
 
 
+## Top-level z_index declared in a script (first bare `z_index = N` line).
+func _z_index_of(path: String) -> float:
+	var source := FileAccess.get_file_as_string(path)
+	for line in source.split("\n"):
+		var text := line.strip_edges()
+		if text.begins_with("z_index ="):
+			return text.split("=")[1].strip_edges().to_float()
+	return 0.0
+
+
 func _run() -> void:
 	_check("entry scene resolves", ResourceLoader.exists(FALLBACK_SCENE))
 	_check("entry scene matches project setting",
@@ -422,14 +432,27 @@ func _run() -> void:
 	var body_z := player_z + sprite_z
 	_check("canopy sits above the character", canopy_z > body_z, "canopy=%.0f body=%.0f" % [canopy_z, body_z])
 	_check("stance ring sits above cover", ring_z > canopy_z, "ring=%.0f canopy=%.0f" % [ring_z, canopy_z])
-	_check("canopy refreshes with player depth", game_src.contains("_canopy.refresh(trees, bushes, player.global_position)"))
+	# A guard, its vision cone or an acorn hidden by cover would be a gameplay bug.
+	var guard_z := float(_z_index_of("res://scripts/guard.gd"))
+	var acorn_z := float(_z_index_of("res://scripts/acorn.gd"))
+	_check("guards draw above cover", guard_z > canopy_z, "guard=%.0f canopy=%.0f" % [guard_z, canopy_z])
+	_check("acorns draw above cover", acorn_z > canopy_z, "acorn=%.0f canopy=%.0f" % [acorn_z, canopy_z])
+	# The pixel scan is expensive (a full image copy); it must run once per texture.
+	game_node._art_base_widths.clear()
+	var base_w: float = game_node._art_base_width("environment/bush_large.png")
+	_check("art base width is cached", base_w > 0.0 and game_node._art_base_widths.has("environment/bush_large.png"))
+	_check("canopy refreshes with player depth", game_src.contains("_canopy.refresh(trees, bushes"))
+	_check("canopy sorts on the feet, not the origin", game_src.contains("player.FEET_OFFSET"))
 	# Fences are the perimeter; unshadowed rails read as a decal on the grass.
 	_check("fence run draws contact shading", game_src.contains("_draw_fence_shadow(rect)"))
 	_check("fence tiles shadow before rails", game_src.find("_draw_fence_shadow(rect)") < game_src.find("draw_texture_rect_region(fence_h"))
+	# bush_large: last solid row 106, anchor 104 => 3 px of art below the anchor.
+	# Pinned as a literal with a tight tolerance: if the art is redrawn the test
+	# must fail so the number gets re-measured, not silently absorbed.
 	for bush_scale in [0.9, 1.0, 1.15]:
 		var bush_off: Vector2 = game_node.art_shadow_offset("environment/bush_large.png", Vector2(72, 104), bush_scale)
-		var bush_base: float = 106.0 - 104.0
-		_check("bush shadow sits on its base at scale %.2f" % bush_scale, absf(bush_off.y - bush_base * bush_scale) <= 1.5)
+		var bush_base := 3.0
+		_check("bush shadow sits on its base at scale %.2f" % bush_scale, absf(bush_off.y - bush_base * bush_scale) <= 0.01, "off=%.2f base=%.2f" % [bush_off.y, bush_base * bush_scale])
 
 	# Detection capsule should hug its contents and leave status text unobscured.
 	var hud_node = get_tree().get_first_node_in_group("hud")

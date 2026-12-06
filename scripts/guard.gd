@@ -21,7 +21,8 @@ func _ready() -> void:
 	add_to_group("guards")
 	collision_layer = 4
 	collision_mask = 1
-	z_index = 5
+	# Above the scenery overlay (8): a guard or its cone must never be hidden.
+	z_index = 10
 
 	var shape := CollisionShape2D.new()
 	var circle := CircleShape2D.new()

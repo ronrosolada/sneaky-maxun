@@ -11,7 +11,8 @@ var _sprite: Sprite2D
 func _ready() -> void:
 	collision_layer = 8
 	collision_mask = 2
-	z_index = 3
+	# Above the scenery overlay (8): pickups must stay visible.
+	z_index = 9
 	add_to_group("acorns")
 	_t = randf() * TAU
 

@@ -114,7 +114,7 @@ func _process(delta: float) -> void:
 	if _canopy and player:
 		if absf(player.global_position.y - _canopy_y) > 0.5:
 			_canopy_y = player.global_position.y
-			_canopy.refresh(trees, bushes, player.global_position)
+			_canopy.refresh(trees, bushes, player.global_position + Vector2(0, player.FEET_OFFSET))
 
 	if Globals.phase != _phase_seen:
 		_phase_seen = Globals.phase
@@ -347,7 +347,7 @@ func _spawn_player() -> void:
 	_canopy.z_index = 8
 	add_child(_canopy)
 	_canopy_y = player.global_position.y
-	_canopy.refresh(trees, bushes, player.global_position)
+	_canopy.refresh(trees, bushes, player.global_position + Vector2(0, player.FEET_OFFSET))
 
 
 func _spawn_guards() -> void:
@@ -737,14 +737,16 @@ func _draw_fence_shadow(rect: Rect2) -> void:
 	var tex := Art.tex("characters/contact_shadow.png")
 	if tex == null:
 		return
+	# Tiled, not stretched: the contact blob is a radial gradient, so stretching
+	# it across a 2000 px wall left a dark centre with faded ends.
 	if rect.size.x > rect.size.y:
 		var w := rect.size.x + 24.0
-		draw_texture_rect(tex, Rect2(rect.position.x - 12.0, rect.position.y + 24.0, w, 26.0), false, Color(1, 1, 1, 0.34))
-		draw_texture_rect(tex, Rect2(rect.position.x - 12.0, rect.position.y + 30.0, w, 16.0), false, Color(1, 1, 1, 0.22))
+		draw_texture_rect(tex, Rect2(rect.position.x - 12.0, rect.position.y + 24.0, w, 26.0), true, Color(1, 1, 1, 0.34))
+		draw_texture_rect(tex, Rect2(rect.position.x - 12.0, rect.position.y + 30.0, w, 16.0), true, Color(1, 1, 1, 0.22))
 	else:
 		var h := rect.size.y + 24.0
-		draw_texture_rect(tex, Rect2(rect.position.x + rect.size.x * 0.5 - 2.0, rect.position.y - 12.0, 20.0, h), false, Color(1, 1, 1, 0.30))
-		draw_texture_rect(tex, Rect2(rect.position.x + rect.size.x * 0.5 + 2.0, rect.position.y - 12.0, 12.0, h), false, Color(1, 1, 1, 0.20))
+		draw_texture_rect(tex, Rect2(rect.position.x + rect.size.x * 0.5 - 2.0, rect.position.y - 12.0, 20.0, h), true, Color(1, 1, 1, 0.30))
+		draw_texture_rect(tex, Rect2(rect.position.x + rect.size.x * 0.5 + 2.0, rect.position.y - 12.0, 12.0, h), true, Color(1, 1, 1, 0.20))
 
 
 func _draw_shadow(tex: Texture2D, centre: Vector2, w: float, h: float, passes: int, furniture := false) -> void:
@@ -764,6 +766,7 @@ func _draw_shadow(tex: Texture2D, centre: Vector2, w: float, h: float, passes: i
 # threshold. get_used_rect() also counts faint anti-aliased tails, which sit
 # below the shape's real base and would misplace ground contact.
 static var _art_bounds: Dictionary = {}
+static var _art_base_widths: Dictionary = {}
 
 
 func _art_opaque_bounds(path: String) -> Rect2i:
@@ -796,6 +799,14 @@ func _art_opaque_bounds(path: String) -> Rect2i:
 # Width of the solid footprint in the lowest rows. The tree's root flare is what
 # has to make contact with the ground.
 func _art_base_width(path: String) -> float:
+	if _art_base_widths.has(path):
+		return _art_base_widths[path]
+	var width := _measure_art_base_width(path)
+	_art_base_widths[path] = width
+	return width
+
+
+func _measure_art_base_width(path: String) -> float:
 	var bounds := _art_opaque_bounds(path)
 	if bounds.size.y <= 0:
 		return 0.0

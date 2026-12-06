@@ -9,6 +9,8 @@ const RADIUS := 16.0
 ## Crouch ring must clear the ~88 px body footprint (half-width 44) to be seen.
 const CROUCH_RING_RADIUS := 50.0
 const CROUCH_RING_WIDTH := 4.0
+## Art base sits this far below the collision origin; depth sorts on the feet.
+const FEET_OFFSET := 38.5
 ## Sprite scale: standing base, and the squashed crouch (wider, shorter) pose.
 const SPRITE_BASE_SCALE := 0.85
 const SPRITE_CROUCH_SCALE := Vector2(0.92, 0.78)
