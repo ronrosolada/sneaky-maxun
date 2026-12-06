@@ -12,7 +12,7 @@ Command:
 godot --headless --path . -- --selftest
 ```
 
-Result: **PASS — 148 checks, 0 failures.**
+Result: **PASS — 150 checks, 0 failures.**
 
 Covered: player spawn and group membership, two rangers, six acorns, acorn pickup count, gate arming at 6/6, escape phase, bush cover true inside a bush, open ground not cover, detection fills to caught, respawn position, alert cleared after respawn.
 

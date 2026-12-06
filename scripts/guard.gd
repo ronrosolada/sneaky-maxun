@@ -163,13 +163,34 @@ func cone_edge_ink(urgency: float) -> Vector2:
 ## Alpha of the dark undersweep at a point `along` the ray (0 at the ranger, 1 at
 ## the tip). Zero while calm, and tapering to nothing so the line never reads as a
 ## hard edge running the full length of the cone.
+## Alpha of the bright sight ray at a point `along` the ray. It thins with range
+## so a calm patrol's edge fades into the light instead of drawing a ruler line
+## right across the lawn, but it never reaches zero: the cone has to stay legible.
+func cone_ray_alpha(urgency: float, along: float) -> float:
+	var ink := cone_edge_ink(urgency)
+	return ink.x * (1.0 - 0.62 * clampf(along, 0.0, 1.0))
+
+
 func cone_under_alpha(urgency: float, along: float) -> float:
 	var ink := cone_edge_ink(urgency)
 	var under := clampf((ink.y - 1.5) / 1.7, 0.0, 1.0)
 	return ink.x * 0.55 * under * clampf(1.0 - along, 0.0, 1.0)
 
 
+## Where the ranger's contact shadow sits, in this node's local space. The node is
+## rotated to face along its cone, so the offset has to be un-rotated or the
+## shadow swings around the feet as the ranger turns.
+func shadow_center(rot: float) -> Vector2:
+	return Vector2(0, 30).rotated(-rot)
+
+
 func _draw() -> void:
+	# Contact shadow first: the ranger stands on the lawn, it does not hover.
+	# Same two layers and the same alphas as the player, so every figure in the
+	# park is grounded by one recipe.
+	var base := shadow_center(rotation)
+	draw_circle(base, 30.0, Color(0.94, 0.92, 0.74, 0.12))
+	draw_circle(base, 20.0, Color(0.06, 0.10, 0.06, 0.26))
 	# Vision cone (local +X points along `facing` because the node is rotated).
 	# Drawn as radial bands that fade outward: a flat-filled wedge read as a
 	# solid yellow slab covering the park, while light should thin with range.
@@ -208,7 +229,11 @@ func _draw() -> void:
 				continue
 			draw_line(e * VIEW_RANGE * from_t, e * VIEW_RANGE * to_t,
 				Color(0.30, 0.20, 0.04, a_mid), ink.y + 2.4 * (1.0 - to_t))
-		draw_line(Vector2.ZERO, e * VIEW_RANGE, Color(1.0, 0.90, 0.40, ink.x), ink.y)
+		for k in segs:
+			var from_t := float(k) / segs
+			var to_t := float(k + 1) / segs
+			draw_line(e * VIEW_RANGE * from_t, e * VIEW_RANGE * to_t,
+				Color(1.0, 0.90, 0.40, cone_ray_alpha(Globals.alert, (from_t + to_t) * 0.5)), ink.y)
 
 	if Globals.alert > 0.01:
 		var arc_color := Color(1.0, 0.35, 0.20).lerp(Color(1.0, 0.85, 0.2), 1.0 - Globals.alert)

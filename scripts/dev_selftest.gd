@@ -344,8 +344,11 @@ func _run() -> void:
 	if draw_start >= 0:
 		var draw_source := guard_source.substr(draw_start)
 		_check("guard fill consumes opacity helper", draw_source.contains("var base_alpha := vision_opacity().x") and draw_source.contains("var a_here := base_alpha *") and draw_source.contains("draw_colored_polygon(poly, Color(1.0, 0.84, 0.26, a_here))"))
-		_check("guard rays use the exposure helper", draw_source.contains("var ink := cone_edge_ink(Globals.alert)") and draw_source.contains("draw_line(Vector2.ZERO, e * VIEW_RANGE, Color(1.0, 0.90, 0.40, ink.x), ink.y)"),
-			"helper wired=%s" % draw_source.contains("cone_edge_ink(Globals.alert)"))
+		_check("guard rays use the exposure helper",
+			draw_source.contains("var ink := cone_edge_ink(Globals.alert)")
+			and draw_source.contains("Color(1.0, 0.90, 0.40, cone_ray_alpha(Globals.alert, (from_t + to_t) * 0.5))")
+			and not draw_source.contains("Color(1.0, 0.90, 0.40, ink.x)"),
+			"helper wired=%s" % draw_source.contains("cone_ray_alpha"))
 
 	# Globals.reset() zeroes touch values but cannot clear finger ownership, so it
 	# may only run before the controls exist. A mid-run reset would leave a held
@@ -543,6 +546,14 @@ func _run() -> void:
 	# The pixel check above reads committed art, so it cannot notice the generator
 	# quietly dropping to one scatter: assert the build really emits all three.
 	var build_src := FileAccess.get_file_as_string("res://assets/source/build.py")
+	# Guards are rotated to face their cone; the shadow has to stay under the
+	# feet in world space, which only holds if the offset is un-rotated.
+	var shadow_ok := true
+	for rot in [0.0, 0.7, -2.1, PI]:
+		if guard.shadow_center(rot) == Vector2.ZERO or (guard.shadow_center(rot).rotated(rot) - Vector2(0, 30)).length() > 0.01:
+			shadow_ok = false
+	_check("guard shadow stays under the feet", shadow_ok,
+		"rot0=%s rot2=%s" % [str(guard.shadow_center(0.0)), str(guard.shadow_center(-2.1))])
 	# Clumps must be irregular: a fixed side or full coverage reads as a fringe.
 	var tuft_sides: Array[int] = [0, 0, 0]
 	var tuft_samples := 60
@@ -564,6 +575,12 @@ func _run() -> void:
 		verge_distinct[snappedf(v, 0.01)] = true
 	_check("path verge breaks up into runs", verge_min == 0.0 and verge_max > 0.9 and verge_distinct.size() >= 20,
 		"min=%.2f max=%.2f distinct=%d" % [verge_min, verge_max, verge_distinct.size()])
+	# A calm cone still has to be visible, so the sight ray thins with range
+	# rather than switching off; at full exposure the near end stays strong.
+	_check("cone sight ray thins with range", guard.cone_ray_alpha(0.0, 0.0) > 0.03
+		and guard.cone_ray_alpha(1.0, 1.0) < guard.cone_ray_alpha(1.0, 0.0) * 0.6
+		and guard.cone_ray_alpha(1.0, 0.0) > 0.35,
+		"calm=%.3f base=%.3f tip=%.3f" % [guard.cone_ray_alpha(0.0, 0.0), guard.cone_ray_alpha(1.0, 0.0), guard.cone_ray_alpha(1.0, 1.0)])
 	# The undersweep must support the warning without outrunning the fill: it
 	# ramps from nothing and dies off toward the tip instead of stepping on.
 	_check("cone undersweep eases in and tapers", guard.cone_under_alpha(0.0, 0.0) <= 0.001
