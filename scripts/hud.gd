@@ -200,26 +200,33 @@ func _refresh_inset() -> void:
 	if screen.x <= 0.0 or screen.y <= 0.0:
 		_inset = pad
 		return
-	_inset = ((screen - safe) * 0.5).max(Vector2.ZERO) + pad
+	# get_display_safe_area() is in WINDOW pixels but Control offsets are in
+	# canvas units, and stretch/mode="canvas_items" scales one to the other.
+	# Without this the nudge is over-applied by the device scale factor.
+	var scale_factor := screen / Vector2(
+		maxf(1.0, ProjectSettings.get_setting("display/window/size/viewport_width", 1280)),
+		maxf(1.0, ProjectSettings.get_setting("display/window/size/viewport_height", 720)))
+	_inset = ((screen - safe) / (scale_factor * 2.0)).max(Vector2.ZERO) + pad
 
 
 ## `a` and `b` are the widget's base left/top and right/bottom offsets; the
 ## inward nudge is applied on whichever edge the widget is anchored to.
-func _shift(ctrl: Control, a: float, b: float) -> void:
-	if ctrl.anchor_left == 1.0 and ctrl.anchor_right == 1.0:
-		ctrl.offset_left = a - _inset.x
-		ctrl.offset_right = b - _inset.x
-		return
-	ctrl.offset_left = a + _inset.x
-	ctrl.offset_right = b + _inset.x
-	if ctrl.anchor_top == 1.0 and ctrl.anchor_bottom == 1.0:
-		ctrl.offset_top = ctrl.offset_top - _inset.y
-		ctrl.offset_bottom = ctrl.offset_bottom - _inset.y
+## Nudge a widget clear of display cutouts, given the offsets it wants at zero
+## inset. Every branch assigns absolute values: deriving from the widget's
+## current offset would compound the nudge once per frame and walk it off screen.
+func _shift(ctrl: Control, left: float, top: float, right: float, bottom: float) -> void:
+	var right_anchored := ctrl.anchor_left == 1.0 and ctrl.anchor_right == 1.0
+	var bottom_anchored := ctrl.anchor_top == 1.0 and ctrl.anchor_bottom == 1.0
+	# Right/bottom edges move INWARD (subtract); left/top edges move inward (add).
+	ctrl.offset_left = left - _inset.x if right_anchored else left + _inset.x
+	ctrl.offset_right = right - _inset.x if right_anchored else right + _inset.x
+	ctrl.offset_top = top - _inset.y if bottom_anchored else top + _inset.y
+	ctrl.offset_bottom = bottom - _inset.y if bottom_anchored else bottom + _inset.y
 
 
 func _process(delta: float) -> void:
 	_refresh_inset()
-	_shift(_acorn_group, 16 + _inset.x, 136 + _inset.x)
+	_shift(_acorn_group, 16.0, 12.0, 136.0, 46.0)
 	_acorn_label.text = "%d/%d" % [Globals.acorns, Globals.acorns_total]
 	_timer.text = _format_time(Globals.run_time)
 

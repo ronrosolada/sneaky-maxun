@@ -49,11 +49,26 @@ func _ready() -> void:
 	subtitle.add_theme_constant_override("outline_size", 9)
 
 	_tap_panel = Panel.new()
-	var tap_style := StyleBoxFlat.new()
-	tap_style.bg_color = Color(0.05, 0.09, 0.04, 0.80)
-	tap_style.border_color = Color(0.70, 0.92, 0.55, 0.82)
-	tap_style.set_border_width_all(2)
-	tap_style.set_corner_radius_all(18)
+	# Use the pack's bevelled button frame rather than a hand-rolled StyleBoxFlat,
+	# so the prompt matches the rest of the UI art. Fall back to the flat pill if
+	# the asset is ever missing.
+	var tap_style: StyleBox = StyleBoxFlat.new()
+	var btn_tex := Art.tex("ui/button_9slice.png")
+	if btn_tex:
+		var slice := StyleBoxTexture.new()
+		slice.texture = btn_tex
+		slice.set_texture_margin_all(28)
+		slice.content_margin_left = 26
+		slice.content_margin_right = 26
+		slice.content_margin_top = 10
+		slice.content_margin_bottom = 10
+		tap_style = slice
+	else:
+		var flat := tap_style as StyleBoxFlat
+		flat.bg_color = Color(0.05, 0.09, 0.04, 0.80)
+		flat.border_color = Color(0.70, 0.92, 0.55, 0.82)
+		flat.set_border_width_all(2)
+		flat.set_corner_radius_all(18)
 	_tap_panel.add_theme_stylebox_override("panel", tap_style)
 	_tap_panel.anchor_left = 0.5
 	_tap_panel.anchor_right = 0.5

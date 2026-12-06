@@ -115,6 +115,25 @@ func _run() -> void:
 	# The HUD must keep clear of display cutouts, so it tracks a safe inset.
 	var hud: Node = get_tree().get_first_node_in_group("hud")
 	_check("hud tracks a safe-area inset", hud != null and hud._inset.y >= 4.0, "inset=%s" % (hud._inset if hud else "no hud"))
+	# The safe area is reported in window pixels but applied in canvas units, so
+	# an unscaled inset over-shifts by the device scale factor on a phone.
+	if hud != null:
+		_check("inset is in canvas units, not window pixels", hud._inset.x < 120.0,
+			"inset=%s (should be a small pad, not device pixels)" % hud._inset)
+
+	# Regression: the inset nudge used to derive from the widget's current
+	# offset, so it compounded every frame and slid the widget off screen.
+	# Sample the acorn group across many frames and demand it stay put.
+	if hud != null:
+		var grp: Control = hud._acorn_group
+		var first := Vector2(grp.offset_left, grp.offset_top)
+		for _i in 90:
+			await get_tree().process_frame
+		var now := Vector2(grp.offset_left, grp.offset_top)
+		_check("hud widget does not drift per frame", now.distance_to(first) < 0.6,
+			"first=%s now=%s" % [first, now])
+		_check("hud widget stays on screen", now.y > -8.0 and now.x > -8.0,
+			"offset=%s" % now)
 
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
