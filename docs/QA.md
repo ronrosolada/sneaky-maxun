@@ -60,7 +60,7 @@ Device: `emulator-5556`, Android API 35, 3048×2032 landscape, ANGLE/Mesa (llvmp
 - minSdk 24, targetSdk 36, landscape
 - ABIs: arm64-v8a, armeabi-v7a, x86_64
 - No Android permissions declared (offline)
-- Size: 91,832,531 bytes (~88 MB debug, three ABIs, Godot template)
+- Size: 92,353,159 bytes (~88 MB debug, three ABIs, Godot template)
 - SHA-256 prefix: `4e763938707836ad`
 - Signed with the local Godot debug keystore
 
@@ -80,3 +80,16 @@ and renders a flat grey surface. The same APK renders correctly on `emulator-555
 - Touch on a physical screen (only injected emulator touches tested).
 - Release signing / AAB.
 - Performance under a real GPU at 60 fps.
+
+## Tablet run (real device)
+
+`24018RPACG` (Xiaomi Pad 6S Pro, Android, 3048x2032) over wireless ADB on
+`10.10.10.119`, port rotates after every toggle — use `scripts/tablet_connect.sh`
+to resolve it. Install 1.9 s, cold start 0.49-0.80 s, logcat clean, gameplay
+reachable via title tap. Screenshot: `docs/screenshots/android-gameplay-tablet.png`.
+
+Release review notes on this hardware:
+- contact shadows and path tiles confirmed present on device
+- grass is not a hard 64px grid; remaining "tiled" impression is the pack's
+  low-poly art style, not a repeat artifact
+- detection cones dominate the frame and the top path runs under the HUD
