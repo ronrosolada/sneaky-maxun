@@ -35,7 +35,7 @@ godot --headless --path . -- --selftest
 The self-test exercises spawn, guard count, acorn placement, bush cover, all six pickups, the escape gate, detection → caught, and respawn. Expected last line:
 
 ```
-SELFTEST PASS  (69 checks, 0 failures)
+SELFTEST PASS  (85 checks, 0 failures)
 ```
 
 ## Build the Android APK (debug)
