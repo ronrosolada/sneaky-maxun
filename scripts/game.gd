@@ -877,9 +877,8 @@ func _draw_prop(name: String, pos: Vector2, anchor: Vector2, scale: float) -> vo
 	if shadow:
 		var sw := tex.get_width() * scale * 0.72
 		var sh := maxf(10.0, tex.get_height() * scale * 0.22)
+		# _draw_shadow already lays the texture down `passes` times over the core;
+		# a third pass here read as a dark halo around every prop.
 		_draw_shadow(shadow, pos + prop_shadow_offset(name, anchor, scale), sw, sh, 2, name in ["picnic_table", "bench"])
-		draw_texture_rect(shadow,
-			Rect2(pos + prop_shadow_offset(name, anchor, scale) - Vector2(sw, sh) * 0.5, Vector2(sw, sh)),
-			false, Color(1, 1, 1, 0.70 * (furniture_shadow_opacity().y if name in ["picnic_table", "bench"] else 1.0)))
 	var size := Vector2(tex.get_width(), tex.get_height()) * scale
 	draw_texture_rect(tex, Rect2(pos - anchor * scale, size), false)

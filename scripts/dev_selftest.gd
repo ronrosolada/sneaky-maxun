@@ -504,6 +504,8 @@ func _run() -> void:
 	_check("canopy upper layers are gradient-filled", park_src.count("'url(#canopy_lit)'") >= 2 and park_src.count("'url(#canopy_warm)'") == 1,
 		"lit=%d warm=%d" % [park_src.count("'url(#canopy_lit)'"), park_src.count("'url(#canopy_warm)'")])
 	_check("canopy accent leaves are softened", park_src.contains("o=.65"))
+	# A prop shadow is laid down by _draw_shadow; a second pass doubles it into a halo.
+	_check("prop shadow is drawn once", not game_src.contains("draw_texture_rect(shadow,"))
 	_check("fence shadow draws the flat strips",
 		game_src.contains('Art.tex("characters/fence_shadow_h.png")') and game_src.contains('Art.tex("characters/fence_shadow_v.png")'))
 	# bush_large: last solid row 106, anchor 104 => 3 px of art below the anchor.
