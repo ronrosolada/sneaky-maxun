@@ -441,6 +441,19 @@ func _run() -> void:
 	game_node._art_base_widths.clear()
 	var base_w: float = game_node._art_base_width("environment/bush_large.png")
 	_check("art base width is cached", base_w > 0.0 and game_node._art_base_widths.has("environment/bush_large.png"))
+	# A tree is drawn twice (scenery and overlay); both must take their geometry
+	# from Art.tree_rect or the overlay stops lining up with the base tree.
+	var canopy_src := FileAccess.get_file_as_string("res://scripts/canopy.gd")
+	_check("scenery draws the shared tree rect", game_src.contains("Art.tree_rect(pos, r)"))
+	_check("overlay draws the shared tree rect", canopy_src.contains("Art.tree_rect(pos, r)"))
+	# tree_large.png is a 192 px cell whose trunk base sits at y=175.
+	var anchor := Vector2(900, 800)
+	for tree_r in [63.0, 70.0, 98.0]:
+		var expect_ts := clampf(tree_r / 70.0, 0.45, 0.70)
+		var expect := Rect2(anchor - Vector2(96, 175) * expect_ts, Vector2(192, 192) * expect_ts)
+		_check("tree rect matches the base draw at r=%.0f" % tree_r, Art.tree_rect(anchor, tree_r).is_equal_approx(expect))
+	_check("tree geometry is not duplicated",
+		not game_src.contains("Vector2(96, 175)") and not canopy_src.contains("Vector2(96, 175)"))
 	_check("canopy refreshes with player depth", game_src.contains("_canopy.refresh(trees, bushes"))
 	_check("canopy sorts on the feet, not the origin", game_src.contains("player.FEET_OFFSET"))
 	# Fences are the perimeter; unshadowed rails read as a decal on the grass.

@@ -626,7 +626,7 @@ func _draw() -> void:
 			var contact: Vector3 = tree_shadow_geometry(ts)
 			_draw_shadow(shadow_tex, pos + Vector2(0, contact.z), contact.x, contact.y, 2)
 		if tree_tex:
-			draw_texture_rect(tree_tex, Rect2(pos - Vector2(96, 175) * ts, Vector2(192, 192) * ts), false)
+			draw_texture_rect(tree_tex, Art.tree_rect(pos, r), false)
 		else:
 			draw_circle(pos, r, Color(0.16, 0.36, 0.16))
 			draw_circle(pos + Vector2(-r * 0.2, -r * 0.2), r * 0.72, Color(0.20, 0.44, 0.20))

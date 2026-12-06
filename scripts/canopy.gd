@@ -44,8 +44,7 @@ func _draw() -> void:
 		if not occludes(pos.y, player_position.y):
 			continue
 		var r: float = t["radius"]
-		var ts := clampf(r / 70.0, 0.45, 0.70)
-		draw_texture_rect(_tree_tex, Rect2(pos - Vector2(96, 175) * ts, Vector2(192, 192) * ts), false)
+		draw_texture_rect(_tree_tex, Art.tree_rect(pos, r), false)
 	for b in bushes:
 		var bush_pos: Vector2 = b["pos"]
 		var radius: float = b["radius"]

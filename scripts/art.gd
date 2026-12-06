@@ -10,6 +10,14 @@ const FRAME := Vector2i(160, 160)
 static var _textures: Dictionary = {}
 
 
+## Draw rect for a tree of the given collision radius, anchored on its art base.
+## The park draws a tree once as scenery and again on the overlay that hides the
+## player behind it, so the geometry has to come from one place or the two drift.
+static func tree_rect(pos: Vector2, radius: float) -> Rect2:
+	var ts := clampf(radius / 70.0, 0.45, 0.70)
+	return Rect2(pos - Vector2(96, 175) * ts, Vector2(192, 192) * ts)
+
+
 static func tex(rel: String) -> Texture2D:
 	if _textures.has(rel):
 		return _textures[rel] as Texture2D
