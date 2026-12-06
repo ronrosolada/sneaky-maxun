@@ -393,6 +393,12 @@ func _draw() -> void:
 		Vector2(1450, 640), Vector2(1620, 420), Vector2(1910, 330),
 		Vector2(2070, 250),
 	])
+	# The elbow art is a hard 90-degree square corner, but the spine's bends are
+	# all much shallower (~140 degrees), so a corner tile can never sit flush in
+	# one. Rounding the spine into a curve instead lets the straight tiles follow
+	# the turn and drops the corner art entirely.
+	path = _smooth(path, 7)
+
 	# Underlay stays procedural so the path always reads even without art.
 	draw_polyline(path, Color(0.43, 0.34, 0.22), 58.0, true)
 	draw_polyline(path, Color(0.62, 0.50, 0.33), 48.0, true)
@@ -416,53 +422,30 @@ func _draw() -> void:
 		var travelled := 0.0
 		while travelled < total:
 			var at := _point_along(path, travelled)
-			var ahead := _point_along(path, minf(travelled + step, total))
-			var ang := (ahead - at).angle()
-			var sw := 64.0
-			# Leave the junction to the corner tile: a straight tile stamped over
-			# it cuts the bend with a band at the wrong angle.
-			# 40 not 34: the corner tile paints out to 45px from the joint, and a
-			# straight tile stamped inside that radius cuts the bend it overlaps.
-			var near_bend := false
-			for j in range(1, path.size() - 1):
-				if at.distance_to(path[j]) < 40.0:
-					near_bend = true
+			# Take the heading from the segment containing this stamp. Sampling a
+			# point `step` ahead crosses the bend, so the last tile before every
+			# corner used to be rotated onto the chord and cut across it.
+			var ang := 0.0
+			var run := 0.0
+			for i in range(path.size() - 1):
+				var seg := path[i].distance_to(path[i + 1])
+				if travelled <= run + seg:
+					ang = (path[i + 1] - path[i]).angle()
 					break
-			if not near_bend:
-				draw_set_transform(at, ang, Vector2.ONE)
-				draw_texture_rect(path_h, Rect2(Vector2(-sw, -sw) * 0.5, Vector2(sw, sw)), false)
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			travelled += step
-	# Bends and the terminus get their own tiles. Stamping a rotated straight
-	# tile there leaves the inside of every corner untextured and scuffs the
-	# outer edge, and the spine's end just stops mid-lawn.
-	var tiles := {
-		"end": Art.tex("environment/path_end.png"),
-		"cross": Art.tex("environment/path_cross.png"),
-		"ne": Art.tex("environment/path_corner_ne.png"),
-	}
-	if tiles["end"] and tiles["cross"] and tiles["ne"]:
-		var half := Vector2(32, 32)
-		# The tiles are authored axis-aligned with 38px bands, so a rotated one
-		# never lines up with the rails running into it. Snap to the nearest 90
-		# and pick the quarter-turn that joins the two legs.
-		for j in range(1, path.size() - 1):
-			var ain := (path[j] - path[j - 1]).normalized()
-			var aout := (path[j + 1] - path[j]).normalized()
-			var quad := roundi(ain.angle_to(aout) / (PI * 0.5))
-			var tile: Texture2D = tiles["ne"] if absi(quad) == 1 else tiles["cross"]
-			# north-east bend art points +x and +y; rotate it to the real legs.
-			var turn := ain.angle_to(Vector2.RIGHT) * -1.0 if absi(quad) == 1 else 0.0
-			var snapped := Vector2.RIGHT.rotated(turn + ain.angle())
-			var base := roundf(snapped.angle() / (PI * 0.5)) * PI * 0.5
-			draw_set_transform(path[j], base, Vector2.ONE)
-			draw_texture_rect(tile, Rect2(-half, Vector2(64, 64)), false)
+				run += seg
+			var sw := 64.0
+			draw_set_transform(at, ang, Vector2.ONE)
+			draw_texture_rect(path_h, Rect2(Vector2(-sw, -sw) * 0.5, Vector2(sw, sw)), false)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		# Terminus: the tile's mouth faces back down the spine.
-		var tip := path[path.size() - 1]
-		draw_set_transform(tip, (tip - path[path.size() - 2]).angle(), Vector2.ONE)
-		draw_texture_rect(tiles["end"], Rect2(-half, Vector2(64, 64)), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			travelled += step
+	# Terminus. path_t_end is closed on its north edge, so its mouth opens
+	# south; aim that mouth back down the spine toward the player.
+	var half := Vector2(32, 32)
+	var tip := path[path.size() - 1]
+	var back := _snap90((path[path.size() - 2] - tip).normalized())
+	draw_set_transform(tip, Vector2.DOWN.angle_to(back), Vector2.ONE)
+	draw_texture_rect(Art.tex("environment/path_t_end.png"), Rect2(-half, Vector2(64, 64)), false)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	for p in path:
 		draw_circle(p, 29.0, Color(0.65, 0.53, 0.35, 0.22))
 
@@ -583,6 +566,29 @@ func _draw() -> void:
 
 
 ## Returns the point `dist` pixels along a polyline.
+func _smooth(pts: PackedVector2Array, passes: int) -> PackedVector2Array:
+	# Chaikin: repeatedly cut each corner at a quarter and a three-quarter, which
+	# converges on a curve while keeping the endpoints pinned.
+	var out := pts
+	for _p in passes:
+		if out.size() < 3:
+			return out
+		var next := PackedVector2Array()
+		next.append(out[0])
+		for i in range(out.size() - 1):
+			var a := out[i]
+			var b := out[i + 1]
+			next.append(a.lerp(b, 0.25))
+			next.append(a.lerp(b, 0.75))
+		next.append(out[out.size() - 1])
+		out = next
+	return out
+
+
+func _snap90(v: Vector2) -> Vector2:
+	return Vector2.RIGHT.rotated(roundf(v.angle() / (PI * 0.5)) * PI * 0.5)
+
+
 func _point_along(points: PackedVector2Array, dist: float) -> Vector2:
 	var left := dist
 	for i in range(points.size() - 1):

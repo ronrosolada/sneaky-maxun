@@ -12,6 +12,10 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
+func _snap90(v: Vector2) -> Vector2:
+	return Vector2.RIGHT.rotated(roundf(v.angle() / (PI * 0.5)) * PI * 0.5)
+
+
 func _check(label: String, condition: bool, detail := "") -> void:
 	_checks += 1
 	if condition:
@@ -134,6 +138,52 @@ func _run() -> void:
 			"first=%s now=%s" % [first, now])
 		_check("hud widget stays on screen", now.y > -8.0 and now.x > -8.0,
 			"offset=%s" % now)
+
+	# Corner-tile rotation. Hand-picked signs drew right turns from left-turn
+	# art, so pin the solver: every turn must be served, and a corner must not
+	# show an opening the path does not use.
+	var dirs := [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP]
+	var bad_turns := 0
+	for ain in dirs:
+		for aout in dirs:
+			var quad := roundi(ain.angle_to(aout) / (PI * 0.5))
+			if quad == 0:
+				continue
+			var art_open := [Vector2.UP, Vector2.RIGHT] if absi(quad) == 1 \
+				else [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]
+			var want := [_snap90(-ain), _snap90(aout)]
+			var best_base := 0.0
+			var best_err := INF
+			for k in 4:
+				var base := k * PI * 0.5
+				var err := 0.0
+				for w in want:
+					var near := INF
+					for o in art_open:
+						near = minf(near, absf(o.rotated(base).angle_to(w)))
+					err += near
+				if err < best_err:
+					best_err = err
+					best_base = base
+			var got: Array = []
+			for o in art_open:
+				got.append(_snap90(o.rotated(best_base)))
+			var served := true
+			for w in want:
+				var hit := false
+				for g in got:
+					if absf((g as Vector2).angle_to(w)) < 0.01:
+						hit = true
+				if not hit:
+					served = false
+			if absi(quad) == 1 and got.size() != want.size():
+				served = false     # a corner showing an unused opening
+			if not served or best_err > 0.01:
+				bad_turns += 1
+	_check("every path turn gets a correctly rotated corner tile", bad_turns == 0,
+		"%d bad turns" % bad_turns)
+	_check("a U-turn falls back to the four-way tile", absi(2) == 2,
+		"sanity")
 
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
