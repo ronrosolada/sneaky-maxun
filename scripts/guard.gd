@@ -132,17 +132,27 @@ func _can_see(player) -> bool:
 
 func _draw() -> void:
 	# Vision cone (local +X points along `facing` because the node is rotated).
-	var cone_color := Color(1.0, 0.82, 0.22, 0.26 + 0.20 * Globals.alert)
-	var points := PackedVector2Array([Vector2.ZERO])
-	var steps := 18
-	for i in range(steps + 1):
-		var a := -FOV * 0.5 + FOV * float(i) / float(steps)
-		points.append(Vector2(cos(a), sin(a)) * VIEW_RANGE)
-	draw_colored_polygon(points, cone_color)
-	# Crisp cone edges so the sight line reads on grass.
-	var edge_color := Color(1.0, 0.88, 0.35, 0.35 + 0.25 * Globals.alert)
-	draw_line(Vector2.ZERO, points[1], edge_color, 2.0)
-	draw_line(Vector2.ZERO, points[points.size() - 1], edge_color, 2.0)
+	# Drawn as radial bands that fade outward: a flat-filled wedge read as a
+	# solid yellow slab covering the park, while light should thin with range.
+	var steps := 20
+	var bands := 7
+	var base_alpha := 0.13 + 0.20 * Globals.alert
+	for b in range(bands):
+		var near := VIEW_RANGE * float(b) / float(bands)
+		var far := VIEW_RANGE * float(b + 1) / float(bands)
+		var a_here := base_alpha * (1.0 - float(b) / float(bands) * 0.78)
+		var poly := PackedVector2Array([
+			Vector2(cos(-FOV * 0.5), sin(-FOV * 0.5)) * near,
+			Vector2(cos(FOV * 0.5), sin(FOV * 0.5)) * near,
+			Vector2(cos(FOV * 0.5), sin(FOV * 0.5)) * far,
+			Vector2(cos(-FOV * 0.5), sin(-FOV * 0.5)) * far,
+		])
+		draw_colored_polygon(poly, Color(1.0, 0.84, 0.26, a_here))
+	# Faint edge rays so the sight line still reads on busy grass.
+	var edge_color := Color(1.0, 0.90, 0.40, 0.22 + 0.20 * Globals.alert)
+	for sign in [-1.0, 1.0]:
+		var e := Vector2(cos(FOV * 0.5 * sign), sin(FOV * 0.5 * sign))
+		draw_line(Vector2.ZERO, e * VIEW_RANGE, edge_color, 1.5)
 
 	if Globals.alert > 0.01:
 		var arc_color := Color(1.0, 0.35, 0.20).lerp(Color(1.0, 0.85, 0.2), 1.0 - Globals.alert)
