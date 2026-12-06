@@ -6,6 +6,9 @@ class_name SneakyPlayer
 const WALK_SPEED := 235.0
 const SNEAK_SPEED := 110.0
 const RADIUS := 16.0
+## Crouch ring must clear the ~88 px body footprint (half-width 44) to be seen.
+const CROUCH_RING_RADIUS := 50.0
+const CROUCH_RING_WIDTH := 4.0
 
 var facing := Vector2.RIGHT
 var sneak := false
@@ -128,13 +131,13 @@ func _update_animation(input_vec: Vector2) -> void:
 
 
 func _draw() -> void:
-	# The character itself is the Planie sprite; keep a soft contact shadow and a pale foot halo.
+	# The character itself is the Planie sprite; keep a soft contact shadow.
 	draw_circle(Vector2(0, 30), 30.0, Color(0.94, 0.92, 0.74, 0.12))
 	draw_circle(Vector2(0, 30), 20.0, Color(0.06, 0.10, 0.06, 0.26))
-	# Crouch feedback: a soft green ring while sneaking, so the stance is
-	# visible at a glance. It brightens into a full halo when fully hidden.
+	# Crouch cue: a wider, thicker ring sitting outside the body's footprint,
+	# so the stance reads on the silhouette. It brightens when fully hidden.
 	if sneak:
-		var ring := Color(0.58, 0.92, 0.55, 0.55 if is_hidden else 0.34)
-		draw_arc(Vector2(0, 30), 24.0, 0.0, TAU, 32, ring, 2.0)
+		var ring := Color(0.58, 0.92, 0.55, 0.85 if is_hidden else 0.70)
+		draw_arc(Vector2(0, 30), CROUCH_RING_RADIUS, 0.0, TAU, 48, ring, CROUCH_RING_WIDTH)
 	elif is_hidden:
-		draw_arc(Vector2(0, 30), 24.0, 0.0, TAU, 32, Color(0.62, 0.95, 0.60, 0.50), 2.0)
+		draw_arc(Vector2(0, 30), CROUCH_RING_RADIUS, 0.0, TAU, 48, Color(0.62, 0.95, 0.60, 0.60), CROUCH_RING_WIDTH)

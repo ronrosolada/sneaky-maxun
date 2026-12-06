@@ -239,6 +239,12 @@ func _run() -> void:
 	_check("phase override escape holds", Globals.phase == "escape" and Globals.acorns >= 6, "phase=%s acorns=%d" % [Globals.phase, Globals.acorns])
 	_check("phase override escape message set", Globals.message == escape_message, "message=%s" % Globals.message)
 
+	# Crouch cue must be visible: ring clears the 88 px body and is thick enough.
+	var ring_r: float = player.CROUCH_RING_RADIUS
+	var ring_w: float = player.CROUCH_RING_WIDTH
+	_check("crouch ring clears body footprint", ring_r - ring_w * 0.5 > 44.0, "inner=%.1f" % (ring_r - ring_w * 0.5))
+	_check("crouch ring stroke is visible", ring_w >= 3.0, "width=%.1f" % ring_w)
+
 	# Sprite-sheet contract: every declared frame must lie inside its atlas.
 	var maxun := Art.maxun_frames()
 	var contract_ok := true
