@@ -264,18 +264,22 @@ func _trail_ref() -> PackedVector2Array:
 
 func _draw_trail_edge(half: float) -> void:
 	var ink := Color(0.30, 0.20, 0.04)
+	# Planie: the outline's ends were hard stubs, because each segment was
+	# all-or-nothing and the alpha only varied ACROSS the trail. Sampling the
+	# boundary every few pixels lets the ends fade out along their length too.
 	for sgn in [-1.0, 1.0]:
 		var e := Vector2(cos(half * sgn), sin(half * sgn))
+		var n := maxi(2, int(ceil(VIEW_RANGE / EDGE_STEP)))
 		var prev := Vector2.ZERO
-		for i in 13:
-			var here := e * VIEW_RANGE * (float(i) / 12.0)
+		for i in n + 1:
+			var here := e * VIEW_RANGE * (float(i) / float(n))
 			if i > 0:
 				_draw_trail_seg(prev, here, ink)
 			prev = here
-	var arc_steps := 18
-	for i in arc_steps:
-		var a0 := -half + 2.0 * half * float(i) / float(arc_steps)
-		var a1 := -half + 2.0 * half * float(i + 1) / float(arc_steps)
+	var m := maxi(2, int(ceil(2.0 * half * VIEW_RANGE / EDGE_STEP)))
+	for i in m:
+		var a0 := -half + 2.0 * half * float(i) / float(m)
+		var a1 := -half + 2.0 * half * float(i + 1) / float(m)
 		_draw_trail_seg(Vector2(cos(a0), sin(a0)) * VIEW_RANGE,
 			Vector2(cos(a1), sin(a1)) * VIEW_RANGE, ink)
 
@@ -283,6 +287,12 @@ func _draw_trail_edge(half: float) -> void:
 ## The ranger's own feet stand on the trail, so the outline would otherwise
 ## sprout from his boots. Nothing is drawn inside this radius.
 const EDGE_CLEAR := 44.0
+## How far inside the trail edge the outline fades. Ten pixels was invisible -
+## the fade spanned three samples, so the line still looked cut off.
+const TRAIL_FEATHER := 22.0
+## Boundary sampling step in pixels. Coarser than this and the outline's ends
+## step abruptly instead of feathering along the trail edge.
+const EDGE_STEP := 4.0
 
 
 static func near_body(a: Vector2, b: Vector2) -> bool:
@@ -303,16 +313,15 @@ func _draw_trail_seg(a: Vector2, b: Vector2, ink: Color) -> void:
 ## grass, strongest over the middle of the trail, faded across the verge.
 func trail_edge_alpha(world_p: Vector2) -> float:
 	const PEAK := 0.24
-	const FEATHER := 10.0
 	var trail := _trail_ref()
 	if trail.is_empty():
 		return 0.0
 	var d := Geom.dist_to_polyline(trail, world_p)
 	if d >= _trail_half:
 		return 0.0
-	var inner := _trail_half - FEATHER
+	var inner := _trail_half - TRAIL_FEATHER
 	if d <= inner:
 		return PEAK
 	# maxf, not just the early return above: the ramp itself must never emit a
 	# negative alpha if the feather is ever widened past the corridor.
-	return maxf(0.0, PEAK * (1.0 - (d - inner) / FEATHER))
+	return maxf(0.0, PEAK * (1.0 - (d - inner) / TRAIL_FEATHER))

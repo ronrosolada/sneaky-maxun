@@ -561,10 +561,21 @@ func _run() -> void:
 	Globals.message = saved_message
 
 	# Capture hook: --phase=caught/escape must still hold after frames run.
+	# Park the hero away from the gate with an empty bag first: with six acorns
+	# in hand at the gate the game legitimately flips to escape, and an override
+	# that loses to that is the override's bug, not the world's.
+	var saved_bag := Globals.acorns
+	Globals.acorns = 0
+	player.global_position = Vector2(720, 1160)
 	game.apply_phase_state("caught")
+	# 60 headless frames is roughly the caught window itself, so the old check was
+	# racing the respawn rather than testing the override. Give it capture-length
+	# headroom: what is under test is whether anything else flips the phase.
+	game._caught_timer = 30.0
 	for i in 60:
 		await get_tree().process_frame
 	_check("phase override caught holds", Globals.phase == "caught", "phase=%s" % Globals.phase)
+	Globals.acorns = saved_bag
 	# A capture run renders slowly, so the caught timer must not run down before
 	# the screenshot lands, or the SPOTTED panel is never in frame.
 	game._capture_mode = true
@@ -576,13 +587,16 @@ func _run() -> void:
 	_check("caught timer runs during play", game._caught_timer < 0.05, "timer=%.3f" % game._caught_timer)
 	game._caught_timer = 0.0
 	game.apply_phase_state("escape")
+	# Read the message the override just wrote, before the HUD's own clear timer
+	# can age it out: the subject is the override, not the message's lifetime.
+	var esc_msg := Globals.message
 	for i in 60:
 		await get_tree().process_frame
 	_check("phase override escape holds", Globals.phase == "escape" and Globals.acorns == 6, "phase=%s acorns=%d" % [Globals.phase, Globals.acorns])
 	# Each outcome owns a tone: success reads green, failure reads rust.
 	_check("outcome headlines carry distinct tones", hud.ESCAPED_INK != hud.SPOTTED_INK and hud.ESCAPED_INK != hud.HEADLINE_INK)
 	_check("body copy is not headline ink", hud.BODY_INK != hud.HEADLINE_INK)
-	_check("phase override escape message set", Globals.message == escape_message, "message=%s" % Globals.message)
+	_check("phase override escape message set", esc_msg == escape_message and esc_msg != "", "message=%s" % esc_msg)
 
 	# Crouch cue must be visible: ring clears the 88 px body and is thick enough.
 	var ring_r: float = player.CROUCH_RING_RADIUS
@@ -922,6 +936,12 @@ func _run() -> void:
 	var on_verge: float = guard.trail_edge_alpha(Vector2(200, 51))
 	var on_grass: float = guard.trail_edge_alpha(Vector2(200, 57))
 	guard._trail = PackedVector2Array()
+	_check("the outline's fade spans several samples, not a cut",
+		ParkGuard.TRAIL_FEATHER / ParkGuard.EDGE_STEP >= 4.0,
+		"fade=%.0fpx samples=%.1f" % [ParkGuard.TRAIL_FEATHER, ParkGuard.TRAIL_FEATHER / ParkGuard.EDGE_STEP])
+	_check("the cone outline is sampled finely enough to feather",
+		ParkGuard.EDGE_STEP <= 6.0 and ParkGuard.VIEW_RANGE / ParkGuard.EDGE_STEP >= 40.0,
+		"step=%.0f slices=%.0f" % [ParkGuard.EDGE_STEP, ParkGuard.VIEW_RANGE / ParkGuard.EDGE_STEP])
 	_check("the cone outline never sprouts from the ranger's boots",
 		ParkGuard.near_body(Vector2(10, 0), Vector2(20, 0))
 		and not ParkGuard.near_body(Vector2(120, 0), Vector2(160, 0)),
