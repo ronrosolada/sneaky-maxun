@@ -745,22 +745,23 @@ func furniture_shadow_opacity() -> Vector2:
 	return Vector2(0.16, 0.50)
 
 
-# Soft contact band along a fence run. One stretched blob per wall keeps the
-# shading continuous instead of tiling a blob onto every 64 px segment.
+# Soft contact band along a fence run. The strip is a gradient across its width
+# and flat along the run, so tiling it never repeats a visible seam.
 func _draw_fence_shadow(rect: Rect2) -> void:
-	var tex := Art.tex("characters/contact_shadow.png")
-	if tex == null:
-		return
-	# Tiled, not stretched: the contact blob is a radial gradient, so stretching
-	# it across a 2000 px wall left a dark centre with faded ends.
+	# Tiled along the wall, so the strip must be flat along that axis: a radial
+	# blob repeats its bright seams every texture width and reads as banding.
 	if rect.size.x > rect.size.y:
-		var w := rect.size.x + 24.0
-		draw_texture_rect(tex, Rect2(rect.position.x - 12.0, rect.position.y + 24.0, w, 26.0), true, Color(1, 1, 1, 0.34))
-		draw_texture_rect(tex, Rect2(rect.position.x - 12.0, rect.position.y + 30.0, w, 16.0), true, Color(1, 1, 1, 0.22))
+		var htex := Art.tex("characters/fence_shadow_h.png")
+		if htex != null:
+			var w := rect.size.x + 24.0
+			draw_texture_rect(htex, Rect2(rect.position.x - 12.0, rect.position.y + 24.0, w, 26.0), true, Color(1, 1, 1, 0.34))
+			draw_texture_rect(htex, Rect2(rect.position.x - 12.0, rect.position.y + 30.0, w, 16.0), true, Color(1, 1, 1, 0.22))
 	else:
-		var h := rect.size.y + 24.0
-		draw_texture_rect(tex, Rect2(rect.position.x + rect.size.x * 0.5 - 2.0, rect.position.y - 12.0, 20.0, h), true, Color(1, 1, 1, 0.30))
-		draw_texture_rect(tex, Rect2(rect.position.x + rect.size.x * 0.5 + 2.0, rect.position.y - 12.0, 12.0, h), true, Color(1, 1, 1, 0.20))
+		var vtex := Art.tex("characters/fence_shadow_v.png")
+		if vtex != null:
+			var h := rect.size.y + 24.0
+			draw_texture_rect(vtex, Rect2(rect.position.x + rect.size.x * 0.5 - 2.0, rect.position.y - 12.0, 20.0, h), true, Color(1, 1, 1, 0.30))
+			draw_texture_rect(vtex, Rect2(rect.position.x + rect.size.x * 0.5 + 2.0, rect.position.y - 12.0, 12.0, h), true, Color(1, 1, 1, 0.20))
 
 
 func _draw_shadow(tex: Texture2D, centre: Vector2, w: float, h: float, passes: int, furniture := false) -> void:

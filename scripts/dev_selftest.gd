@@ -469,6 +469,26 @@ func _run() -> void:
 	# Fences are the perimeter; unshadowed rails read as a decal on the grass.
 	_check("fence run draws contact shading", game_src.contains("_draw_fence_shadow(rect)"))
 	_check("fence tiles shadow before rails", game_src.find("_draw_fence_shadow(rect)") < game_src.find("draw_texture_rect_region(fence_h"))
+	# The band is tiled along the wall, so any variation along that axis would
+	# repeat as visible seams every texture width.
+	var strip_h := Image.load_from_file("res://assets/pilot/characters/fence_shadow_h.png")
+	var flat_along := strip_h != null
+	if strip_h != null:
+		for x in strip_h.get_width():
+			for y in strip_h.get_height():
+				if not strip_h.get_pixel(x, y).is_equal_approx(strip_h.get_pixel(0, y)):
+					flat_along = false
+	_check("fence shadow strip is flat along the wall", flat_along)
+	var strip_v := Image.load_from_file("res://assets/pilot/characters/fence_shadow_v.png")
+	var flat_across := strip_v != null
+	if strip_v != null:
+		for y in strip_v.get_height():
+			for x in strip_v.get_width():
+				if not strip_v.get_pixel(x, y).is_equal_approx(strip_v.get_pixel(x, 0)):
+					flat_across = false
+	_check("fence shadow strip is flat across repeats", flat_across)
+	_check("fence shadow draws the flat strips",
+		game_src.contains('Art.tex("characters/fence_shadow_h.png")') and game_src.contains('Art.tex("characters/fence_shadow_v.png")'))
 	# bush_large: last solid row 106, anchor 104 => 3 px of art below the anchor.
 	# Pinned as a literal with a tight tolerance: if the art is redrawn the test
 	# must fail so the number gets re-measured, not silently absorbed.
