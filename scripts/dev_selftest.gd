@@ -16,6 +16,35 @@ func _ready() -> void:
 	_run.call_deferred()
 
 
+## Drive the player with the same vector a thumb would supply, through real
+## physics and real colliders. Everywhere else this suite teleports, which can
+## never catch a park that is walled off from the acorns.
+func _walk_near(who: Node2D, target: Vector2, budget_frames: int, stop := 55.0) -> bool:
+	var stuck := 0
+	var last: Vector2 = who.global_position
+	var side := 1.0
+	for i in budget_frames:
+		var to: Vector2 = target - who.global_position
+		if to.length() <= stop:
+			Globals.touch_move = Vector2.ZERO
+			return true
+		var dir: Vector2 = to.normalized()
+		if stuck > 12:
+			# Sliding along a trunk beats pushing into it forever.
+			dir = dir.rotated(side * PI * 0.5)
+		Globals.touch_move = dir
+		await get_tree().physics_frame
+		if who.global_position.distance_to(last) < 0.6:
+			stuck += 1
+			if stuck % 40 == 0:
+				side = -side
+		else:
+			stuck = 0
+		last = who.global_position
+	Globals.touch_move = Vector2.ZERO
+	return false
+
+
 func _check(label: String, condition: bool, detail := "") -> void:
 	_checks += 1
 	if condition:
@@ -53,6 +82,62 @@ func _run() -> void:
 
 	var acorns = get_tree().get_nodes_in_group("acorns")
 	_check("six acorns placed", acorns.size() == 6, "found %d" % acorns.size())
+
+	# Walkability first: no teleports. If a fence, hedge or invisible collider
+	# seals an acorn off, a thumb can never reach it and the run is unwinnable.
+	Globals.phase = "collect"
+	player.invuln = 999.0
+	# Guards and the detection loop are held still for this leg: being caught
+	# halfway would freeze the player and turn a walkability result into a
+	# stealth result. Detection has its own checks further down.
+	var held_guards := get_tree().get_nodes_in_group("guards")
+	for g in held_guards:
+		g.set_physics_process(false)
+		g.set_process(false)
+	game.set_process(false)
+	var scale_before := Engine.time_scale
+	Engine.time_scale = 4.0
+	# A pickup mid-walk would free the node being steered at; reachability is
+	# what this leg measures, not collection (the reload below restores them).
+	for a in acorns:
+		a.monitoring = false
+	var reached := 0
+	var unreachable: Array[String] = []
+	for a in acorns:
+		var at: Vector2 = a.global_position
+		if await _walk_near(player, at, 900):
+			reached += 1
+		else:
+			unreachable.append(str(at.round()))
+	Engine.time_scale = scale_before
+	game.set_process(true)
+	for g in held_guards:
+		g.set_physics_process(true)
+		g.set_process(true)
+	Globals.alert = 0.0
+	Globals.touch_move = Vector2.ZERO
+	player.global_position = game.SPAWN
+	player.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	_check("every acorn is reachable on foot", reached == acorns.size(),
+		"reached=%d/%d unreachable=%s" % [reached, acorns.size(), str(unreachable)])
+	_check("the gate is reachable on foot", await _walk_near(player, game.GATE_POS, 900), "from=%s" % str(player.global_position.round()))
+
+	# The walk picked acorns up on the way past, so the rest of the suite starts
+	# from a freshly loaded park. This also proves the scene boots twice.
+	get_tree().reload_current_scene()
+	for i in 4:
+		await get_tree().process_frame
+	game = get_tree().current_scene
+	while game == null or not game.has_method("is_in_bush"):
+		await get_tree().process_frame
+		game = get_tree().current_scene
+	player = get_tree().get_first_node_in_group("player")
+	acorns = get_tree().get_nodes_in_group("acorns")
+	guards = get_tree().get_nodes_in_group("guards")
+	if player != null:
+		player.invuln = 0.0
+	Globals.phase = "collect"
 
 	# Bush cover is real: acorn #1 sits inside a bush.
 	_check("bush cover active", game.is_in_bush(acorns[0].global_position))
