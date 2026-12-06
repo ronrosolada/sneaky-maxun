@@ -723,6 +723,32 @@ func _run() -> void:
 		"shade=%.2f top=%.3f" % [shade_a, title_top])
 	# The win screen must offer a visible tap target, not just the words "tap the
 	# screen": a child on a tablet needs something that looks pressable.
+	# Sound: every cue must be a real, original file that actually plays. A
+	# missing wav would fail silently in play() and the game would just be quiet.
+	var cues_ok := Sfx.CUES.size() == 4
+	var cue_note := ""
+	for cue in Sfx.CUES:
+		var path: String = Sfx.CUES[cue]
+		var stream = load(path)
+		if stream == null or FileAccess.get_file_as_bytes(path).size() < 2048:
+			cues_ok = false
+			cue_note += "%s missing; " % cue
+	_check("every sound cue is a real file", cues_ok, cue_note)
+	game._sfx.play("pickup")
+	var pickup_heard: bool = game._sfx.is_playing("pickup")
+	_check("a pickup is audible", pickup_heard, "playing=%s" % str(pickup_heard))
+	# The alert cue must fire on the way up, not every frame the alert is high.
+	Globals.phase = "collect"
+	Globals.alert = 0.0
+	game._alert_announced = false
+	game._sfx.reset()
+	game._process(0.016)
+	Globals.alert = 0.6
+	game._process(0.016)
+	var alert_heard: bool = game._sfx.is_playing("alert")
+	Globals.alert = 0.0
+	game._process(0.016)
+	_check("a rising alert is announced", alert_heard, "playing=%s" % str(alert_heard))
 	# An open gate must look open: same sprite in both states was the bug.
 	var shut_img: Image = Art.tex(game.gate_texture_path(false)).get_image()
 	var open_img: Image = Art.tex(game.gate_texture_path(true)).get_image()

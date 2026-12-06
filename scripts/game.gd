@@ -53,6 +53,8 @@ var _caught_timer := 0.0
 ## True when running under the screenshot hook; end states must hold still.
 var _capture_mode := false
 var _forced_alert := -1.0
+var _sfx: Sfx
+var _alert_announced := false
 var _phase_seen := ""
 
 
@@ -70,6 +72,8 @@ func _ready() -> void:
 	_spawn_acorns()
 	_spawn_player()
 	_spawn_guards()
+	_sfx = Sfx.new()
+	add_child(_sfx)
 	_build_gate()
 	_add_touch_controls()
 	_add_hud()
@@ -121,6 +125,12 @@ func _process(delta: float) -> void:
 				Globals.alert = maxf(0.0, Globals.alert - delta * 0.38)
 			if _forced_alert >= 0.0:
 				Globals.alert = _forced_alert
+			# A stealth game needs to be heard as well as seen: one cue as a
+			# ranger starts to notice, and it re-arms only once the alert drops.
+			var alerting := Globals.alert > 0.45
+			if alerting and not _alert_announced:
+				_sfx.play("alert", 1.0, -7.0)
+			_alert_announced = alerting
 			if Globals.alert >= 1.0:
 				_catch_player()
 		"caught":
@@ -155,11 +165,16 @@ func _tick_caught(delta: float) -> void:
 
 func _catch_player() -> void:
 	Globals.phase = "caught"
+	_sfx.play("caught", 1.0, -5.0)
 	Globals.message = ""
 	_caught_timer = 1.25
 
 
 func _respawn() -> void:
+	# After a respawn the alert is back at zero, so its cue must be re-armed.
+	_alert_announced = false
+	if _sfx != null:
+		_sfx.reset()
 	Globals.alert = 0.0
 	Globals.phase = "escape" if Globals.acorns >= ACORN_TOTAL else "collect"
 	player.global_position = SPAWN
@@ -171,6 +186,8 @@ func _respawn() -> void:
 
 func _on_acorn_collected(_acorn: Node) -> void:
 	Globals.acorns += 1
+	# Slight pitch jitter so six pickups in a row don't sound like one sample.
+	_sfx.play("pickup", randf_range(0.97, 1.06))
 	if Globals.acorns >= ACORN_TOTAL and Globals.phase != "won":
 		Globals.phase = "escape"
 		Globals.message = "All six acorns!\nThe gate is open."
@@ -190,6 +207,7 @@ func _on_gate_entered(body: Node2D) -> void:
 		Globals.phase = "won"
 		Globals.alert = 0.0
 		Globals.message = ""
+		_sfx.play("escape", 1.0, -4.0)
 		queue_redraw()
 
 

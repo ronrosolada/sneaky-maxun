@@ -10,6 +10,7 @@ OUT="build/sneaky-maxun.apk"
 # Generated art must match its source: shipping a stale sprite means the game is
 # not what the repo says it is.
 python3 tools/check_art_fresh.py
+python3 -B tools/make_audio.py --check
 rm -f "$OUT" "$OUT.idsig"
 godot --headless --path . --export-debug "Android" "$OUT"
 if [[ ! -s "$OUT" ]]; then
