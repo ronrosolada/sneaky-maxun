@@ -497,6 +497,13 @@ func _run() -> void:
 				if not strip_v.get_pixel(x, y).is_equal_approx(strip_v.get_pixel(x, 0)):
 					flat_across = false
 	_check("fence shadow strip is flat across repeats", flat_across)
+	# Canopy volume comes from a real gradient: the two upper layers must be
+	# filled by reference, and the accents softened, or the art flattens again.
+	var park_src := FileAccess.get_file_as_string("res://assets/source/park.py")
+	_check("canopy declares the gradient", park_src.contains("linear_gradient('canopy_lit'") and park_src.contains("linear_gradient('canopy_warm'"))
+	_check("canopy upper layers are gradient-filled", park_src.count("'url(#canopy_lit)'") >= 2 and park_src.count("'url(#canopy_warm)'") == 1,
+		"lit=%d warm=%d" % [park_src.count("'url(#canopy_lit)'"), park_src.count("'url(#canopy_warm)'")])
+	_check("canopy accent leaves are softened", park_src.contains("o=.65"))
 	_check("fence shadow draws the flat strips",
 		game_src.contains('Art.tex("characters/fence_shadow_h.png")') and game_src.contains('Art.tex("characters/fence_shadow_v.png")'))
 	# bush_large: last solid row 106, anchor 104 => 3 px of art below the anchor.

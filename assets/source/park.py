@@ -1,6 +1,6 @@
 """Modular park illustration. All path mouths are 36 px wide, centered at 32."""
 import random
-from vector import contact, e, g, p, r
+from vector import contact, defs, e, g, linear_gradient, p, r
 
 
 def grass(index):
@@ -47,29 +47,33 @@ def fence(kind):
     return art
 
 
-def leaf(x,y,angle=0,s: float=1,c='#9ACF58'):
-    return g(f'translate({x} {y}) rotate({angle}) scale({s})',p('M-6 2 Q-4 -5 6 -4 Q5 3 -2 4Z',c))
+def leaf(x,y,angle=0,s: float=1,c='#9ACF58',o: float=1):
+    return g(f'translate({x} {y}) rotate({angle}) scale({s})',p('M-6 2 Q-4 -5 6 -4 Q5 3 -2 4Z',c,o=o))
 
 
 def canopy(kind):
+    # A single light direction across the canopy reads as volume; flat fills per
+    # layer read as paper cut-outs. Upper-left light, lower-right shade.
+    lit = defs(linear_gradient('canopy_lit',[(0,'#78AE54',1),(1,'#4B8944',1)]),
+               linear_gradient('canopy_warm',[(0,'#6FA24C',1),(1,'#437F3C',1)]))
     if kind=='tree_large':
-        art = p('M78 105 Q84 130 78 156 L65 168 Q67 173 78 170 L92 164 L101 175 Q111 180 116 170 L110 156 L114 107Z','#674A34')
+        art = lit + p('M78 105 Q84 130 78 156 L65 168 Q67 173 78 170 L92 164 L101 175 Q111 180 116 170 L110 156 L114 107Z','#674A34')
         art += p('M86 103 L100 98 Q95 146 100 163 Q89 169 82 165 Q92 151 86 103Z','#B28253')
         art += p('M89 143 Q96 135 93 118 M99 160 l4 7','none','#805437',2.4)
         art += p('M23 83 Q10 64 25 52 Q20 35 43 28 Q48 13 72 20 Q93 7 111 23 Q133 12 151 34 Q175 34 171 56 Q192 68 176 93 Q178 113 150 117 Q130 137 108 126 Q83 140 64 123 Q41 128 34 107 Q16 105 23 83Z','#335935')
         art += p('M22 76 Q13 59 30 50 Q25 35 46 30 Q50 16 73 23 Q89 10 111 26 Q135 17 149 37 Q170 34 169 58 Q187 64 177 81 Q169 97 149 98 Q135 117 112 105 Q91 122 73 108 Q51 121 39 99 Q17 97 22 76Z','#428741')
-        art += p('M28 58 Q34 44 49 44 Q51 25 75 27 Q87 18 105 29 Q105 41 121 44 Q123 59 109 64 Q99 79 82 69 Q70 82 53 72 Q34 79 28 66Z','#62AE4B')
-        art += p('M104 70 Q113 57 130 59 Q143 45 157 59 Q170 65 162 80 Q154 91 138 86 Q128 104 111 91Z','#56A244')
+        art += p('M28 58 Q34 44 49 44 Q51 25 75 27 Q87 18 105 29 Q105 41 121 44 Q123 59 109 64 Q99 79 82 69 Q70 82 53 72 Q34 79 28 66Z','url(#canopy_lit)')
+        art += p('M104 70 Q113 57 130 59 Q143 45 157 59 Q170 65 162 80 Q154 91 138 86 Q128 104 111 91Z','url(#canopy_warm)')
         points=[(48,53,-20),(57,57,32),(67,38,-44),(93,47,28),(128,44,10),(144,70,-25),(126,78,29),(78,91,-16),(53,91,36)]
     else:
-        art = p('M10 79 Q6 61 24 52 Q22 39 44 36 Q51 19 73 30 Q89 18 105 39 Q125 40 126 59 Q143 70 132 86 Q123 103 104 101 Q85 111 70 104 Q45 112 29 100 Q10 99 10 79Z','grass_deep')
+        art = lit + p('M10 79 Q6 61 24 52 Q22 39 44 36 Q51 19 73 30 Q89 18 105 39 Q125 40 126 59 Q143 70 132 86 Q123 103 104 101 Q85 111 70 104 Q45 112 29 100 Q10 99 10 79Z','grass_deep')
         art += p('M11 75 Q10 61 28 53 Q26 40 48 39 Q58 24 75 32 Q91 23 104 42 Q125 45 125 63 Q140 71 129 83 Q118 94 100 91 Q86 102 69 94 Q43 103 33 89 Q15 91 11 75Z','#4F913F')
-        art += p('M20 67 Q26 57 39 57 Q39 44 55 43 Q68 33 80 44 Q99 38 105 55 Q120 55 125 68 Q116 78 101 72 Q86 83 72 75 Q57 85 46 73 Q30 80 20 67Z','#6BB04C')
+        art += p('M20 67 Q26 57 39 57 Q39 44 55 43 Q68 33 80 44 Q99 38 105 55 Q120 55 125 68 Q116 78 101 72 Q86 83 72 75 Q57 85 46 73 Q30 80 20 67Z','url(#canopy_lit)')
         points=[(39,57,32),(52,48,-35),(63,62,37),(87,51,0),(100,64,-42),(115,75,12),(38,82,35),(79,86,-12)]
     for j,(x,y,a) in enumerate(points):
         art += leaf(x,y,a,.76 if j%2 else 1.05,'#89BE53' if kind=='bush_large' else '#9ACF58')
         if j%3==0:
-            art += leaf(x+7,y+2,a+38,.62,'#85B94C')
+            art += leaf(x+7,y+2,a+38,.62,'#85B94C',o=.65)
     return art
 
 

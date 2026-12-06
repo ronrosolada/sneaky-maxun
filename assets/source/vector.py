@@ -23,6 +23,18 @@ def e(x,y,rx,ry,f,s='none',sw: float=1,o: float=1):
 def r(x,y,w,h,rr,f,s='none',sw: float=1,o: float=1):
     return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rr}" {style(f,s,sw,o)}/>'
 
+def linear_gradient(gid, stops, x1=0.0, y1=0.0, x2=1.0, y2=1.0):
+    """`stops` is a list of (offset, colour, opacity) run top-left to bottom-right."""
+    body = ''.join(f'<stop offset="{off}" stop-color="{color(c)}" stop-opacity="{op}"/>'
+                   for off, c, op in stops)
+    return (f'<linearGradient id="{gid}" x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}">'
+            f'{body}</linearGradient>')
+
+
+def defs(*items):
+    return '<defs>' + ''.join(items) + '</defs>'
+
+
 def g(transform, body):
     return f'<g transform="{transform}">{body}</g>'
 
