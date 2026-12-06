@@ -15,6 +15,7 @@ var _acorn_label: Label
 var _clock_icon: TextureRect
 var _timer: Label
 var _status: Label
+var _message_panel: Panel
 var _message: Label
 var _hint: Label
 var _hint_panel: Panel
@@ -105,19 +106,34 @@ func _ready() -> void:
 	_alert_icon.offset_top = 22
 	_alert_icon.offset_bottom = 42
 
-	# --- centre message ----------------------------------------------------
-	_message = _label(root, Vector2.ZERO, 40, Color(1.0, 0.95, 0.78))
-	_message.anchor_left = 0.5
-	_message.anchor_right = 0.5
-	_message.anchor_top = 0.5
-	_message.anchor_bottom = 0.5
-	_message.offset_left = -520
-	_message.offset_right = 520
-	_message.offset_top = -180
-	_message.offset_bottom = 160
+	# --- centre message, on the pack's 9-slice panel -----------------------
+	_message_panel = Panel.new()
+	var msg_style := StyleBoxTexture.new()
+	var panel_tex := Art.tex("ui/panel_9slice.png")
+	if panel_tex:
+		msg_style.texture = panel_tex
+		msg_style.set_texture_margin_all(28)
+	msg_style.content_margin_left = 48
+	msg_style.content_margin_right = 48
+	msg_style.content_margin_top = 30
+	msg_style.content_margin_bottom = 30
+	_message_panel.add_theme_stylebox_override("panel", msg_style)
+	_message_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_message_panel.visible = false
+	root.add_child(_message_panel)
+	_message_panel.anchor_left = 0.5
+	_message_panel.anchor_right = 0.5
+	_message_panel.anchor_top = 0.5
+	_message_panel.anchor_bottom = 0.5
+	_message_panel.offset_left = -300
+	_message_panel.offset_right = 300
+	_message_panel.offset_top = -120
+	_message_panel.offset_bottom = 120
+
+	_message = _label(_message_panel, Vector2.ZERO, 40, Color(1.0, 0.95, 0.78))
+	_message.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_message.visible = false
 
 	# --- desktop-only hint -------------------------------------------------
 	_hint_panel = Panel.new()
@@ -235,15 +251,19 @@ func _process(delta: float) -> void:
 
 	if Globals.phase == "won":
 		_message.visible = true
+		_message_panel.visible = true
 		_message.text = "ESCAPED!\n\nTap the screen or press R\nto run it again"
 	elif Globals.phase == "caught":
 		_message.visible = true
+		_message_panel.visible = true
 		_message.text = "SPOTTED!\n\nBack to the start..."
 	elif Globals.message != "":
 		_message.visible = true
+		_message_panel.visible = true
 		_message.text = Globals.message
 	else:
 		_message.visible = false
+		_message_panel.visible = false
 
 
 func _format_time(seconds: float) -> String:

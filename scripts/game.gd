@@ -47,7 +47,19 @@ func _ready() -> void:
 	_add_touch_controls()
 	_add_hud()
 	_add_title_screen()
+	_apply_phase_override()
 	queue_redraw()
+
+
+## `-- --phase=won|caught` forces an end state so the result panels can be
+## captured and reviewed without having to actually escape or get spotted.
+func _apply_phase_override() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if not arg.begins_with("--phase="):
+			continue
+		var want := arg.get_slice("=", 1)
+		if want in ["won", "caught", "escape"]:
+			Globals.phase = want
 
 
 func _process(delta: float) -> void:
