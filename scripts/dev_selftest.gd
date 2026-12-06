@@ -279,6 +279,19 @@ func _run() -> void:
 	_check("sneak squashes sprite shorter", crouch_scale.y < standing_scale.y, "stand=%s crouch=%s" % [standing_scale, crouch_scale])
 	_check("sneak squash widens sprite", crouch_scale.x > standing_scale.x, "stand=%s crouch=%s" % [standing_scale, crouch_scale])
 
+	# Softer calm overlays retain full warning contrast and detection geometry.
+	var cue_guard = get_tree().get_first_node_in_group("guards")
+	var saved_alert: float = Globals.alert
+	Globals.alert = 0.0
+	var calm_cue: Vector2 = cue_guard.vision_opacity()
+	var calm_angle: float = cue_guard.drawn_half_angle()
+	Globals.alert = 1.0
+	var urgent_cue: Vector2 = cue_guard.vision_opacity()
+	_check("calm guard overlay stays subtle", calm_cue.x <= 0.07 and calm_cue.y <= 0.13)
+	_check("urgent guard warning retains contrast", is_equal_approx(urgent_cue.x, 0.33) and is_equal_approx(urgent_cue.y, 0.42))
+	_check("cue urgency preserves cone geometry", is_equal_approx(calm_angle, cue_guard.drawn_half_angle()))
+	Globals.alert = saved_alert
+
 	# Detection capsule should hug its contents and leave status text unobscured.
 	var hud_node = get_tree().get_first_node_in_group("hud")
 	_check("detection capsule has balanced right padding", absf(hud_node._alert_pill.size.x - hud_node._alert_bg.position.x - hud_node._alert_bg.size.x - 12.0) < 0.1)

@@ -140,6 +140,12 @@ func _can_see(player) -> bool:
 	return hit.is_empty()
 
 
+## Calm patrols stay subtle; exposure restores the stronger warning treatment.
+func vision_opacity() -> Vector2:
+	var urgency := clampf(Globals.alert, 0.0, 1.0)
+	return Vector2(lerpf(0.065, 0.33, urgency), lerpf(0.12, 0.42, urgency))
+
+
 func _draw() -> void:
 	# Vision cone (local +X points along `facing` because the node is rotated).
 	# Drawn as radial bands that fade outward: a flat-filled wedge read as a
@@ -149,7 +155,7 @@ func _draw() -> void:
 	# Match the real detection arc: crouching narrows it in _can_see, so the
 	# drawn wedge has to narrow with it or the outer edges lie.
 	var half := drawn_half_angle()
-	var base_alpha := 0.13 + 0.20 * Globals.alert
+	var base_alpha := vision_opacity().x
 	for b in range(bands):
 		var near := VIEW_RANGE * float(b) / float(bands)
 		var far := VIEW_RANGE * float(b + 1) / float(bands)
@@ -162,7 +168,7 @@ func _draw() -> void:
 		])
 		draw_colored_polygon(poly, Color(1.0, 0.84, 0.26, a_here))
 	# Faint edge rays so the sight line still reads on busy grass.
-	var edge_color := Color(1.0, 0.90, 0.40, 0.22 + 0.20 * Globals.alert)
+	var edge_color := Color(1.0, 0.90, 0.40, vision_opacity().y)
 	for sign in [-1.0, 1.0]:
 		var e := Vector2(cos(half * sign), sin(half * sign))
 		draw_line(Vector2.ZERO, e * VIEW_RANGE, edge_color, 1.5)
