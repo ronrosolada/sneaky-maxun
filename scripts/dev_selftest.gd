@@ -58,6 +58,38 @@ func _run() -> void:
 	_check("bush cover active", game.is_in_bush(acorns[0].global_position))
 	_check("open ground is not cover", not game.is_in_bush(Vector2(720, 1160)))
 
+	# Back must not kill a run in progress, and must quit while the card is up.
+	# The suite has no card of its own, so build one: null card and a live card
+	# that has not been tapped are both "quit".
+	var back_no_card: String = game.back_action()
+	var title_script := load("res://scripts/title_screen.gd")
+	var card = title_script.new()
+	add_child(card)
+	var back_on_card: String = game.back_action()
+	card._start()
+	var back_midrun: String = game.back_action()
+	_check("back quits from the card and returns to it mid-run",
+		back_no_card == "quit" and back_on_card == "quit" and back_midrun == "title",
+		"none=%s card=%s midrun=%s" % [back_no_card, back_on_card, back_midrun])
+	card.queue_free()
+	# Source-level on purpose: actually pressing Esc would quit or reload the
+	# scene in the middle of the suite, so the decision above is behavioural and
+	# the wiring it feeds is asserted here.
+	var back_src := FileAccess.get_file_as_string("res://scripts/game.gd")
+	_check("back is wired to the key and the Android button",
+		back_src.contains("is_action_pressed(\"ui_cancel\")") and back_src.contains("NOTIFICATION_WM_GO_BACK_REQUEST"),
+		"key=%s android=%s" % [back_src.contains("ui_cancel"), back_src.contains("GO_BACK_REQUEST")])
+
+	# A fresh run must not inherit the last one's acorns or message.
+	Globals.acorns = 4
+	Globals.alert = 0.8
+	Globals.message = "leftover"
+	game.reset_run_state()
+	_check("a fresh run starts from zero",
+		Globals.acorns == 0 and Globals.alert == 0.0 and Globals.message == "",
+		"acorns=%d alert=%.2f msg=%s" % [Globals.acorns, Globals.alert, Globals.message])
+	Globals.phase = "collect"
+
 	# The gate has to refuse an early visit. Without this pin, deleting the acorn
 	# check makes the run winnable in five seconds and every other check still
 	# passes, because they all collect first.

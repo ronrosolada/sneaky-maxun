@@ -55,6 +55,7 @@ var _capture_mode := false
 var _forced_alert := -1.0
 var _sfx: Sfx
 var _alert_announced := false
+var _back_busy := false
 var _phase_seen := ""
 
 
@@ -447,6 +448,50 @@ func _add_hud() -> void:
 	canvas.layer = 10
 	add_child(canvas)
 	canvas.add_child(HudScript.new())
+
+
+## What back means right now: quitting from the title card is correct, but
+## killing the app mid-run loses a child's progress, so back in play returns to
+## the title instead.
+func back_action() -> String:
+	var card := get_tree().get_first_node_in_group("title")
+	if card == null or not card.is_started():
+		return "quit"
+	return "title"
+
+
+func _handle_back() -> void:
+	# Android can deliver both the button and the key for one press; reloading
+	# the scene twice in a frame would restart the run twice.
+	if _back_busy:
+		return
+	_back_busy = true
+	if back_action() == "quit":
+		get_tree().quit()
+		return
+	reset_run_state()
+	get_tree().reload_current_scene()
+
+
+## Clear everything a fresh run owns. Scene reload rebuilds the acorns; this is
+## only the global state that would otherwise leak into the next run.
+func reset_run_state() -> void:
+	Globals.acorns = 0
+	Globals.alert = 0.0
+	Globals.phase = "collect"
+	Globals.message = ""
+	_alert_announced = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		_handle_back()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST:
+		_handle_back()
 
 
 func _add_title_screen() -> void:

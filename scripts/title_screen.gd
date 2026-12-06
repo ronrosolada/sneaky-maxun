@@ -13,6 +13,7 @@ var _font: SystemFont
 
 func _ready() -> void:
 	layer = 30
+	add_to_group("title")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 	_font = SystemFont.new()
@@ -114,6 +115,11 @@ func _input(event: InputEvent) -> void:
 		go = true
 	if go:
 		_start()
+
+
+## True once the player has tapped through the card.
+func is_started() -> bool:
+	return _started
 
 
 func _start() -> void:
