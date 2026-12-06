@@ -298,6 +298,15 @@ func _run() -> void:
 	_check("cue urgency preserves cone geometry", is_equal_approx(calm_angle, cue_guard.drawn_half_angle()))
 	Globals.alert = saved_alert
 
+	# Pin the production draw wiring as well as helper output values.
+	var guard_source := FileAccess.get_file_as_string("res://scripts/guard.gd")
+	var draw_start := guard_source.find("func _draw() -> void:")
+	_check("guard draw source exists", draw_start >= 0)
+	if draw_start >= 0:
+		var draw_source := guard_source.substr(draw_start)
+		_check("guard fill consumes opacity helper", draw_source.contains("var base_alpha := vision_opacity().x") and draw_source.contains("var a_here := base_alpha *") and draw_source.contains("draw_colored_polygon(poly, Color(1.0, 0.84, 0.26, a_here))"))
+		_check("guard rays consume opacity helper", draw_source.contains("var edge_color := Color(1.0, 0.90, 0.40, vision_opacity().y)") and draw_source.contains("draw_line(Vector2.ZERO, e * VIEW_RANGE, edge_color, 1.5)"))
+
 	# Detection capsule should hug its contents and leave status text unobscured.
 	var hud_node = get_tree().get_first_node_in_group("hud")
 	_check("detection capsule has balanced right padding", absf(hud_node._alert_pill.size.x - hud_node._alert_bg.position.x - hud_node._alert_bg.size.x - 12.0) < 0.1)
