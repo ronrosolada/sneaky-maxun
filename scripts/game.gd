@@ -444,6 +444,20 @@ func _draw() -> void:
 						Rect2(rect.position.x + rect.size.x * 0.5 - 32.0, fy, 64.0, fh),
 						Rect2(0, 0, 64.0, fh))
 					fy += 64.0
+		# The perimeter joins tile both rails straight through the corner, so the
+		# overlap reads as two fences crossing. A shared corner post replaces the
+		# doubled rail ends at each perimeter joint. Collision is unchanged.
+		var corner := Art.tex("environment/fence_corner.png")
+		if corner:
+			for c in [
+				Vector2(WORLD.size.x - 40.0, 40.0),          # north-east
+				Vector2(0.0, 40.0),                          # north-west
+				Vector2(0.0, WORLD.size.y - 40.0),           # south-west
+				Vector2(WORLD.size.x - 40.0, WORLD.size.y - 40.0),  # south-east
+			]:
+				draw_texture_rect_region(corner,
+					Rect2(c.x - 32.0, c.y - 32.0, 64.0, 64.0),
+					Rect2(0, 0, 64.0, 64.0))
 	else:
 		for rect in walls:
 			draw_rect(rect, Color(0.28, 0.19, 0.11))
