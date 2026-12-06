@@ -75,8 +75,8 @@ func _ready() -> void:
 	_status.anchor_right = 0.5
 	_status.offset_left = -110
 	_status.offset_right = 110
-	_status.offset_top = 44
-	_status.offset_bottom = 66
+	_status.offset_top = 62
+	_status.offset_bottom = 84
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	# --- detection meter ---------------------------------------------------
@@ -94,8 +94,10 @@ func _ready() -> void:
 	_alert_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_alert_pill.anchor_left = 0.5
 	_alert_pill.anchor_right = 0.5
-	_alert_pill.offset_left = -BAR_W * 0.5 - 76
-	_alert_pill.offset_right = BAR_W * 0.5 + 76
+	# Track starts at 152, spans BAR_W - 106, then has 12 px right padding.
+	var capsule_width := 152.0 + BAR_W - 106.0 + 12.0
+	_alert_pill.offset_left = -capsule_width * 0.5
+	_alert_pill.offset_right = capsule_width * 0.5
 	_alert_pill.offset_top = 22
 	_alert_pill.offset_bottom = 22 + BAR_H + 24
 	root.add_child(_alert_pill)

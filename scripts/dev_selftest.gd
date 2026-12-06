@@ -274,6 +274,11 @@ func _run() -> void:
 	_check("sneak squashes sprite shorter", crouch_scale.y < standing_scale.y, "stand=%s crouch=%s" % [standing_scale, crouch_scale])
 	_check("sneak squash widens sprite", crouch_scale.x > standing_scale.x, "stand=%s crouch=%s" % [standing_scale, crouch_scale])
 
+	# Detection capsule should hug its contents and leave status text unobscured.
+	var hud_node = get_tree().get_first_node_in_group("hud")
+	_check("detection capsule has balanced right padding", absf(hud_node._alert_pill.size.x - hud_node._alert_bg.position.x - hud_node._alert_bg.size.x - 12.0) < 0.1)
+	_check("status clears detection capsule", hud_node._status.position.y >= hud_node._alert_pill.position.y + hud_node._alert_pill.size.y + 8.0)
+
 	# Sprite-sheet contract: every declared frame must lie inside its atlas.
 	var maxun := Art.maxun_frames()
 	var contract_ok := true
