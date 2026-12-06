@@ -92,11 +92,16 @@ func _ready() -> void:
 	# eye and the bar inside one capsule with a word on it, so the widget says
 	# what it is before a ranger ever shows up.
 	_alert_pill = Panel.new()
+	# A smooth full-radius capsule read as UI pasted over the park. The pack's
+	# paper-and-ink recipe instead: warm cream card, a drawn dark edge, a small
+	# radius, and a soft drop shadow so it floats the way the 9-slice panels do.
 	var pill_style := StyleBoxFlat.new()
-	pill_style.bg_color = Color(0.90, 0.95, 0.86, 0.80)
-	pill_style.set_corner_radius_all(int((BAR_H + 24.0) * 0.5))
-	pill_style.border_color = Color(0.16, 0.24, 0.14, 0.30)
-	pill_style.set_border_width_all(1)
+	pill_style.bg_color = Color(0.97, 0.93, 0.80, 0.93)
+	pill_style.set_corner_radius_all(7)
+	pill_style.border_color = Color(0.31, 0.23, 0.15, 0.85)
+	pill_style.set_border_width_all(2)
+	pill_style.shadow_color = Color(0.10, 0.08, 0.05, 0.22)
+	pill_style.shadow_size = 3
 	_alert_pill.add_theme_stylebox_override("panel", pill_style)
 	_alert_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_alert_pill.anchor_left = 0.5
@@ -111,7 +116,7 @@ func _ready() -> void:
 
 	_alert_icon = _icon(_alert_pill, "ui/icon_eye.png", Vector2(9, 12), 20.0)
 
-	_alert_label = _label(_alert_pill, Vector2(34, 0), 13, Color(0.10, 0.17, 0.09, 0.92))
+	_alert_label = _label(_alert_pill, Vector2(34, 0), 13, Color(0.24, 0.18, 0.11, 0.95), false)
 	_alert_label.text = "DETECTION"
 	_alert_label.size = Vector2(112, BAR_H + 24)
 	_alert_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -120,8 +125,8 @@ func _ready() -> void:
 	var track_style := StyleBoxFlat.new()
 	# A near-black track read as an inactive slot; give the empty channel enough
 	# contrast to look like a meter waiting to fill.
-	track_style.bg_color = Color(0.16, 0.26, 0.16, 0.55)
-	track_style.set_corner_radius_all(int(BAR_H * 0.5))
+	track_style.bg_color = Color(0.32, 0.25, 0.17, 0.55)
+	track_style.set_corner_radius_all(3)
 	_alert_bg.add_theme_stylebox_override("panel", track_style)
 	_alert_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_alert_bg.position = Vector2(152, 12)
@@ -181,8 +186,10 @@ func _ready() -> void:
 	# --- desktop-only hint -------------------------------------------------
 	_hint_panel = Panel.new()
 	var hint_style := StyleBoxFlat.new()
-	hint_style.bg_color = Color(0.03, 0.05, 0.03, 0.70)
-	hint_style.set_corner_radius_all(10)
+	hint_style.bg_color = Color(0.97, 0.93, 0.80, 0.93)
+	hint_style.set_corner_radius_all(7)
+	hint_style.border_color = Color(0.31, 0.23, 0.15, 0.85)
+	hint_style.set_border_width_all(2)
 	_hint_panel.add_theme_stylebox_override("panel", hint_style)
 	_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_hint_panel)
@@ -193,7 +200,7 @@ func _ready() -> void:
 	_hint_panel.offset_top = -66
 	_hint_panel.offset_bottom = -34
 
-	_hint = _label(root, Vector2(24, 0), 16, Color(0.92, 0.94, 0.88, 0.92))
+	_hint = _label(root, Vector2(24, 0), 16, Color(0.24, 0.18, 0.11, 0.95), false)
 	_hint.anchor_top = 1.0
 	_hint.anchor_bottom = 1.0
 	_hint.offset_left = 24

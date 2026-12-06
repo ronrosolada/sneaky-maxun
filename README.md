@@ -35,7 +35,7 @@ godot --headless --path . -- --selftest
 The self-test exercises spawn, guard count, acorn placement, bush cover, all six pickups, the escape gate, detection → caught, and respawn. Expected last line:
 
 ```
-SELFTEST PASS  (152 checks, 0 failures)
+SELFTEST PASS  (153 checks, 0 failures)
 ```
 
 ## Build the Android APK (debug)
@@ -91,6 +91,6 @@ docs/screenshots/       desktop and Android captures
 
 **Milestone 1 (vertical slice) is built and verified.** Self-test 11/11 passes; the debug APK renders on an Android API 35 emulator; title tap-to-start and held SNEAK were exercised on the final build, joystick movement on the preceding build; title and gameplay frames were reviewed. The original art pass (characters, environment, UI, key art) is integrated. Details in `docs/QA.md`; screenshots in `docs/screenshots/`.
 
-Current hardening: the headless suite now passes 152 checks, including animation atlas bounds, live stance transitions, result-state stealth cleanup, HUD spacing, and guard-overlay contracts. Tablet QA has verified held/released SNEAK feedback plus caught and escape-ready text layouts. Those device observations are separate from the automated checks; source-contract tests do not prove rendered pixels.
+Current hardening: the headless suite now passes 153 checks, including animation atlas bounds, live stance transitions, result-state stealth cleanup, HUD spacing, and guard-overlay contracts. Tablet QA has verified held/released SNEAK feedback plus caught and escape-ready text layouts. Those device observations are separate from the automated checks; source-contract tests do not prove rendered pixels.
 
 The visual pass is not yet accepted as complete. The proposed next step is differentiated bench planting, a worn trailhead verge, and the existing open picnic clearing, pending design approval. Larger maps, food stealing, disguises, and quests remain roadmap work, not delivered features. See `docs/GAME_DESIGN.md`.

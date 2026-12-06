@@ -671,6 +671,13 @@ func _run() -> void:
 	# Detection capsule should hug its contents and leave status text unobscured.
 	var hud_node = get_tree().get_first_node_in_group("hud")
 	_check("detection capsule has balanced right padding", absf(hud_node._alert_pill.size.x - hud_node._alert_bg.position.x - hud_node._alert_bg.size.x - 12.0) < 0.1)
+	# The pill has to wear the park's paper-and-ink recipe, not a smooth capsule:
+	# small radius, a real border, near-opaque cream.
+	var pill_style: StyleBoxFlat = hud_node._alert_pill.get_theme_stylebox("panel")
+	_check("detection pill wears the paper and ink recipe",
+		pill_style is StyleBoxFlat and pill_style.corner_radius_top_left <= 8
+		and pill_style.border_width_top >= 2 and pill_style.bg_color.a >= 0.9,
+		"r=%d bw=%d a=%.2f" % [pill_style.corner_radius_top_left, pill_style.border_width_top, pill_style.bg_color.a])
 	_check("status clears detection capsule", hud_node._status.position.y >= hud_node._alert_pill.position.y + hud_node._alert_pill.size.y + 8.0)
 
 	# Sprite-sheet contract: every declared frame must lie inside its atlas.
