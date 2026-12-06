@@ -5,6 +5,7 @@ class_name AcornPickup
 signal collected(acorn: AcornPickup)
 
 var _t := 0.0
+var _collected := false
 var _sprite: Sprite2D
 
 
@@ -46,6 +47,18 @@ func _draw() -> void:
 
 
 func _on_body_entered(body: Node2D) -> void:
-	if body.is_in_group("player"):
-		collected.emit(self)
-		queue_free()
+	if _collected or not body.is_in_group("player"):
+		return
+	# A pickup that just disappears reads as a despawn, not a reward: stop
+	# listening, count it once, and let the sprite pop before the node goes.
+	_collected = true
+	monitoring = false
+	collected.emit(self)
+	set_process(false)
+	z_index = 10
+
+	var tw := create_tween()
+	tw.tween_property(_sprite, "scale", Vector2(1.25, 1.25), 0.09).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(_sprite, "scale", Vector2(0.05, 0.05), 0.16).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(self, "modulate:a", 0.0, 0.16)
+	tw.tween_callback(queue_free)

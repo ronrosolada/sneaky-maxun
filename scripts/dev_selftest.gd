@@ -103,6 +103,23 @@ func _run() -> void:
 	player.global_position = Vector2(720, 1160)
 	await get_tree().physics_frame
 
+	# A pickup must count exactly once and pop before it disappears. The old
+	# code freed the node inside the handler, so a double body_entered could
+	# double count and the acorn blinked out with no reward beat at all.
+	var probe: AcornPickup = acorns[0]
+	var before := Globals.acorns
+	probe._on_body_entered(player)
+	probe._on_body_entered(player)
+	# queue_free() is deferred, so "still valid" proves nothing on its own: step
+	# into the tween and require the sprite to have grown.
+	for i in 6:
+		await get_tree().process_frame
+	var grew := is_instance_valid(probe) and probe._sprite.scale.x > 0.6
+	var popped := grew and probe._collected and not probe.monitoring
+	_check("a collected acorn pops and counts once",
+		Globals.acorns == before + 1 and popped,
+		"acorns=%d alive=%s scale=%.2f" % [Globals.acorns, str(is_instance_valid(probe)), probe._sprite.scale.x if is_instance_valid(probe) else -1.0])
+
 	# Collect every acorn by walking the body onto it.
 	player.invuln = 999.0
 	for acorn in acorns:
