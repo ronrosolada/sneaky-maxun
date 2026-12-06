@@ -167,6 +167,8 @@ func _tick_caught(delta: float) -> void:
 func _catch_player() -> void:
 	Globals.phase = "caught"
 	_sfx.play("caught", 1.0, -5.0)
+	if player != null:
+		player.shake(6.0, 0.22)
 	Globals.message = ""
 	_caught_timer = 1.25
 

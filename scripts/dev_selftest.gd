@@ -19,11 +19,14 @@ func _ready() -> void:
 ## Drive the player with the same vector a thumb would supply, through real
 ## physics and real colliders. Everywhere else this suite teleports, which can
 ## never catch a park that is walled off from the acorns.
-func _walk_near(who: Node2D, target: Vector2, budget_frames: int, stop := 55.0) -> bool:
+func _walk_near(who: Node2D, target: Vector2, budget_frames: int, stop := 55.0, done := Callable()) -> bool:
 	var stuck := 0
 	var last: Vector2 = who.global_position
 	var side := 1.0
 	for i in budget_frames:
+		if done.is_valid() and done.call():
+			Globals.touch_move = Vector2.ZERO
+			return true
 		var to: Vector2 = target - who.global_position
 		if to.length() <= stop:
 			Globals.touch_move = Vector2.ZERO
@@ -123,8 +126,21 @@ func _run() -> void:
 		"reached=%d/%d unreachable=%s" % [reached, acorns.size(), str(unreachable)])
 	_check("the gate is reachable on foot", await _walk_near(player, game.GATE_POS, 900), "from=%s" % str(player.global_position.round()))
 
+	# Reachable is not the same as finishable: walk the whole park again with a
+	# full bag and require the run to actually end at the gate.
+	player.global_position = game.SPAWN
+	player.velocity = Vector2.ZERO
+	Globals.acorns = 6
+	Globals.phase = "collect"
+	var walked_win := await _walk_near(player, game.GATE_POS, 900, 18.0,
+		func() -> bool: return Globals.phase == "won")
+	_check("walking to the gate with six acorns ends the run",
+		walked_win and Globals.phase == "won",
+		"phase=%s at=%s" % [Globals.phase, str(player.global_position.round())])
+
 	# The walk picked acorns up on the way past, so the rest of the suite starts
 	# from a freshly loaded park. This also proves the scene boots twice.
+	game.reset_run_state()
 	get_tree().reload_current_scene()
 	for i in 4:
 		await get_tree().process_frame
@@ -237,6 +253,14 @@ func _run() -> void:
 		player.global_position = watch_spot + Vector2(120, 0)
 		await get_tree().physics_frame
 	_check("detection triggers caught", Globals.phase == "caught", "phase=%s" % Globals.phase)
+	# The capture has to be felt as well as read: the camera takes a knock and
+	# must settle back exactly, or every later frame sits a few pixels off.
+	var shake_armed: bool = player._shake_left > 0.0
+	for i in 30:
+		await get_tree().physics_frame
+	_check("a capture knocks the camera and it settles",
+		shake_armed and player._shake_left == 0.0 and player.camera.offset == Vector2.ZERO,
+		"armed=%s left=%.2f offset=%s" % [shake_armed, player._shake_left, str(player.camera.offset)])
 	await get_tree().create_timer(1.6).timeout
 	_check("player respawns at start", player.global_position.distance_to(Vector2(720, 1160)) < 8.0,
 		"pos=%s" % player.global_position)

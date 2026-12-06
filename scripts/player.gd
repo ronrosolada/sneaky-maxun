@@ -23,6 +23,8 @@ var camera: Camera2D
 var _sprite: AnimatedSprite2D
 var _ring: Node2D
 var _last_anim := ""
+var _shake_left := 0.0
+var _shake_power := 0.0
 
 
 func _ready() -> void:
@@ -75,6 +77,33 @@ func crouch_squash_scale() -> Vector2:
 	if sneak:
 		return SPRITE_CROUCH_SCALE
 	return Vector2(SPRITE_BASE_SCALE, SPRITE_BASE_SCALE)
+
+
+## A short camera knock: being caught should be felt, not just read on a card.
+func shake(power := 6.0, duration := 0.22) -> void:
+	_shake_power = power
+	_shake_left = duration
+
+
+## The knock runs on the idle tick: _physics_process returns early while the
+## player is frozen (caught/won), which is exactly when the shake fires.
+func _process(delta: float) -> void:
+	_apply_shake(delta)
+
+
+func _apply_shake(delta: float) -> void:
+	if camera == null:
+		return
+	if _shake_left <= 0.0:
+		if camera.offset != Vector2.ZERO:
+			camera.offset = Vector2.ZERO
+		return
+	_shake_left = maxf(0.0, _shake_left - delta)
+	var falloff := _shake_left / 0.22
+	camera.offset = Vector2(
+		randf_range(-1.0, 1.0),
+		randf_range(-1.0, 1.0),
+	) * _shake_power * maxf(0.0, falloff)
 
 
 func _physics_process(delta: float) -> void:
