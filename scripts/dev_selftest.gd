@@ -5,6 +5,10 @@ extends Node
 var _failures := 0
 var _checks := 0
 
+# Entry point per project.godot. Held as a constant so a test can assert it
+# resolves, instead of only discovering the drift if the fallback ever ran.
+const FALLBACK_SCENE := "res://scenes/main.tscn"
+
 
 func _ready() -> void:
 	if not "--selftest" in OS.get_cmdline_user_args():
@@ -22,6 +26,9 @@ func _check(label: String, condition: bool, detail := "") -> void:
 
 
 func _run() -> void:
+	_check("entry scene resolves", ResourceLoader.exists(FALLBACK_SCENE))
+	_check("entry scene matches project setting",
+		ProjectSettings.get_setting("application/run/main_scene") == FALLBACK_SCENE)
 	for i in 5:
 		await get_tree().process_frame
 	var game = get_tree().current_scene
@@ -356,7 +363,9 @@ func _run() -> void:
 	# what made props read as hovering.
 	var game_node = get_tree().get_current_scene()
 	if game_node == null or not game_node.has_method("prop_shadow_offset"):
-		game_node = load("res://scenes/game.tscn").instantiate()
+		# The old path here named scenes/game.tscn, which does not exist; the
+		# constant above is asserted on every run so that drift cannot hide.
+		game_node = load(FALLBACK_SCENE).instantiate()
 		add_child(game_node)
 	var prop_specs := [
 		["park_sign", Vector2(64, 120), 0.95],
