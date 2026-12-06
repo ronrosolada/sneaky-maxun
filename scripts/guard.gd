@@ -183,16 +183,14 @@ func cone_under_alpha(urgency: float, along: float) -> float:
 ## rotated to face along its cone, so the offset has to be un-rotated or the
 ## shadow swings around the feet as the ranger turns.
 func shadow_center(rot: float) -> Vector2:
-	return Vector2(0, 30).rotated(-rot)
+	return GroundShadow.centre(rot)
 
 
 func _draw() -> void:
 	# Contact shadow first: the ranger stands on the lawn, it does not hover.
 	# Same two layers and the same alphas as the player, so every figure in the
 	# park is grounded by one recipe.
-	var base := shadow_center(rotation)
-	draw_circle(base, 30.0, Color(0.94, 0.92, 0.74, 0.12))
-	draw_circle(base, 20.0, Color(0.06, 0.10, 0.06, 0.26))
+	GroundShadow.draw_on(self, rotation)
 	# Vision cone (local +X points along `facing` because the node is rotated).
 	# Drawn as radial bands that fade outward: a flat-filled wedge read as a
 	# solid yellow slab covering the park, while light should thin with range.

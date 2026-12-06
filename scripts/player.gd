@@ -189,6 +189,6 @@ func _update_animation(input_vec: Vector2) -> void:
 
 
 func _draw() -> void:
-	# The character itself is the Planie sprite; keep a soft contact shadow.
-	draw_circle(Vector2(0, 30), 30.0, Color(0.94, 0.92, 0.74, 0.12))
-	draw_circle(Vector2(0, 30), 20.0, Color(0.06, 0.10, 0.06, 0.26))
+	# The character itself is the Planie sprite; one shared contact shadow keeps
+	# every figure in the park grounded by the same recipe.
+	GroundShadow.draw_on(self, rotation)

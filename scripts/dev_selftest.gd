@@ -113,10 +113,19 @@ func _run() -> void:
 		"brightest=%.3f at centre" % bright_mid)
 	_check("warmth falls off steadily across the park", drift,
 		"warm=%s cool=%s" % [warm_c, cool_c])
+	# Cody: protecting layer 10 only protects today's HUD. Anything a future
+	# canvas layer puts below the grade would be silently multiplied, so require
+	# the grade to be the lowest canvas layer in the scene, whatever else exists.
 	var sun := game.get_node_or_null("SunGrade")
-	_check("the sun grade sits under the HUD and above the world",
-		sun != null and sun.layer == 5 and sun.layer < 10,
-		"layer=%s" % ("none" if sun == null else str(sun.layer)))
+	var above := 9999
+	var others := 0
+	for child in game.find_children("", "CanvasLayer", true, false):
+		if child != sun:
+			others += 1
+			above = mini(above, (child as CanvasLayer).layer)
+	_check("the sun grade is the lowest layer, so no interface is ever tinted",
+		sun != null and others >= 2 and above > (sun as CanvasLayer).layer,
+		"sun=%s next=%d layers=%d" % ["none" if sun == null else str((sun as CanvasLayer).layer), above, others])
 
 	# Planie: the dirt track read as a ribbon because its edge ran unbroken.
 	# The fringe must exist, stay near the edge, vary in size, and repeat exactly.
@@ -853,14 +862,42 @@ func _run() -> void:
 		game.lawn_patches().size() >= 10 and patch_warm >= 4 and patch_cool >= 4
 		and patch_alpha <= 0.09 and patch_max - patch_min > 1200.0,
 		"n=%d warm=%d cool=%d a=%.3f span=%.0f" % [game.lawn_patches().size(), patch_warm, patch_cool, patch_alpha, patch_max - patch_min])
-	# Guards are rotated to face their cone; the shadow has to stay under the
-	# feet in world space, which only holds if the offset is un-rotated.
+	# Guards are rotated to face their cone; the shadow has to land in the same
+	# world spot whatever way he faces, or it swings around his feet.
 	var shadow_ok := true
 	for rot in [0.0, 0.7, -2.1, PI]:
-		if guard.shadow_center(rot) == Vector2.ZERO or (guard.shadow_center(rot).rotated(rot) - Vector2(0, 30)).length() > 0.01:
+		var world: Vector2 = guard.shadow_center(rot).rotated(rot)
+		if (world - (Vector2(0, 30) + GroundShadow.DROP)).length() > 0.01:
 			shadow_ok = false
-	_check("guard shadow stays under the feet", shadow_ok,
+	_check("guard shadow lands in one world spot however he faces", shadow_ok,
 		"rot0=%s rot2=%s" % [str(guard.shadow_center(0.0)), str(guard.shadow_center(-2.1))])
+	# A centred disc reads as a sticker: the sun is upper left, so shade falls
+	# lower right, and it flattens on the ground instead of ringing the feet.
+	_check("every shadow falls away from the sun, not straight down",
+		GroundShadow.DROP.x > 0.0 and GroundShadow.DROP.y > 0.0
+		and GroundShadow.DROP.length() >= 8.0,
+		"drop=%s" % str(GroundShadow.DROP))
+	# One hard polygon reads as a cut-out: the edge has to fade, so layers shrink
+	# inward while their alpha climbs, and the stack stays out of "hole" territory.
+	var soft := GroundShadow.STEPS.size() >= 3
+	var prev_r := 9999.0
+	var prev_a := -1.0
+	for step in GroundShadow.STEPS:
+		var sr: Vector2 = step["r"]
+		var sa: float = step["a"]
+		if sr.x >= prev_r or sa <= prev_a or sr.y >= sr.x:
+			soft = false
+		prev_r = sr.x
+		prev_a = sa
+	_check("a shadow is squashed flat and fades at the edge",
+		soft and GroundShadow.centre_alpha() >= 0.24 and GroundShadow.centre_alpha() <= 0.34,
+		"layers=%d alpha=%.2f" % [GroundShadow.STEPS.size(), GroundShadow.centre_alpha()])
+	# Both figures must use the one recipe, or the park grows two shadow styles.
+	var hero_src := FileAccess.get_file_as_string("res://scripts/player.gd")
+	var ranger_src := FileAccess.get_file_as_string("res://scripts/guard.gd")
+	_check("player and ranger share one shadow recipe",
+		hero_src.contains("GroundShadow.draw_on") and ranger_src.contains("GroundShadow.draw_on"),
+		"player=%s guard=%s" % [hero_src.contains("GroundShadow.draw_on"), ranger_src.contains("GroundShadow.draw_on")])
 	# Clumps must be irregular: a fixed side or full coverage reads as a fringe.
 	var tuft_sides: Array[int] = [0, 0, 0]
 	var tuft_samples := 60
