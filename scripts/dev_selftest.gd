@@ -958,6 +958,10 @@ func _run() -> void:
 			Geom.dist_to_polyline(seg, Vector2(410, 0))])
 	guard._trail = seg
 	guard._trail_half = 56.0
+	# Stand him near the stretch being measured: the outline is only ever drawn
+	# for cone points, and the scan is windowed to the trail around HIM.
+	guard.global_position = Vector2(200, -100)
+	guard._edge_at = Vector2(INF, INF)
 	var on_trail: float = guard.trail_edge_alpha(Vector2(200, 0))
 	var on_verge: float = guard.trail_edge_alpha(Vector2(200, 51))
 	var on_grass: float = guard.trail_edge_alpha(Vector2(200, 57))
@@ -997,6 +1001,37 @@ func _run() -> void:
 		ParkGuard.near_body(Vector2(10, 0), Vector2(20, 0))
 		and not ParkGuard.near_body(Vector2(120, 0), Vector2(160, 0)),
 		"clear=%.0f" % ParkGuard.EDGE_CLEAR)
+	# Windowing the scan is only allowed if it cannot change a single answer.
+	# Compare the shipped window against a full scan on a grid of cone points.
+	var trail_pts: PackedVector2Array = game.path_geometry()
+	# Probe the points the renderer actually asks about: midpoints along both
+	# cone boundary rays, at every sampling step the fill uses.
+	var probes: Array[Vector2] = []
+	for sgn in [-1.0, 1.0]:
+		for i in range(0, 76, 3):
+			var t := float(i) / 75.0
+			var off := Vector2(cos(0.53 * sgn), sin(0.53 * sgn)) * ParkGuard.VIEW_RANGE * t
+			probes.append(guard.global_position + off)
+			probes.append(guard.global_position + off + Vector2(0, 18))
+	var windowed: Array[float] = []
+	for q in probes:
+		windowed.append(guard.trail_edge_alpha(q))
+	var lo_kept: int = guard._edge_lo
+	var hi_kept: int = guard._edge_hi
+	guard._edge_lo = 0
+	guard._edge_hi = trail_pts.size() - 1
+	var widened: Array[float] = []
+	for q in probes:
+		widened.append(guard.trail_edge_alpha(q))
+	_check("the windowed trail scan never changes an answer",
+		windowed == widened,
+		"window=%d..%d of %d" % [lo_kept, hi_kept, trail_pts.size()])
+	_check("the window really is a fraction of the whole trail",
+		hi_kept - lo_kept + 1 < trail_pts.size() * 0.6,
+		"window=%d/%d" % [hi_kept - lo_kept + 1, trail_pts.size()])
+	guard._edge_lo = lo_kept
+	guard._edge_hi = hi_kept
+
 	_check("the cone outline fades across the verge and stops on grass",
 		on_trail >= 0.15 and on_verge > 0.0 and on_verge < on_trail and on_grass == 0.0,
 		"trail=%.3f verge=%.3f grass=%.3f" % [on_trail, on_verge, on_grass])

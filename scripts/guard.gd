@@ -337,6 +337,37 @@ func _draw_trail_seg(a: Vector2, b: Vector2, ink: Color) -> void:
 	draw_line(a, b, Color(ink.r, ink.g, ink.b, a_here), 2.5)
 
 
+## Trail points that can matter to this ranger: any cone point sits within
+## VIEW_RANGE of him, so the nearest trail point to it is within
+## VIEW_RANGE + corridor of him too. Points outside that are provably beyond the
+## corridor, so skipping them cannot change an answer.
+var _edge_lo := 0
+var _edge_hi := -1
+var _edge_at := Vector2(INF, INF)
+
+func _refresh_edge_window() -> void:
+	var trail := _trail_ref()
+	if trail.is_empty():
+		_edge_lo = 0
+		_edge_hi = -1
+		return
+	if _edge_hi >= _edge_lo and _edge_at.distance_squared_to(global_position) < 64.0:
+		return
+	# 16px of slack covers the 8px of movement allowed before a refresh.
+	var reach := VIEW_RANGE + _trail_half + EDGE_STEP + 16.0
+	var reach2 := reach * reach
+	var lo := -1
+	var hi := -1
+	for i in trail.size():
+		if global_position.distance_squared_to(trail[i]) <= reach2:
+			if lo < 0:
+				lo = i
+			hi = i
+	_edge_lo = 0 if lo < 0 else lo
+	_edge_hi = -1 if lo < 0 else hi
+	_edge_at = global_position
+
+
 ## How strongly the cone boundary may be outlined at a world position: zero on
 ## grass, strongest over the middle of the trail, faded across the verge.
 func trail_edge_alpha(world_p: Vector2) -> float:
@@ -344,7 +375,10 @@ func trail_edge_alpha(world_p: Vector2) -> float:
 	var trail := _trail_ref()
 	if trail.is_empty():
 		return 0.0
-	var d := Geom.dist_to_polyline(trail, world_p)
+	_refresh_edge_window()
+	if _edge_hi < _edge_lo:
+		return 0.0
+	var d := Geom.dist_to_polyline_range(trail, world_p, _edge_lo, _edge_hi)
 	if d >= _trail_half:
 		return 0.0
 	var inner := _trail_half - TRAIL_FEATHER

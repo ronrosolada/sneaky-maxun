@@ -286,3 +286,18 @@ re-render of the old value.
 frame. Raising the calm alpha from 0.13 to 0.30 moved only **27 px** past the
 8/255 diff threshold (peak 20/255). Alpha is therefore not the lever Planie
 asked for; the draw area itself has to be fixed first.
+
+## Windowed trail scan (Cody, 2026-12-07)
+
+Cody put a number on the cone outline's cost: `trail_edge_alpha` scanned every
+smoothed trail point for each of ~245 boundary segments per guard per frame, with
+no distance cull. `Geom.dist_to_polyline_range` now scans only the stretch of
+trail near the ranger (`VIEW_RANGE + corridor`, refreshed once he moves 8px).
+
+- window at the spawn mark: **389 of 1024 points** (-62% distance checks)
+- the rendered frame is **byte-identical** to the pre-change capture
+  (`art_diff.py` → 0 px changed, peak delta 0), so the cull is provably
+  answer-neutral
+- pinned twice: the shipped window must equal a full scan on real cone boundary
+  points, and the verge fade must still read trail/verge/grass = 0.24/fade/0
+- mutation check: shifting the window start by 40 points fails the verge pin
