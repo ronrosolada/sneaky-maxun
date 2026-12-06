@@ -7,6 +7,9 @@ mkdir -p build
 # backups out of Godot's resource importer and global class registry.
 touch build/.gdignore
 OUT="build/sneaky-maxun.apk"
+# Generated art must match its source: shipping a stale sprite means the game is
+# not what the repo says it is.
+python3 tools/check_art_fresh.py
 rm -f "$OUT" "$OUT.idsig"
 godot --headless --path . --export-debug "Android" "$OUT"
 if [[ ! -s "$OUT" ]]; then

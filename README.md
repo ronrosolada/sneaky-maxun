@@ -46,6 +46,14 @@ SELFTEST PASS  (137 checks, 0 failures)
 
 Output: `build/sneaky-maxun.apk` (arm64-v8a, armeabi-v7a and x86_64 for emulators).
 
+The build first checks that the committed sprites still match the committed
+generator source (`tools/check_art_fresh.py`). If park art was changed, regenerate
+it and commit both halves:
+
+```bash
+cd assets/source && python3 -B build.py
+```
+
 Install on a connected device or emulator:
 
 ```bash
