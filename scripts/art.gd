@@ -49,9 +49,9 @@ static func build_frames(spec: Dictionary) -> SpriteFrames:
 
 static func maxun_frames() -> SpriteFrames:
 	return build_frames({
-		"idle": {"path": "characters/maxun_idle.png", "cols": 4, "fps": 4.0},
+		"idle": {"path": "characters/maxun_idle.png", "cols": 2, "fps": 4.0},
 		"walk": {"path": "characters/maxun_walk.png", "cols": 6, "fps": 10.0},
-		"sneak": {"path": "characters/maxun_sneak.png", "cols": 6, "fps": 8.0},
+		"sneak": {"path": "characters/maxun_sneak.png", "cols": 4, "fps": 8.0},
 	})
 
 

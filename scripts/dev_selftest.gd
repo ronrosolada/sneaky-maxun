@@ -239,5 +239,18 @@ func _run() -> void:
 	_check("phase override escape holds", Globals.phase == "escape" and Globals.acorns >= 6, "phase=%s acorns=%d" % [Globals.phase, Globals.acorns])
 	_check("phase override escape message set", Globals.message == escape_message, "message=%s" % Globals.message)
 
+	# Sprite-sheet contract: every declared frame must lie inside its atlas.
+	var maxun := Art.maxun_frames()
+	var contract_ok := true
+	var contract_detail := ""
+	for anim in maxun.get_animation_names():
+		for i in maxun.get_frame_count(anim):
+			var at: AtlasTexture = maxun.get_frame_texture(anim, i)
+			var end_x: float = at.region.end.x
+			if end_x > at.atlas.get_width():
+				contract_ok = false
+				contract_detail = "%s[%d] ends %.0f > atlas %d" % [anim, i, end_x, at.atlas.get_width()]
+	_check("maxun sprite frames stay inside atlas", contract_ok, contract_detail)
+
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
