@@ -137,11 +137,25 @@ func _run() -> void:
 
 	# Guard the production draw block, not a copy of its old corner solver.
 	var source := FileAccess.get_file_as_string("res://scripts/game.gd")
-	var block := source.split("# Dirt path from spawn toward the gate.")[1].split("# Walls / fences.")[0]
-	_check("path renderer has no circle overlays", not block.contains("draw_circle("))
-	var spine := PackedVector2Array([game.SPAWN, Vector2(640, 1020), Vector2(980, 930)])
-	var smooth: PackedVector2Array = game._smooth(spine, 7)
+	var start := source.find("# Dirt path from spawn toward the gate.")
+	var end := source.find("# Walls / fences.", maxi(start, 0))
+	var markers_valid := start >= 0 and end > start
+	_check("path source markers exist", markers_valid)
+	if markers_valid:
+		var block := source.substr(start, end - start)
+		_check("path renderer has no circle overlays", not block.contains("draw_circle("))
+	var spine: PackedVector2Array = game.path_spine()
+	var smooth: PackedVector2Array = game.path_geometry()
 	_check("production smoothing preserves endpoints", smooth[0] == spine[0] and smooth[-1] == spine[-1])
+
+	var max_turn := 0.0
+	var max_gap := 0.0
+	for i in range(1, smooth.size()):
+		max_gap = maxf(max_gap, smooth[i].distance_to(smooth[i - 1]))
+		if i < smooth.size() - 1:
+			max_turn = maxf(max_turn, absf((smooth[i] - smooth[i - 1]).angle_to(smooth[i + 1] - smooth[i])))
+	_check("production path segments stay connected", max_gap < 48.0, "max gap=%f" % max_gap)
+	_check("production path bends stay smooth", max_turn < deg_to_rad(5.0), "max degrees=%f" % rad_to_deg(max_turn))
 
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)

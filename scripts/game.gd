@@ -373,6 +373,22 @@ func _add_title_screen() -> void:
 
 # --- ground and prop painting ------------------------------------------
 
+func path_spine() -> PackedVector2Array:
+	return PackedVector2Array([
+		SPAWN, Vector2(640, 1020), Vector2(980, 930), Vector2(1140, 700),
+		Vector2(1450, 640), Vector2(1620, 420), Vector2(1910, 330),
+		Vector2(2070, 250),
+	])
+	# The elbow art is a hard 90-degree square corner, but the spine's bends are
+	# all much shallower (~140 degrees), so a corner tile can never sit flush in
+	# one. Rounding the spine into a curve instead lets the straight tiles follow
+	# the turn and drops the corner art entirely.
+
+
+func path_geometry() -> PackedVector2Array:
+	return _smooth(path_spine(), 7)
+
+
 func _draw() -> void:
 	var grass := Art.tex("environment/grass_01.png")
 	if grass:
@@ -429,16 +445,7 @@ func _draw() -> void:
 			draw_texture_rect(flower_tex, Rect2(p - Vector2(32, 56) * fs, Vector2(64, 64) * fs), false)
 
 	# Dirt path from spawn toward the gate.
-	var path := PackedVector2Array([
-		SPAWN, Vector2(640, 1020), Vector2(980, 930), Vector2(1140, 700),
-		Vector2(1450, 640), Vector2(1620, 420), Vector2(1910, 330),
-		Vector2(2070, 250),
-	])
-	# The elbow art is a hard 90-degree square corner, but the spine's bends are
-	# all much shallower (~140 degrees), so a corner tile can never sit flush in
-	# one. Rounding the spine into a curve instead lets the straight tiles follow
-	# the turn and drops the corner art entirely.
-	path = _smooth(path, 7)
+	var path := path_geometry()
 
 	# Underlay stays procedural so the path always reads even without art.
 	draw_polyline(path, Color(0.43, 0.34, 0.22), 58.0, true)
