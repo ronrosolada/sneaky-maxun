@@ -682,7 +682,26 @@ func _run() -> void:
 	var hot_label: bool = hud_node._alert_label.visible
 	_check("calm detection is only an eye", calm_w <= 44.0 and not calm_label and hot_label and hot_w > calm_w + 100.0,
 		"calm=%.0f hot=%.0f" % [calm_w, hot_w])
+	# On the way up the card must never show text wider than the card: sweep the
+	# ramp and prove the label always sits inside it.
+	var fits := true
+	var worst := ""
+	for a in [0.0, 0.03, 0.06, 0.055, 0.09, 0.15, 0.35, 0.7, 1.0]:
+		Globals.alert = a
+		hud_node._process(0.016)
+		if hud_node._alert_label.visible:
+			var need: float = hud_node._alert_label.position.x + hud_node._alert_label.size.x
+			if need > hud_node._alert_pill.size.x:
+				fits = false
+				worst = "a=%.3f need=%.0f w=%.0f" % [a, need, hud_node._alert_pill.size.x]
+	Globals.alert = 0.0
+	hud_node._process(0.016)
+	_check("status label never outgrows the card", fits, worst)
+	Globals.alert = 0.5
+	hud_node._process(0.016)
 	_check("detection capsule has balanced right padding", absf(hud_node._alert_pill.size.x - hud_node._alert_bg.position.x - hud_node._alert_bg.size.x - 12.0) < 0.1)
+	Globals.alert = 0.0
+	hud_node._process(0.016)
 	Globals.alert = 0.0
 	hud_node._process(0.016)
 	# The pill has to wear the park's paper-and-ink recipe, not a smooth capsule:
@@ -716,6 +735,15 @@ func _run() -> void:
 	hud_node._process(0.016)
 	_check("collected acorns pop the counter", pop_top > 1.20 and pop_later < pop_top and pop_later >= 1.0,
 		"top=%.2f later=%.2f" % [pop_top, pop_later])
+	# One long frame (a hitch) must still render the pop instead of eating it.
+	Globals.acorns = 0
+	hud_node._process(0.016)
+	Globals.acorns = 2
+	hud_node._process(0.5)
+	var hitch_scale: float = hud_node._acorn_group.scale.x
+	Globals.acorns = 0
+	hud_node._process(0.016)
+	_check("a hitch does not eat the pickup pop", hitch_scale > 1.2, "scale=%.2f" % hitch_scale)
 	var again_h: float = 0.0
 	var again_live := true
 	var copy_ok := true

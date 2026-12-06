@@ -45,6 +45,8 @@ var _inset := Vector2.ZERO
 func _ready() -> void:
 	layer = 10
 	add_to_group("hud")
+	# Baseline the counter here so a pickup on the very first frame still pops.
+	_last_acorns = Globals.acorns
 
 	var root := Control.new()
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -311,6 +313,11 @@ func _shift(ctrl: Control, left: float, top: float, right: float, bottom: float)
 	ctrl.offset_bottom = bottom - _inset.y if bottom_anchored else bottom + _inset.y
 
 
+## True when the pill is wide enough for the status text and its right padding.
+func _label_fits(width: float) -> bool:
+	return width >= _alert_label.position.x + _alert_label.size.x + 10.0
+
+
 ## At rest the widget is only an eye: a labelled meter floating over a calm park
 ## is chrome the child never asked for. The card grows in as a ranger starts to
 ## notice, so the widget introduces itself exactly when it means something.
@@ -374,7 +381,9 @@ func _process(delta: float) -> void:
 	var pill_w: float = pill_width_for(Globals.alert)
 	_alert_pill.offset_left = -pill_w * 0.5
 	_alert_pill.offset_right = pill_w * 0.5
-	var labelled: bool = Globals.alert > 0.02
+	# The label may only appear once the card is wide enough to hold it, or the
+	# text and track spill outside the cream card on the way up.
+	var labelled: bool = Globals.alert > 0.055 and _label_fits(pill_w)
 	_alert_label.visible = labelled
 	_alert_bg.visible = labelled
 
@@ -383,10 +392,12 @@ func _process(delta: float) -> void:
 	if _last_acorns >= 0 and Globals.acorns > _last_acorns:
 		_counter_pop = 1.0
 	_last_acorns = Globals.acorns
-	if _counter_pop > 0.0:
-		_counter_pop = maxf(0.0, _counter_pop - delta * 3.2)
+	# Apply the pop before decaying it: one long frame (a hitch, a slow first
+	# frame) must still render the full pop instead of eating it unseen.
 	var pop_scale: float = 1.0 + 0.32 * _counter_pop * _counter_pop
 	_acorn_group.scale = Vector2(pop_scale, pop_scale)
+	if _counter_pop > 0.0:
+		_counter_pop = maxf(0.0, _counter_pop - delta * 3.2)
 
 	if Globals.phase == "won":
 		_message.visible = true
