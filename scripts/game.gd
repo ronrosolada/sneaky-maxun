@@ -356,8 +356,8 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, WORLD.size), Color(0.34, 0.49, 0.28))
 
 	# Grass variants break up the repeating base tile at assorted sizes and angles.
-	var grass2 := Art.tex("environment/grass_02.png")
-	var grass3 := Art.tex("environment/grass_03.png")
+	var grass2 := Art.tex("environment/grass_02_soft.png")
+	var grass3 := Art.tex("environment/grass_03_soft.png")
 	if grass2 and grass3:
 		for t in _grass_tiles:
 			var gt := grass2 if int(t["which"]) == 0 else grass3
@@ -366,8 +366,7 @@ func _draw() -> void:
 			draw_set_transform(gpos, float(t["rot"]), Vector2.ONE)
 			# Slightly translucent so the base tile's fine detail shows through
 			# these bigger patches; full alpha makes the ground read flat.
-			draw_texture_rect(gt, Rect2(Vector2(-gs, -gs) * 0.5, Vector2(gs, gs)),
-				false, Color(1, 1, 1, 0.72))
+			draw_texture_rect(gt, Rect2(Vector2(-gs, -gs) * 0.5, Vector2(gs, gs)), false)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	# Mown stripes.
