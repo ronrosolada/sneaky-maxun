@@ -2,6 +2,12 @@ extends Node2D
 ## Sneaky Maxun — vertical slice.
 ## A hand-built park: sneak, collect six acorns, then reach the gate.
 
+## The lawn carries texture, never detail: these stay subordinate to the actors.
+const LAWN_STRIPE_INK := Color(0.36, 0.52, 0.30, 0.03)
+const LAWN_SPECK_INK := Color(0.282, 0.392, 0.220, 0.24)
+const LAWN_SPECK_R := 1.4
+const FLOWER_SCALE := 0.52
+
 const PICNIC_PATCH_POS := Vector2(1680, 1200)
 const PlayerScript := preload("res://scripts/player.gd")
 const GuardScript := preload("res://scripts/guard.gd")
@@ -498,12 +504,13 @@ func _draw() -> void:
 			draw_texture_rect(gt, Rect2(Vector2(-gs, -gs) * 0.5, Vector2(gs, gs)), false)
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Mown stripes.
+	# Mown stripes. Both lawn patterns stay faint: high-frequency texture in the
+	# ground competes with the characters that have to read against it.
 	var stripe := 0
 	var x := 40.0
 	while x < WORLD.size.x - 40.0:
 		if stripe % 2 == 0:
-			draw_rect(Rect2(x, 40.0, 96.0, WORLD.size.y - 80.0), Color(0.36, 0.52, 0.30, 0.09))
+			draw_rect(Rect2(x, 40.0, 96.0, WORLD.size.y - 80.0), LAWN_STRIPE_INK)
 		x += 96.0
 		stripe += 1
 
@@ -514,12 +521,12 @@ func _draw() -> void:
 
 	# Grass speckles and flower clusters (under the path, where they overlap).
 	for p in _speckles:
-		draw_circle(p, 2.0, Color(0.28, 0.42, 0.22, 0.45))
+		draw_circle(p, LAWN_SPECK_R, LAWN_SPECK_INK)
 	var flower_tex := Art.tex("environment/flowers_01.png")
 	if flower_tex:
-		var fs := 0.62
+		var fs := FLOWER_SCALE
 		for p in _flowers:
-			draw_texture_rect(flower_tex, Rect2(p - Vector2(32, 56) * fs, Vector2(64, 64) * fs), false)
+			draw_texture_rect(flower_tex, Rect2(p - Vector2(32, 56) * fs, Vector2(64, 64) * fs), false, Color(1, 1, 1, 0.85))
 
 	# Dirt path from spawn toward the gate.
 	var path := path_geometry()
