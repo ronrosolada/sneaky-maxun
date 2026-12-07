@@ -353,3 +353,21 @@ nearly invisible, which is correct — dark on dark.
 
 First pass was 0.62 x 0.20 of the body, which read "somewhat heavy and diffuse,
 a little muddy"; 0.54 x 0.16 at 0.85 strength sits clean under the feet.
+
+## The verge is grass, not a border (2026-12-07)
+
+The path edge used to draw one tuft every 17 px at a fixed 48x32 with three
+shapes cycling, which reads as a picket fence of identical clumps — the eye
+finds the rhythm before it finds the edge. Step, size, reach and sideways lean
+now vary from a position hash (never RNG, so every capture and device is
+identical): step 12-26 px, scale 0.78-1.14, and a smaller second clump on one
+tuft in five so the verge has bunches.
+
+Measured against the previous frame: 12,345 px changed along the edges, peak
+135/255. Review read it as "natural and irregular without making the path feel
+overgrown", with the path "broad, continuous and easy to follow".
+
+Two traps worth remembering. A plain `% 15` on a multiplier aliases with the
+step it produces: step(travel) feeding back into travel settles into a 5-value
+cycle, so the hash needs a bit mix. And testing it on a fixed 9 px sample stride
+aliases too (153 mod 15 == 3) — the pin has to walk the real sequence.

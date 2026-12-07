@@ -674,6 +674,19 @@ func _draw_path_fringe(points: PackedVector2Array) -> void:
 
 ## Which side of the path gets a verge clump at `travel`: 0 for none, and the
 ## sign picks the side. Deterministic, so captures and the shipping park match.
+## Distance to the next verge tuft. A constant step reads as a picket fence, so
+## it varies from the position hash; wide enough to bunch, never so wide that a
+## long stretch of the edge goes bare.
+func verge_tuft_step(travel: float) -> float:
+	# A plain multiplier aliases with the step itself: step(travel) feeding back
+	# into travel settles into a 5-value cycle. Mix the bits instead so the
+	# sequence stays irregular all the way down the path.
+	var n := absi(int(travel * 64.0))
+	n = (n * 2654435761) & 0x7fffffff
+	n = ((n ^ (n >> 13)) * 1274126177) & 0x7fffffff
+	return 11.0 + float(n % 15)
+
+
 func verge_tuft_side(travel: float) -> int:
 	var h := absi(int(travel * 17.0)) % 100
 	if h < 38:
@@ -859,6 +872,11 @@ func _draw() -> void:
 		if tuft:
 			tuft_texes.append(tuft)
 	if not tuft_texes.is_empty():
+		# A tuft every 17 px at one fixed size is a picket fence of identical
+		# clumps: the eye finds the rhythm before it finds the path edge. Step,
+		# size, reach and sideways lean all vary from a position hash (never
+		# RNG), so the verge reads as grass leaning in rather than a stamped
+		# border, while every capture and device still renders it identically.
 		var at := 6.0
 		while at < route_len:
 			var side := verge_tuft_side(at)
@@ -866,10 +884,19 @@ func _draw() -> void:
 				var pt := _point_along(path, at)
 				var tan := (_point_along(path, minf(at + 6.0, route_len)) - _point_along(path, maxf(at - 6.0, 0.0))).normalized()
 				var nrm := Vector2(-tan.y, tan.x) * float(side)
-				var reach := 25.0 + float(absi(int(at * 3.0)) % 5)
+				var reach := 22.0 + float(absi(int(at * 3.0)) % 13)
 				var tex := tuft_texes[absi(int(at * 5.0)) % tuft_texes.size()]
-				draw_texture_rect(tex, Rect2(pt + nrm * reach - Vector2(24, 28), Vector2(48, 32)), false)
-			at += 17.0
+				var sc := 0.78 + float(absi(int(at * 7.0)) % 9) * 0.045
+				var lean := float(absi(int(at * 11.0)) % 7) - 3.0
+				var tsize := Vector2(48, 32) * sc
+				draw_texture_rect(tex, Rect2(pt + nrm * reach + tan * lean - Vector2(tsize.x * 0.5, tsize.y * 0.82), tsize), false)
+				# Every so often a second, smaller clump overlaps the first, so
+				# the verge has bunches instead of evenly spaced singles.
+				if absi(int(at * 13.0)) % 5 == 0:
+					var sc2 := sc * 0.62
+					var size2 := Vector2(48, 32) * sc2
+					draw_texture_rect(tex, Rect2(pt + nrm * (reach + 7.0) - tan * (lean + 6.0) - Vector2(size2.x * 0.5, size2.y * 0.82), size2), false)
+			at += verge_tuft_step(at)
 
 
 	# Walls / fences.

@@ -1097,6 +1097,24 @@ func _run() -> void:
 	for k in tuft_samples:
 		var side: int = game.verge_tuft_side(float(k) * 17.0)
 		tuft_sides[side + 1] += 1
+	# Evenly spaced tufts read as a stamped border, which is exactly what the
+	# verge art is there to avoid.
+	# Walk the real sequence rather than sampling on a grid: a fixed 9 px sample
+	# stride aliases with the hash (153 mod 15 == 3) and only ever sees 5 values.
+	var steps: Array[float] = []
+	var walk := 6.0
+	for k in 24:
+		var st: float = game.verge_tuft_step(walk)
+		steps.append(st)
+		walk += st
+	var step_min: float = steps.min()
+	var step_max: float = steps.max()
+	var step_buckets := {}
+	for v in steps:
+		step_buckets[snappedf(v, 0.5)] = true
+	_check("verge tufts are not evenly spaced", step_buckets.size() >= 6 and step_min >= 11.0 and step_max <= 26.0,
+		"distinct=%d range=%.1f..%.1f" % [step_buckets.size(), step_min, step_max])
+
 	_check("verge clumps break the path edge", tuft_sides[0] > 6 and tuft_sides[1] > 6 and tuft_sides[2] > 6
 		and tuft_sides[0] < tuft_samples / 2,
 		"left=%d none=%d right=%d" % [tuft_sides[0], tuft_sides[1], tuft_sides[2]])
