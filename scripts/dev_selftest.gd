@@ -1,4 +1,6 @@
 extends Node
+
+const SaveStore := preload("res://scripts/save_store.gd")
 ## Headless gameplay self-test, active only with `-- --selftest`.
 ## Exercises pickups, the escape gate, bush cover and the caught/respawn loop.
 
@@ -13,6 +15,14 @@ const FALLBACK_SCENE := "res://scenes/main.tscn"
 func _ready() -> void:
 	if not "--selftest" in OS.get_cmdline_user_args():
 		return
+	# Saves are part of the system under test, so the suite must not touch the
+	# player's real profile. The gate test below drives a genuine win, which
+	# writes here and proves the win -> save handoff end to end.
+	Globals.profile_path = "user://selftest_live_profile.json"
+	var live := DirAccess.open("user://")
+	for suffix in ["", ".tmp", ".old", ".corrupt"]:
+		if live.file_exists(Globals.profile_path.get_file() + suffix):
+			live.remove(Globals.profile_path.get_file() + suffix)
 	_run.call_deferred()
 
 
@@ -372,6 +382,15 @@ func _run() -> void:
 	for i in 8:
 		await get_tree().physics_frame
 	_check("gate completes the run", Globals.phase == "won", "phase=%s" % Globals.phase)
+	# The win must leave a durable trace: profile written, run counted, and a
+	# best time recorded. A save that only exists in memory is not a save.
+	var saved_win: Dictionary = SaveStore.load_profile(Globals.profile_path)
+	_check("a win writes the profile to disk",
+		FileAccess.file_exists(Globals.profile_path)
+		and int(saved_win.get("wins", 0)) >= 1
+		and float(saved_win.get("best_time", 0.0)) > 0.0,
+		"file=%s wins=%s best=%s" % [str(FileAccess.file_exists(Globals.profile_path)),
+			saved_win.get("wins", "?"), saved_win.get("best_time", "?")])
 
 	# Reset to escape, stand in a guard's sight line, and let the meter fill.
 	Globals.phase = "escape"
@@ -1438,6 +1457,60 @@ func _run() -> void:
 				contract_ok = false
 				contract_detail = "%s[%d] ends %.0f > atlas %d" % [anim, i, end_x, at.atlas.get_width()]
 	_check("maxun sprite frames stay inside atlas", contract_ok, contract_detail)
+
+	# Save store: the contract every durable system will lean on.
+	var test_path := "user://selftest_profile.json"
+	var test_dir := DirAccess.open("user://")
+	for suffix in ["", ".tmp", ".old", ".corrupt"]:
+		if test_dir.file_exists(test_path.get_file() + suffix):
+			test_dir.remove(test_path.get_file() + suffix)
+	var missing: Dictionary = SaveStore.load_profile(test_path)
+	_check("save store starts blank when no profile exists",
+		int(missing.get("version", 0)) == SaveStore.VERSION and int(missing.get("tokens", -1)) == 0)
+	var seeded := SaveStore.blank()
+	seeded["tokens"] = 7
+	seeded["best_time"] = 42.5
+	seeded["flags"]["gate_open"] = true
+	seeded["journal"].append("pond-fish")
+	var saved_ok := SaveStore.save_profile(seeded, test_path)
+	var loaded: Dictionary = SaveStore.load_profile(test_path)
+	_check("save store round-trips a profile", saved_ok
+		and int(loaded["tokens"]) == 7 and is_equal_approx(float(loaded["best_time"]), 42.5)
+		and bool(loaded["flags"].get("gate_open", false)) and loaded["journal"].has("pond-fish"),
+		"tokens=%s best=%s flags=%s" % [loaded["tokens"], loaded["best_time"], str(loaded["flags"])])
+	_check("save store leaves no temp file behind", not test_dir.file_exists(test_path.get_file() + ".tmp"))
+	SaveStore.save_profile(loaded, test_path)
+	_check("save store keeps a previous save as .old", test_dir.file_exists(test_path.get_file() + ".old"))
+	# Hand-edited profile: every field coerces, nothing crashes the title screen.
+	var hostile := '{"version":1,"tokens":"12","best_time":-3,"flags":{"a":1},"journal":[1,"x","x"]}'
+	var hf := FileAccess.open(test_path, FileAccess.WRITE)
+	hf.store_string(hostile)
+	hf.close()
+	var coerced: Dictionary = SaveStore.load_profile(test_path)
+	_check("save store coerces hand-edited fields",
+		int(coerced["tokens"]) == 12 and float(coerced["best_time"]) == 0.0
+		and coerced["flags"].is_empty() and coerced["journal"] == ["x"],
+		"tokens=%s best=%s journal=%s" % [coerced["tokens"], coerced["best_time"], str(coerced["journal"])])
+	# Corrupt profile: quarantine, never delete the evidence.
+	var corrupt_path := test_path.get_file() + ".corrupt"
+	if test_dir.file_exists(corrupt_path):
+		test_dir.remove(corrupt_path)
+	var cf := FileAccess.open(test_path, FileAccess.WRITE)
+	cf.store_string("not json{{")
+	cf.close()
+	var from_corrupt: Dictionary = SaveStore.load_profile(test_path)
+	_check("save store quarantines a corrupt profile",
+		int(from_corrupt["tokens"]) == 0 and test_dir.file_exists(corrupt_path))
+	# Newer build wrote this: leave the file untouched and run blank.
+	var nf := FileAccess.open(test_path, FileAccess.WRITE)
+	nf.store_string('{"version":999,"tokens":5}')
+	nf.close()
+	var from_future: Dictionary = SaveStore.load_profile(test_path)
+	_check("save store refuses to clobber a newer profile",
+		int(from_future["tokens"]) == 0 and FileAccess.get_file_as_string(test_path).contains("999"))
+	for suffix in ["", ".tmp", ".old", ".corrupt"]:
+		if test_dir.file_exists(test_path.get_file() + suffix):
+			test_dir.remove(test_path.get_file() + suffix)
 
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)

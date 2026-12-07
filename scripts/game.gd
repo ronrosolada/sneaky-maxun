@@ -262,6 +262,7 @@ func gate_texture_path(can_escape: bool) -> String:
 func _on_gate_entered(body: Node2D) -> void:
 	if body.is_in_group("player") and Globals.acorns >= ACORN_TOTAL and Globals.phase != "won":
 		Globals.phase = "won"
+		Globals.record_run(Globals.run_time, true)
 		Globals.alert = 0.0
 		Globals.message = ""
 		_sfx.play("escape", 1.0, -4.0)

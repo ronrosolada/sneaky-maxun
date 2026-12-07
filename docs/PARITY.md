@@ -22,7 +22,7 @@ and the imported guide deliberately proposes a smaller original arc instead of p
 | Caught → respawn with grace, acorns kept | BUILT | `game.gd` phase machine |
 | Six-acorn collect → glowing exit gate → win | BUILT | `game.gd`, `ACORN_TOTAL = 6` |
 | Title screen, HUD, touch stick + sneak button | BUILT | `title_screen.gd`, `hud.gd`, `touch_controls.gd` |
-| Time trial timer, best time | BUILT (session only) | `globals.gd` `best_time` — **no persistence**, dies with the process |
+| Time trial timer, best time | BUILT | best time now persists through `SaveStore` (R0) |
 | Park dressing: lawn, path, verge, benches, picnic clearing | BUILT | art commits through `f803111` |
 
 Everything else below is **not started**.
@@ -85,4 +85,5 @@ from the guide's P0 before it can be built honestly. That is the first task unde
 
 | Date | Decision | By |
 |---|---|---|
-| 2026-12-07 | Docs imported into the repo; parity audited; scope option not yet chosen | Irene |
+| 2026-12-07 | Docs imported into the repo; parity audited | Irene |
+| 2026-12-07 | **Option C chosen: full parity** — all 21 activity families, 9 regions, 4 chapters. Guidance conflict noted (the imported guide advises against parity); overriding it is the owner's call. Boundary: system-for-system equivalence with original names, art, audio, level data and economy values — no copied content. Build order in `docs/ROADMAP.md`. | Ron |
