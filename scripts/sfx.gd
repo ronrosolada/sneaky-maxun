@@ -55,6 +55,25 @@ func reset() -> void:
 	_last_played.clear()
 
 
+## Stop every cue and drop its stream reference. Godot clears the resource
+## cache after the scene tree is freed, so a playback still mixing at quit is
+## reported as "1 resources still in use at exit" (alert.wav, the cue the
+## selftest leaves mid-fade). Stopping here releases the playback before the
+## cache is checked.
+func stop_all() -> void:
+	for cue in _players.keys():
+		var player: AudioStreamPlayer = _players[cue]
+		if is_instance_valid(player):
+			player.stop()
+			player.stream = null
+	_players.clear()
+	_last_played.clear()
+
+
+func _exit_tree() -> void:
+	stop_all()
+
+
 func is_playing(cue: String) -> bool:
 	var player: AudioStreamPlayer = _players.get(cue)
 	return player != null and player.playing

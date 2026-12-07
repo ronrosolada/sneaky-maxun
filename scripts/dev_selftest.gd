@@ -2163,6 +2163,14 @@ func _run() -> void:
 			hub_ok and get_tree().get_first_node_in_group("title") == null,
 			"title=%s" % str(get_tree().get_first_node_in_group("title")))
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
+	# Release any cue still fading before the tree goes away: Godot checks the
+	# resource cache after freeing the tree, and a live playback shows up as a
+	# leaked AudioStreamWAV. One frame lets the mixer drop the playback.
+	for sfx_node in get_tree().root.find_children("*", "Sfx", true, false):
+		sfx_node.stop_all()
+	# A stopped playback is only released when the audio server next mixes, and
+	# headless frames are far shorter than one mix block; wait real time.
+	await get_tree().create_timer(0.2).timeout
 	get_tree().quit(0 if _failures == 0 else 1)
 
 
@@ -2202,4 +2210,7 @@ func _run_resume() -> void:
 		if get_tree().get_first_node_in_group("title") != null:
 			print("SELFTEST-RESUME FAIL: a title card appeared on boot")
 			failures += 1
+	for sfx_node in get_tree().root.find_children("*", "Sfx", true, false):
+		sfx_node.stop_all()
+	await get_tree().create_timer(0.2).timeout
 	get_tree().quit(0 if failures == 0 else 1)
