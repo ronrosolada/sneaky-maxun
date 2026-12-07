@@ -68,6 +68,7 @@ Reference screenshots use a brighter, more saturated green than the earlier proc
 - Required park vocabulary: grass (3 variants), dirt path (straight, corner, T, end), fence (horizontal, vertical, corner), large leafy tree, bush, rock, flowers, stump, log, picnic table, basket, cooler, radio, bench, lamp post, park sign, exit gate.
 - The gate is the level goal; it should have a warm amber glow and a readable **EXIT** sign without relying on text alone (an arrow or open-path shape).
 - Bushes are cover: draw a rounded mass with a darker interior and a few leaf highlights. The player can hide behind/inside it, so it must have a believable depth layer.
+- Ground cover is deterministic scatter, not tiled overlays: feathered grass stamps land off-grid in two size tiers from a fixed seed, so the lawn reads as one continuous tone with natural variation and no tile-aligned rectangle or outline around a stamp. The 64 px grid stays for exportable seamless tiles only.
 
 ## 7. Food and pickups
 
@@ -85,6 +86,10 @@ Reference screenshots use a brighter, more saturated green than the earlier proc
 - Buttons: chunky, 56 dp minimum touch target, clear pressed state (darken + 2 px inset). The joystick and SNEAK button are the primary controls; an interact button is the next addition.
 - Icons: solid fills, no outline-only icons. Acorn, eye/detection, clock, hand/interact, exclamation, check, lock, arrow.
 - HUD: minimal. Top-left objective, top-right timer, centre detection meter only when alert is rising. Do not cover the play field with permanent panels.
+
+### Detection meter (V2)
+
+The centre detection meter is a capsule: a 26 px eye icon, a 260×14 px fill bar on a dark high-contrast track, and an explicit state word (WARY / SEEN / SPOTTED) that carries the meaning without relying on colour. The state word sits at least 8 px below the capsule and never overlaps another HUD widget at either capture size.
 
 ### Illustrated trailhead (V1)
 
