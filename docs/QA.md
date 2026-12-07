@@ -627,3 +627,134 @@ the fixture totals and PLAY, intact legacy park hook, and a clean verified
 Android debug export. No merge, tag, publish, install or device claim is made
 here. The corrected head is pushed for Cody's separate exact-head re-review;
 this record does not imply approval.
+
+# R0-E3 verification — journal/badge registry capture matrix (2026-12-07)
+
+This section records R0-E3 on branch `r0/journal-badge-shells` (base `3c31fe5`,
+parent `8c560c5`): the capture matrix, OCR, no-write proof and final gates for
+the Journal and Badge Registry shells delivered in R0-E1/R0-E2. R0-E3 owns
+capture evidence and docs only — the dev-only capture driver, this record, and
+the ROADMAP/PARITY status lines. No shipping registry route, no change to the
+B2 matrix or bare-capture semantics, and no future content systems or overall
+R0 gate is claimed.
+
+**Verification basis: numeric/OCR verification only; no on-device
+verification, and no install, publish or approval claims.** No APK or device
+gate was run here.
+
+Environment: AIWorkstationV2 (Ubuntu 24.04), Godot 4.7.2.stable.official.ed1daf0bf,
+tesseract 5.3.4 (leptonica-1.82.0), Mesa under xvfb-run. `godot` resolves to
+`/home/ron/.local/bin/godot`.
+
+## What changed in R0-E3
+
+Bounded scope — `scripts/dev_capture.gd` plus the three docs (`docs/QA.md`,
+`docs/ROADMAP.md`, `docs/PARITY.md`). No new registry data file; no verification
+helper was needed (the clipping check is a tesseract-TSV edge test, reproduced
+below).
+
+- **`scripts/dev_capture.gd`** — extended as a dev-only capture-matrix driver.
+  It stays inert unless **both** `--capture=` and an explicit `--zone=hub` are
+  present; then an optional `--capture-view=journal|badges` sends a real
+  press+release `InputEventMouseButton` pair through `get_viewport().push_input()`
+  at the hub's actual `%JournalButton` / `%BadgeRegistryButton` global centre —
+  the same real-click mechanism the selftest uses for the park Back button — so
+  the frame lands on the Journal or Badge Registry view exactly as a child's
+  press would. It runs the hub's own `pressed -> _open_registry` path, requests
+  no zone, saves nothing, adds no shipping direct registry route, and leaves the
+  bare `--capture=` park boot semantics untouched. It is inert for players and
+  for the headless selftest (which never passes `--capture=`).
+
+## Seeded fixture (isolated XDG_DATA_HOME)
+
+`build/e3-xdg/godot/app_userdata/Sneaky Maxun/profile.json` — 223 bytes,
+sha256 `e4ee5cd579b00ff825a353e430ad46e645270f4a0d8ecba41113d7b01895e602`.
+Mixed state built only from existing saved IDs: journal `["acorn:0","acorn:2",
+"acorn:4"]` (3 of 6 discovered), badges `["first_pickup","escape_artist"]`
+(2 of 5 earned), `best_time` 128.0 (renders `02:08`), `counters.acorns` 14.
+Three journal slots and three badges stay locked/undiscovered for the secrecy
+checks.
+
+## Commands and exact results
+
+Every capture launch is explicit `--zone=hub`, uses the isolated seeded
+`XDG_DATA_HOME`, `--fixed-fps 60`, and the existing `--capture=`/`CAPTURE_OK`
+flow under `xvfb-run`.
+
+1. **Fresh headless import** — `.godot` removed, then
+   `XDG_DATA_HOME=$PWD/build/e3-gate-xdg timeout 280 godot --headless --path .
+   --editor --import`: **exit 0**, zero ERROR lines.
+
+2. **Capture matrix — six PNGs.** Template (landing shots omit `--capture-view`;
+   the six shots vary `--resolution` and the `--capture` target):
+
+   ```bash
+   XDG_DATA_HOME="$PWD/build/e3-xdg" timeout 180 xvfb-run -a \
+     -s '-screen 0 1400x1000x24' godot --path . \
+     --rendering-driver opengl3 --resolution 1280x720 --fixed-fps 60 -- \
+     --zone=hub --capture="$PWD/build/offscreen/r0e3_hub_journal_1280x720.png" \
+     --freeze --capture-view=journal
+   ```
+
+   All six -> `CAPTURE_OK`, exit 0, zero ERROR lines; PNG dimensions exact per
+   `file` (1280x720 / 1280x854 RGBA):
+   `r0e3_hub_landing_{1280x720,1280x854}`, `r0e3_hub_journal_{1280x720,1280x854}`,
+   `r0e3_hub_badges_{1280x720,1280x854}`. Driver diagnostics confirmed
+   `panel_visible=true title='JOURNAL' count='3 / 6 DISCOVERED'` and
+   `title='BADGE REGISTRY' count='2 / 5 EARNED'`.
+
+3. **OCR (tesseract).** Full-frame `--psm 3` read every title with no crop
+   fallback needed. Command:
+   `tesseract build/offscreen/<shot>.png build/e3-logs/<shot>_ocr --psm 3`.
+   - landing — `SNEAKY MAXUN`, `PLAY`, `JOURNAL`, `BADGES`, `BEST TIME: 02:08`,
+     `TOTAL ACORNS: 14`, `BADGES: 2`;
+   - journal — `JOURNAL`, `3 / 6 DISCOVERED`, rows `Acorn 1` / `Acorn 3` /
+     `Acorn 5` interleaved with three `Undiscovered acorn`, `BACK TO HUB`;
+   - badges — `BADGE REGISTRY`, `2 / 5 EARNED`, `First acorn`, `Escaped the
+     park`, three `Locked badge`, `BACK TO HUB`.
+
+   A visible Back (`BACK TO HUB`) is present on both registry views.
+
+4. **Name secrecy + clipping.** The three locked badge names — `All six in one
+   run`, `Escaped under a minute`, `Five escapes` — return **0 OCR hits** across
+   the badge shots; exactly three `Locked badge` rows appear in both. Clipping:
+   `tesseract build/offscreen/<shot>.png build/e3-logs/<shot> tsv`, then a
+   bounding-box check — **0 word boxes cross an image edge and 0 touch a border**
+   on all six PNGs (no clipping).
+
+5. **No-write proof.** After all six registry captures the fixture
+   `profile.json` sha256 is unchanged (`e4ee5cd5…`), still 223 bytes with mtime
+   preserved, and no `.tmp`/`.old`/lock sidecars exist (only Godot's `logs/` +
+   `shader_cache/` engine bookkeeping). The registry view-switch writes nothing.
+
+6. **Bare park capture compatibility.** Two checks, both against a copied
+   fixture (`build/e3-park-xdg`) so the e3 no-write fixture stays pristine:
+   - truly bare `--capture=… --freeze` (no `--zone`, no `--capture-view`, no
+     `--phase`): `CAPTURE_OK`, exit 0, zero ERROR, 1280x854, profile sha
+     unchanged — the driver is inert and park boot is preserved;
+   - QA-precedent `--phase=won --capture=… --freeze` (no `--zone`):
+     `CAPTURE_OK`, exit 0, zero ERROR, 1280x854; OCR shows the park HUD (acorn
+     counter `0/6`, run timer `0:00`, day label `MORNING.`), the frame differs
+     from the hub landing, and the copied profile sha is unchanged.
+
+7. **Isolated selftest.** `XDG_DATA_HOME=$PWD/build/e3-gate-xdg timeout 300
+   godot --headless --path . -- --selftest`: **`SELFTEST PASS (323 checks,
+   0 failures)`**, exit 0, **zero ERROR lines including shutdown**. All E1/E2
+   registry/journal probes are retained — the >=293 floor is met and the suite
+   stands at 323.
+
+8. **Hygiene.** `git diff --check` clean. Tracked changes limited to
+   `scripts/dev_capture.gd`, `docs/QA.md`, `docs/ROADMAP.md`, `docs/PARITY.md`.
+   Capture artifacts and logs stay under `build/` (git-ignored) — no binary
+   bloat on the branch. No merge, force push, tag, GitHub write or device
+   install.
+
+## Verdict
+
+R0-E3 **PASS on the local gate**: the six-shot hub capture matrix is green at
+1280x720 and 1280x854 with legible titles, correct earned/discovered counts and
+a visible Back; locked-badge names are sealed; no clipping; no profile writes;
+bare park capture is intact; and the fresh import plus isolated selftest are
+323/0/0. Shell-only — no journal/badge content systems and no overall R0 gate
+is claimed. The head is pushed for Cody's separate exact-head re-review; this
+record does not imply approval.
