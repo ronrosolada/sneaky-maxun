@@ -1167,6 +1167,23 @@ func _run() -> void:
 		and head_open.dot(Vector2.RIGHT) > 0.99 and tail_open.dot(Vector2.LEFT) > 0.99,
 		"head=%s tail=%s" % [str(head_open), str(tail_open)])
 	_check("path generator emits every scatter", build_src.contains("for v in range(3 if kind == 'straight_h' else 1):"))
+	# The trailhead apron is a fixed, local feature: five soft wear blobs and
+	# seven tread marks, all near spawn (720,1160). It is hand-placed, so if it
+	# drifts across the map or loses a piece, that is a regression, not taste.
+	var wear: Array = game.trailhead_wear()
+	var wear_blobs := 0
+	var wear_scuffs := 0
+	var wear_far := 0
+	for w in wear:
+		if float(w["rot"]) != 0.0:
+			wear_scuffs += 1
+		else:
+			wear_blobs += 1
+		if Vector2(w["pos"]).distance_to(Vector2(720, 1160)) > 140.0:
+			wear_far += 1
+	_check("trailhead wear is a fixed local apron",
+		wear_blobs == 5 and wear_scuffs == 7 and wear_far == 0,
+		"blobs=%d scuffs=%d far=%d" % [wear_blobs, wear_scuffs, wear_far])
 	# A bed per bench, not one bed printed four times: identical mixes would make
 	# the two benches the same garden, which the roadmap explicitly calls for
 	# differentiating.

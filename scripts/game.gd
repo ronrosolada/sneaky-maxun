@@ -632,6 +632,71 @@ func path_geometry() -> PackedVector2Array:
 
 ## Half the walkable trail width, straight from the edge ramp that draws it, so
 ## anything that reasons about "on the trail" cannot drift from the artwork.
+## The trailhead where walkers bunch before setting off. A route that begins at
+## a clean-cut edge reads as a strip someone laid down; at a real trailhead the
+## dirt spreads past the path edges and the grass thins. Fixed numbers, never RNG:
+## every capture has to show the same wear.
+func trailhead_wear() -> Array:
+	var spine := path_spine()
+	var origin := spine[0]
+	var along := (spine[1] - spine[0]).normalized()
+	var side := Vector2(-along.y, along.x)
+	var patches: Array = []
+	# side offset, along offset, radius across, radius along, ink
+	var specs := [
+		[Vector2(0, 14), 76.0, 46.0, 0.34],
+		[Vector2(38, -12), 54.0, 30.0, 0.28],
+		[Vector2(-42, 20), 48.0, 27.0, 0.26],
+		[Vector2(12, 44), 42.0, 24.0, 0.24],
+		[Vector2(-24, -26), 34.0, 19.0, 0.21],
+	]
+	for sp in specs:
+		var rel: Vector2 = sp[0]
+		patches.append({
+			"pos": origin + along * rel.y + side * rel.x,
+			"rx": float(sp[1]),
+			"ry": float(sp[2]),
+			"ink": float(sp[3]),
+			"rot": 0.0,
+		})
+	# Trodden marks across the apron. Without them the wear is a smooth tan
+	# cloud: a widened shape says "people gather here" but only overlapping
+	# compacted streaks say the ground has been walked on. Short, flat, and
+	# aligned with the route so they read as traffic, not as speckle.
+	# Uneven on purpose: even spacing, even length and even depth read as machined
+	# grooves. Real trampled ground clusters, skips, and varies in how dark it is.
+	var scuffs := [
+		[-34.0, -13.0, 15.0, 0.024],
+		[-19.0, 4.0, 10.0, 0.019],
+		[-3.0, -8.0, 13.0, 0.026],
+		[8.0, 11.0, 9.0, 0.018],
+		[24.0, -3.0, 16.0, 0.023],
+		[37.0, 9.0, 11.0, 0.020],
+		[55.0, -15.0, 12.0, 0.025],
+	]
+	for sf in scuffs:
+		patches.append({
+			"pos": origin + along * float(sf[0]) + side * float(sf[1]),
+			"rx": float(sf[2]),
+			"ry": float(sf[2]) * 0.34,
+			"ink": float(sf[3]),
+			"rot": along.angle(),
+		})
+	return patches
+
+
+## Closed ellipse as a polygon: a soft edge needs nested rings, and draw_circle
+## only does circles.
+func _ellipse(centre: Vector2, rx: float, ry: float, rot := 0.0, steps := 26) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	var ex := Vector2(cos(rot), sin(rot))
+	var ey := Vector2(-sin(rot), cos(rot))
+	for i in steps:
+		var a := TAU * float(i) / float(steps)
+		pts.append(centre + ex * (cos(a) * rx) + ey * (sin(a) * ry))
+	return pts
+
+
 func path_corridor_half() -> float:
 	return float(PATH_EDGE_RAMP[0][0])
 
@@ -829,6 +894,20 @@ func _draw() -> void:
 
 	# Dirt path from spawn toward the gate.
 	var path := path_geometry()
+	# The trailhead's worn apron, laid under the path start so the route begins
+	# somewhere instead of being cut off at the edge of the map.
+	for w in trailhead_wear():
+		if w["rot"] != 0.0:
+			# Compacted marks: a deeper, greyer brown, no rings, so they sit in
+			# the dirt rather than on it.
+			draw_colored_polygon(_ellipse(w["pos"], w["rx"], w["ry"], w["rot"]),
+				Color(0.47, 0.37, 0.25, w["ink"]))
+			continue
+		for ring in 3:
+			var shrink := 1.0 - 0.19 * ring
+			var ink: float = w["ink"] * (0.55 + 0.22 * ring)
+			draw_colored_polygon(_ellipse(w["pos"], w["rx"] * shrink, w["ry"] * shrink),
+				Color(0.62, 0.50, 0.33, ink))
 
 	# Underlay stays procedural so the path always reads even without art.
 	# One wide stroke cut dead against the grass reads as a ribbon laid on top, so

@@ -434,3 +434,19 @@ half 19 while the strip used 24/25 — they shared the algorithm, not the arrays
 would have drifted the moment either half-width was edited. The quads now lerp the
 track strip's own arrays toward the spine, and the pin asserts that derivation
 rather than the old string.
+
+## A trail that begins somewhere (2026-12-07)
+
+The path ran to the edge of the map and stopped, so the route read as a strip
+someone laid down rather than a trailhead walkers use. It now starts in a worn
+apron: five soft wear blobs (nested ellipses, no rings, so the edge ramps out
+instead of tracing a painted outline) plus seven compacted tread marks.
+
+Two review rounds shaped it, and both were right at 1:1. The first pass was "a
+smooth tan cloud laid over the grass" — a widened shape asserts that people
+gather, but only marks say the ground was walked on. The second pass accepted the
+marks and called them "faint and regular, parallel spacing": the first set was
+spaced at an even 14 px with near-equal length and depth, which reads as machined
+grooves. Real trampled ground clusters and skips, so the offsets, lengths and
+inks are now uneven. A pin keeps the apron at exactly 5 blobs + 7 marks, all
+within 140 px of spawn.
