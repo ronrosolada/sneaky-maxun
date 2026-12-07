@@ -264,6 +264,102 @@ func _run() -> void:
 		replay == true and reloaded and Globals._routing == false,
 		"replay=%s reloaded=%s" % [str(replay), str(reloaded)])
 
+	# --- R0-1: the routing guard rises synchronously (same-frame contention) --
+	# Two request_zone() calls in one frame must not both save and both queue
+	# a scene swap: the guard is raised inside request_zone(), before the
+	# deferred swap is queued, so the second call sees it up and is refused.
+	# The first destination wins and exactly one scene_changed fires. The
+	# reward fields are snapshotted around every probe: a refused or duplicate
+	# request must never write one. Every probe ends back in a known scene and
+	# releases the guard, so the suite continues undisturbed.
+	var guard_counts: Array = [0]
+	var _count_guard_change := func() -> void:
+		guard_counts[0] += 1
+	get_tree().scene_changed.connect(_count_guard_change)
+	var guard_total := 0
+	var guard_rewards_before: Dictionary = Globals.profile.duplicate(true)
+	# Probe 1: same-frame same-zone replay contention. A deliberate replay
+	# reloads the park exactly once; the duplicate tap in the same frame is
+	# refused while the guard is up.
+	guard_counts[0] = 0
+	var same_first: bool = Globals.request_zone("park")
+	var same_guard_up: bool = Globals._routing
+	var same_second: bool = Globals.request_zone("park")
+	var same_settled := false
+	for i in 60:
+		await get_tree().process_frame
+		if guard_counts[0] >= 1:
+			same_settled = true
+			break
+	guard_total += guard_counts[0]
+	var same_scene: String = str(get_tree().current_scene.scene_file_path
+		if get_tree().current_scene != null else "null")
+	_check("same-frame same-zone replay: first accepted, duplicate refused",
+		same_first and same_guard_up and not same_second,
+		"first=%s guard_up=%s second=%s" % [str(same_first), str(same_guard_up), str(same_second)])
+	_check("same-frame same-zone replay: one transition, park lands, guard released",
+		same_settled and guard_counts[0] == 1 and same_scene == FALLBACK_SCENE
+		and Globals._routing == false,
+		"changes=%d scene=%s guard=%s" % [guard_counts[0], same_scene, str(Globals._routing)])
+	# Probe 2: same-frame conflicting zones. The first request (hub) wins and
+	# lands; the conflicting park request is refused, not queued to override.
+	guard_counts[0] = 0
+	var clash_first: bool = Globals.request_zone("hub")
+	var clash_guard_up: bool = Globals._routing
+	var clash_second: bool = Globals.request_zone("park")
+	var clash_settled := false
+	for i in 60:
+		await get_tree().process_frame
+		if guard_counts[0] >= 1:
+			clash_settled = true
+			break
+	guard_total += guard_counts[0]
+	var clash_scene: String = str(get_tree().current_scene.scene_file_path
+		if get_tree().current_scene != null else "null")
+	_check("same-frame conflicting zones: first accepted, conflicting request refused",
+		clash_first and clash_guard_up and not clash_second,
+		"first=%s guard_up=%s second=%s" % [str(clash_first), str(clash_guard_up), str(clash_second)])
+	_check("conflicting zones: first destination wins (hub), one transition, guard released",
+		clash_settled and guard_counts[0] == 1 and clash_scene == HUB_SCENE
+		and Globals._routing == false,
+		"changes=%d scene=%s guard=%s" % [guard_counts[0], clash_scene, str(Globals._routing)])
+	# Probe 3: back/replay contention during an in-flight route. A second tap
+	# (BACK to hub, or a HUD replay) while the swap is queued is refused; the
+	# in-flight destination (park) still lands exactly once.
+	guard_counts[0] = 0
+	var back_first: bool = Globals.request_zone("park")
+	var back_guard_up: bool = Globals._routing
+	var back_second: bool = Globals.request_zone("hub")
+	var back_settled := false
+	for i in 60:
+		await get_tree().process_frame
+		if guard_counts[0] >= 1:
+			back_settled = true
+			break
+	guard_total += guard_counts[0]
+	var back_scene: String = str(get_tree().current_scene.scene_file_path
+		if get_tree().current_scene != null else "null")
+	_check("back/replay contention during a route: in-flight request accepted, second refused",
+		back_first and back_guard_up and not back_second,
+		"first=%s guard_up=%s second=%s" % [str(back_first), str(back_guard_up), str(back_second)])
+	_check("back/replay contention: one transition, park lands, guard released",
+		back_settled and guard_counts[0] == 1 and back_scene == FALLBACK_SCENE
+		and Globals._routing == false,
+		"changes=%d scene=%s guard=%s" % [guard_counts[0], back_scene, str(Globals._routing)])
+	# No refused or duplicate request ever wrote a reward: counters, badges
+	# and best time are exactly what the first save left behind, and the
+	# three probes produced exactly three scene transitions between them.
+	var guard_rewards_after: Dictionary = Globals.profile.duplicate(true)
+	var rewards_untouched := true
+	for key in ["counters", "badges", "best_time"]:
+		if str(guard_rewards_before.get(key)) != str(guard_rewards_after.get(key)):
+			rewards_untouched = false
+	_check("same-frame routing contention never writes an extra reward",
+		rewards_untouched and guard_total == 3,
+		"before=%s after=%s total_changes=%d" % [str(guard_rewards_before),
+			str(guard_rewards_after), guard_total])
+	get_tree().scene_changed.disconnect(_count_guard_change)
+
 	# --- Debug boot matrix probe (R0-B2) -----------------------------------
 	# The debug-arg compatibility table, verified row by row against the
 	# pure resolver the hub boots through. No scene changes here: the
@@ -1933,7 +2029,7 @@ func _run() -> void:
 		_check("the park carries a visible BACK TO HUB button above the touch layer",
 			back_btn.text == "BACK TO HUB" and back_btn.visible
 			and back_layer != null and back_layer.layer > 20,
-			"text=%r visible=%s layer=%s" % [back_btn.text, back_btn.visible,
+			"text=%s visible=%s layer=%s" % [back_btn.text, str(back_btn.visible),
 				str(back_layer.layer) if back_layer != null else "none"])
 		# Placement: >= 48 px tall with safe edge margins, clear of every HUD
 		# widget, the end card and both touch zones at 1280x720 AND 1280x854.

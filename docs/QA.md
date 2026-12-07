@@ -478,56 +478,94 @@ step and prints the offending index and alpha.
 
 ---
 
-# R0 verification — zone router (CURRENT, 2026-12-07)
+# R0 verification — zone router (CURRENT, 2026-12-07, rework)
 
-This section is the current R0 record for branch `r0/zone-router` (base
-`f47e77a`, R0-C). Everything above this line is historical Milestone 1 / art
-material and is not re-verified here.
+This section is the current R0 record for branch `r0/zone-router`. It supersedes
+the R0-D record, which Cody reviewed at head
+`12fe308de61b1c3d8bfefa241f4f21126197a241` (base `63eb6d7`) and returned
+CHANGES REQUIRED with two findings: R0-1 (same-frame routing-guard bypass) and
+R0-2 (the error-free selftest gate was not met). This rework closes both.
+Everything above this line is historical Milestone 1 / art material and is not
+re-verified here.
 
-**Verification basis: numeric/OCR verification only; vision provider
-credit-blocked; no on-device verification.**
+**Verification basis: numeric/OCR verification only; no on-device
+verification, and no install, publish or approval claims.**
 
 Environment: AIWorkstationV2 (Ubuntu 24.04), Godot 4.7.2.stable.official.ed1daf0bf,
 Mesa llvmpipe under xvfb. Host `godot` = `/home/ron/.local/bin/godot`.
 
-## Commands and exact results
+## What changed in this rework
+
+Bounded scope: `scripts/globals.gd`, `scripts/dev_selftest.gd`,
+`scripts/acorn.gd`, `docs/QA.md`. No baseline assertion was deleted; 7
+regression assertions were added.
+
+- **R0-1 (P1) — the routing guard now rises synchronously.** At the reviewed
+  head, `request_zone()` checked `_routing`, saved and queued the deferred
+  swap, but only `_route_to()` raised the guard, so two same-frame requests
+  both saved and both queued a scene change and the last destination won.
+  `request_zone()` now raises `_routing = true` immediately after a successful
+  save and before `call_deferred`: the second same-frame request sees the
+  guard up and is refused, so the first destination wins and exactly one
+  transition lands. Failed saves still return false with the guard never
+  raised (retryable); a failed swap releases the guard in `_route_to`; a
+  landed swap releases it via `scene_changed`.
+- **R0-2 (P2) — the error-free selftest gate is now met.**
+  `dev_selftest.gd:1933` used Python `%r`, which GDScript string formatting
+  does not support (`ERROR: String formatting error`); it now uses `%s` with
+  `str()`. The five `ERROR: Function blocked during in/out signal` entries
+  came from `acorn.gd:57` assigning `monitoring = false` inside
+  `body_entered`; the write is now `set_deferred("monitoring", false)` while
+  the `_collected` duplicate guard stays synchronous, so pickup behaviour is
+  unchanged. The previous record's claim that the formatting error "predates
+  this run" was wrong — it was introduced in f47e77a — and is withdrawn. No
+  non-fatal script exception is accepted anywhere in this record.
+
+## Commands and exact results (fresh, isolated data homes)
 
 1. **Editor import** — `godot --headless --path . --editor --import`
-   (with `XDG_DATA_HOME=$PWD/build/test-xdg`): **exit 0**, all 87 assets
-   re-imported, no errors.
+   (with `XDG_DATA_HOME=$PWD/build/rework-xdg`): **exit 0**, zero ERROR lines.
 
-2. **Selftest** — `timeout 240 godot --headless --path . -- --selftest`
-   (same isolated `XDG_DATA_HOME`): **SELFTEST PASS (286 checks, 0 failures)**,
-   exit 0, wall time ~33 s. One non-fatal `String formatting error` log line at
-   `dev_selftest.gd:1933` predates this run and does not fail the suite.
+2. **Selftest** — `timeout 300 godot --headless --path . -- --selftest`
+   (same isolated `XDG_DATA_HOME`): **SELFTEST PASS (293 checks, 0 failures)**,
+   exit 0, wall time ~53 s. **Zero ERROR entries** in the full log — the six
+   ERROR entries of the reviewed head are gone. The mandatory gate is >=244
+   assertions, zero failures AND zero script errors: **293 / 0 / 0**. The new
+   regression probes pass: same-frame same-zone replay (first accepted,
+   duplicate refused, one transition, park lands, guard released), same-frame
+   conflicting zones (hub first wins, park refused, one transition),
+   back/replay contention during an in-flight route (in-flight accepted,
+   second refused, park lands once), and no extra reward writes across all
+   probes. The only warnings are expected: the probes' deliberate refusals,
+   the save-failure retry tests, unknown-zone tests, and pre-existing
+   asset-import notes.
 
-3. **Profile isolation** — the selftest profile was written to
-   `build/test-xdg/godot/app_userdata/Sneaky Maxun/`; its
-   `selftest_live_profile.json` was copied to `profile.json` under a *separate*
-   data home `build/resume-xdg/godot/app_userdata/Sneaky Maxun/`, and resume ran
+3. **Profile isolation / resume** — the selftest wrote
+   `build/rework-xdg/godot/app_userdata/Sneaky Maxun/selftest_live_profile.json`;
+   it was copied to `profile.json` under a *separate* data home
+   `build/rework-resume-xdg/godot/app_userdata/Sneaky Maxun/`, and resume ran
    against that directory only:
-   `XDG_DATA_HOME=$PWD/build/resume-xdg timeout 30 godot --headless --path . -- --selftest-resume`
+   `XDG_DATA_HOME=$PWD/build/rework-resume-xdg timeout 60 godot --headless --path . -- --selftest-resume`
    → **SELFTEST-RESUME PASS: hub booted from disk in 0 frames: BEST TIME: 01:05 /
-   TOTAL ACORNS: 12 / BADGES: 2**, exit 0. The two data homes never mix: test
-   artifacts stay in `build/test-xdg`, the resume profile in `build/resume-xdg`.
+   TOTAL ACORNS: 12 / BADGES: 2**, exit 0, zero ERROR lines. The two data homes
+   never mix; no real player profile is touched.
 
-4. **Hub capture** — `scripts/dev_capture.gd` reused unchanged, with B's
-   `--zone=hub`:
+4. **Hub capture** — `scripts/dev_capture.gd` reused unchanged, with the
+   resume data home:
 
    ```bash
-   XDG_DATA_HOME="$PWD/build/resume-xdg" timeout 180 xvfb-run -a \
+   XDG_DATA_HOME="$PWD/build/rework-resume-xdg" timeout 180 xvfb-run -a \
      -s '-screen 0 1400x1000x24' godot --path . \
      --rendering-driver opengl3 --resolution 1280x854 --fixed-fps 60 -- \
-     --zone=hub --capture="$PWD/docs/screenshots/desktop-hub.png" --freeze
+     --zone=hub --capture="$PWD/build/offscreen/hub.png" --freeze
    ```
 
-   - Run 1: **CAPTURE_OK** `docs/screenshots/desktop-hub.png` (32,517 bytes).
-   - Run 2 (repeat, same args, path `build/offscreen/hub-repeat.png`):
-     **CAPTURE_OK**, and `cmp` reports the two files **byte-identical**.
-   - `file`: **PNG image data, 1280 x 854, 8-bit/color RGBA, non-interlaced**
-     (exact requested dimensions).
+   → **CAPTURE_OK** `build/offscreen/hub.png`, `file`: **PNG image data,
+   1280 x 854, 8-bit/color RGBA, non-interlaced**. `cmp` against the checked
+   `docs/screenshots/desktop-hub.png`: **byte-identical**. The capture artifact
+   stays in `build/` (git-ignored).
 
-5. **OCR** — `tesseract docs/screenshots/desktop-hub.png stdout --psm 11`:
+5. **OCR** — `tesseract build/offscreen/hub.png stdout --psm 11`:
 
    ```
    SNEAKY MAXUN
@@ -539,43 +577,53 @@ Mesa llvmpipe under xvfb. Host `godot` = `/home/ron/.local/bin/godot`.
    BADGES: 2
    ```
 
-   Title, all three numbers and their values are present with no wrong numbers.
-   Sparse mode (`--psm 11`) does not segment the PLAY button's glyphs; full
-   page segmentation does — `--psm 3` returns `SNEAKY MAXUN / PLAY / BEST TIME:
-   01:05 / TOTAL ACORNS: 12 / BADGES: 2` (same under `--psm 6`), confirming the
-   PLAY button renders in the same frame.
+   Title and all three numbers present with no wrong numbers. Full page
+   segmentation (`--psm 3`) additionally returns **PLAY**, confirming the gold
+   button renders in the same frame.
 
 6. **Legacy park hook still reaches the park** — documented capture without
-   `--zone=hub`:
+   `--zone=hub` (same resume data home):
 
    ```bash
-   XDG_DATA_HOME="$PWD/build/resume-xdg" timeout 180 xvfb-run -a \
+   XDG_DATA_HOME="$PWD/build/rework-resume-xdg" timeout 180 xvfb-run -a \
      -s '-screen 0 1400x1000x24' godot --path . \
      --rendering-driver opengl3 --resolution 1280x854 --fixed-fps 60 -- \
      --phase=won --capture="$PWD/build/offscreen/legacy-park-won.png" --freeze
    ```
 
    → **CAPTURE_OK**; OCR of the artifact shows the park HUD (acorn counter
-   `0/6`, run timer, `MORNING.` day label), i.e. the pre-R0 debug boot path
-   still lands in the park. Artifact kept out of the commit (build/ only).
+   `0/6`, run timer `0:00`, `MORNING.` day label), i.e. the pre-R0 debug boot
+   path still lands in the park. Artifact kept out of the commit (build/ only).
 
 7. **Android debug export** —
    `godot --headless --path . --export-debug "Android" build/sneaky-maxun-debug.apk`
    (default `XDG_DATA_HOME`; templates at
-   `~/.local/share/godot/export_templates/4.7.2.stable/`): **exit 0**, APK
-   **93,617,347 bytes**, `unzip -tq` → **no errors detected**, SHA-256
-   `05c76d80fac28441669a54aac4fbe5fd8d0925caae2b7ccbe60b761a326c0140`.
-   The APK is git-ignored (`git check-ignore` confirms) and stays out of the
-   repo. Note: the export must run with the default data home — an exported
-   `XDG_DATA_HOME` pointing at a test profile makes Godot look for templates
-   there and fail.
+   `~/.local/share/godot/export_templates/4.7.2.stable/`): **exit 0**, zero
+   ERROR lines, `test -s` nonempty: APK **93,621,443 bytes**, `unzip -tq` →
+   **no errors detected**, SHA-256
+   `3211d3d756690ea14f8a3aef47c199961ba2a5b69c9e5e42d0dd5ee4cbe63f26`.
+   The APK is git-ignored and stays out of the repo. The export must run with
+   the default data home — an exported `XDG_DATA_HOME` pointing at a test
+   profile makes Godot look for templates there and fail.
 
 8. **Hygiene** — `git diff --check`: clean. Tracked changes limited to
-   `docs/QA.md` and `docs/screenshots/desktop-hub.png`.
+   `scripts/globals.gd`, `scripts/dev_selftest.gd`, `scripts/acorn.gd` and
+   `docs/QA.md`. No merge performed.
+
+## Preserved invariants (re-verified by the retained baseline assertions)
+
+Procedural hub with a single PLAY; persisted v2 schema with the future-schema
+refusal guard; legacy capture/phase/daytime/title debug paths; Back on
+CanvasLayer 25 above the touch layer 20; save-only-on-successful navigation;
+both replay paths (HUD and touch); journal/badge dedup. All 286 baseline
+assertions still pass inside the 293-check suite; this rework only added 7
+regression assertions on top.
 
 ## Verdict
 
-R0-D **PASS**: hub renders deterministically at 1280x854 with the fixture
-totals (01:05 / 12 / 2) and PLAY, the resume profile boots the hub from disk in
-an isolated data home, the legacy park hook is intact, and the Android debug
-export builds and verifies clean. No merge performed; branch pushed as-is.
+R0 rework **PASS on the local gate**: 293 checks / 0 failures / 0 script
+errors, clean isolated resume, byte-identical deterministic hub capture with
+the fixture totals and PLAY, intact legacy park hook, and a clean verified
+Android debug export. No merge, tag, publish, install or device claim is made
+here. The corrected head is pushed for Cody's separate exact-head re-review;
+this record does not imply approval.

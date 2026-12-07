@@ -53,8 +53,12 @@ func _on_body_entered(body: Node2D) -> void:
 		return
 	# A pickup that just disappears reads as a despawn, not a reward: stop
 	# listening, count it once, and let the sprite pop before the node goes.
+	# The duplicate guard is set synchronously (body_entered can fire again
+	# before the deferred switch lands), but the monitoring write itself must
+	# be deferred: assigning it inside a physics signal is blocked by Godot
+	# and logs an error.
 	_collected = true
-	monitoring = false
+	set_deferred("monitoring", false)
 	collected.emit(self)
 	set_process(false)
 	z_index = 10

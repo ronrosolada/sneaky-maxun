@@ -73,9 +73,12 @@ func reload_profile() -> void:
 
 ## The one door between zones. The profile is saved FIRST, so a scene swap can
 ## never strand durable state in memory: if the save fails the player stays
-## put, the guard was never raised, and the next press can retry. Unknown ids
-## and re-entrant calls are refused; a same-zone request is allowed (a
-## deliberate replay reloads the zone).
+## put, the guard was never raised, and the next press can retry. The guard is
+## then raised SYNCHRONOUSLY, before the swap is queued: two requests in the
+## same frame cannot both save and both queue a scene change, because the
+## second one sees the guard already up and is refused (first destination
+## wins). Unknown ids are refused; a same-zone request is allowed when no
+## route is in flight (a deliberate replay reloads the zone).
 func request_zone(zone: String) -> bool:
 	if not ZONE_SCENES.has(zone):
 		push_warning("Globals.request_zone: unknown zone '%s'" % zone)
@@ -86,12 +89,15 @@ func request_zone(zone: String) -> bool:
 	if not SaveStore.save_profile(profile, profile_path):
 		push_warning("Globals.request_zone: profile save failed; staying put")
 		return false
+	_routing = true
 	call_deferred("_route_to", zone)
 	return true
 
 
 func _route_to(zone: String) -> void:
-	_routing = true
+	# The guard was raised synchronously by request_zone(); this only
+	# releases it if the swap itself fails. Success releases it via
+	# scene_changed.
 	var err := get_tree().change_scene_to_file(ZONE_SCENES[zone])
 	if err != OK:
 		push_warning("Globals.request_zone: cannot enter '%s' (%s)" % [zone, error_string(err)])
