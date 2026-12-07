@@ -20,6 +20,10 @@ const VERGE_RUN := 26.0
 const LAWN_SPECK_INK := Color(0.282, 0.392, 0.220, 0.24)
 const LAWN_SPECK_R := 1.4
 const FLOWER_SCALE := 0.52
+## Mown stripes across the lawn: wide enough to read at a glance, faint enough
+## that a guard, a cone or the player always wins the contrast.
+const MOWN_PERIOD := 172.0
+const MOWN_ALPHA := 0.115
 
 const PICNIC_PATCH_POS := Vector2(1680, 1200)
 const PlayerScript := preload("res://scripts/player.gd")
@@ -741,6 +745,21 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		# Slight darkening keeps the bright park green from fighting the path.
 		draw_rect(Rect2(Vector2.ZERO, WORLD.size), Color(0.08, 0.16, 0.06, 0.10))
+		# A kept lawn is cut in stripes. Wide, very faint bands give the empty
+		# half of the frame a scale and a made-not-grown read, and because they
+		# are wide they survive being viewed small — unlike the 64px sprout
+		# marks, which average away. Hard-edged on purpose: at this alpha a
+		# feathered edge only muddies the two greens together.
+		draw_set_transform(Vector2.ZERO, 0.55, Vector2.ONE)
+		var band_span := WORLD.size.length() * 1.3
+		var bands := int(band_span / MOWN_PERIOD) + 2
+		for i in bands:
+			if i % 2 == 1:
+				continue
+			var bx := -band_span * 0.5 + float(i) * MOWN_PERIOD
+			draw_rect(Rect2(Vector2(bx, -band_span * 0.5), Vector2(MOWN_PERIOD, band_span)),
+				Color(1.0, 1.0, 0.93, MOWN_ALPHA))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	else:
 		draw_rect(Rect2(Vector2.ZERO, WORLD.size), Color(0.34, 0.49, 0.28))
 

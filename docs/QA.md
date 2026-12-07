@@ -371,3 +371,26 @@ Two traps worth remembering. A plain `% 15` on a multiplier aliases with the
 step it produces: step(travel) feeding back into travel settles into a 5-value
 cycle, so the hash needs a bit mix. And testing it on a fixed 9 px sample stride
 aliases too (153 mod 15 == 3) — the pin has to walk the real sequence.
+
+## The lawn is mown, not empty (2026-12-07)
+
+The lawn is half the frame and carried no wide structure — at 800 px it read as
+"a huge flat green plane", and at native resolution its 64 px sprout marks read
+as "a fairly regular repeating pattern… patterned rather than richly varied".
+
+It now carries mown stripes: alternating bands, period 172 px, at 0.53 rad,
+`MOWN_ALPHA = 0.115` of a warm white. They are wide on purpose — fine 64 px
+texture averages away the moment the frame is viewed small, whereas a 172 px
+band survives downscaling, so the lawn keeps its structure at any viewing size.
+Hard edges, too: at this alpha a feathered edge only muddies two greens together.
+
+Alpha was set by looking, not by the diff. 0.026 and 0.055 both measured as
+"IDENTICAL" (peak 5 and 11/255), which is the same lesson as the cone fill:
+`art_diff` cannot see a layer this subtle. At 0.10 the bands read as a mown-lawn
+treatment and "close to right"; 0.115 was the small bump it asked for. Whole-frame
+cost: 325,691 px changed at peak 22/255 — a broad, quiet shift, not a stripe of
+paint.
+
+After the change the same "what is weakest" question no longer names the lawn; it
+moves to the path at the central bend, which reads as blunt enough to be mistaken
+for a bridge or a separate piece.
