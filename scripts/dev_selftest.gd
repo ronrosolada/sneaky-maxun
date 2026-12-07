@@ -1167,6 +1167,15 @@ func _run() -> void:
 		and head_open.dot(Vector2.RIGHT) > 0.99 and tail_open.dot(Vector2.LEFT) > 0.99,
 		"head=%s tail=%s" % [str(head_open), str(tail_open)])
 	_check("path generator emits every scatter", build_src.contains("for v in range(3 if kind == 'straight_h' else 1):"))
+	# A bed per bench, not one bed printed four times: identical mixes would make
+	# the two benches the same garden, which the roadmap explicitly calls for
+	# differentiating.
+	var beds: Array = game.bed_layout()
+	var bed_sigs := {}
+	for b in beds:
+		bed_sigs["%d|%s" % [int(b[2]), str(b[3])]] = true
+	_check("each bed has its own planting", beds.size() == 4 and bed_sigs.size() == 4,
+		"beds=%d distinct=%d" % [beds.size(), bed_sigs.size()])
 	_check("path textures cycle through the scatters",
 		game_src.contains("path_hs[int(travelled / 34.0) % path_hs.size()]"),
 		"texture bucket moved")
@@ -1174,8 +1183,9 @@ func _run() -> void:
 	# stamps wider than the track are what cut an angular step into the lawn at
 	# every bend.
 	_check("path texture shares the outline that clips it",
-		game_src.contains("var sides := _path_offsets(path, PATH_BAND_H * 0.5)"),
-		"quads no longer share the strip offsets")
+		game_src.contains("var track_l: PackedVector2Array = track_sides[0]")
+		and game_src.contains("lside.append(path[i].lerp(track_l[i], band_frac))"),
+		"quads no longer derived from the strip offsets")
 	# Threat clarity is gameplay, not decoration: the edge ray must actually
 	# strengthen as exposure rises, or a hunting ranger's cone reads as calm.
 	var calm_ink: Vector2 = guard.cone_edge_ink(0.0)

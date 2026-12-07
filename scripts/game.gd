@@ -13,6 +13,10 @@ const TREE_VARIANTS: Array[String] = ["tree_large", "tree_large_b", "tree_large_
 ## Width and alpha of the ramp strokes that carry the path edge out into the
 ## grass. The widest band is the faintest, so the track reads as worn in.
 const PATH_EDGE_RAMP := [[58.0, 0.30], [56.0, 0.52], [54.0, 0.74], [52.0, 0.90]]
+## Half-widths of the track: the dark rim is one px wider than the sand, and the
+## texture band (PATH_BAND_H) sits inside the sand.
+const PATH_TRACK_HALF := 24.0
+const PATH_RIM_HALF := 25.0
 ## The path tile is 64px: transparent rows 0-12, a 5px rim at 13-17 and 46-50,
 ## and the 28px sand body at rows 18-45. Stamps paint only the body.
 const PATH_BAND_H := 38.0
@@ -368,6 +372,20 @@ func _build_bushes() -> void:
 		bushes.append(b)
 
 
+## The four planted beds: centre, spread, spin and mix. Each carries its own mix
+## and its own rotation into the offset ring — all four used to cycle one list in
+## one order, so every bench wore the same planting stamped twice. A bench should
+## sit in its own garden, not a copy of the last one. Fixed numbers, never RNG:
+## the beds have to stay reviewable and identical in every capture.
+func bed_layout() -> Array:
+	return [
+		[Vector2(350, 860), 1.0, 0, ["flowers_01", "flowers_01", "grass_02_soft", "rock_01"]],
+		[Vector2(1440, 880), 1.0, 7, ["rock_01", "grass_02_soft", "flowers_01", "grass_02_soft"]],
+		[Vector2(860, 1060), 0.9, 3, ["flowers_01", "grass_02_soft", "flowers_01", "flowers_01"]],
+		[Vector2(470, 1130), 0.9, 11, ["rock_01", "rock_01", "grass_02_soft", "flowers_01"]],
+	]
+
+
 func _build_props() -> void:
 	# Static park dressing from the pilot pack. Placed off the main path.
 	_props = [
@@ -388,14 +406,10 @@ func _build_props() -> void:
 	# isolation with nothing between them. Ring each furnished spot with smaller
 	# dressing so the furniture sits in a made bed instead of on bare grass. The
 	# bed offsets are fixed, not random, so the layout stays reviewable.
-	var beds := [
-		[Vector2(350, 860), 1.0], [Vector2(1440, 880), 1.0],
-		[Vector2(860, 1060), 0.9],
-		[Vector2(470, 1130), 0.9],
-	]
+	var beds := bed_layout()
 	# grass_01 has a fully opaque 64x64 border, so at bed sizes it stamps visible
-	# squares. Only soft-alpha art goes in the beds.
-	var bed_props := ["flowers_01", "rock_01", "grass_02_soft", "flowers_01", "rock_01"]
+	# squares. Only soft-alpha art goes in the beds, which is why every mix above
+	# is flowers, rock and grass_02_soft and nothing else.
 	# Two rings: an inner scatter and a wider one, so a bed reaches out far enough
 	# to read as planting instead of a handful of dots by the legs.
 	var bed_offsets := [
@@ -408,9 +422,12 @@ func _build_props() -> void:
 	for bed in beds:
 		var centre: Vector2 = bed[0]
 		var spread: float = bed[1]
+		var spin: int = bed[2]
+		var mix: Array = bed[3]
 		for i in bed_offsets.size():
-			var nm: String = bed_props[i % bed_props.size()]
-			var off: Vector2 = Vector2(bed_offsets[i].x * spread, bed_offsets[i].y * spread)
+			var nm: String = mix[i % mix.size()]
+			var ring: Vector2 = bed_offsets[(i + spin) % bed_offsets.size()]
+			var off: Vector2 = Vector2(ring.x * spread, ring.y * spread)
 			# Flowers and tufts sit at 1x so the beds gain detail, not more noise.
 			# Outer-ring items shrink, so the bed fades away instead of ending on a
 			# hard ring of same-size props.
@@ -834,8 +851,10 @@ func _draw() -> void:
 			run += VERGE_RUN
 	for band in PATH_EDGE_RAMP.slice(2):
 		draw_polyline(path, Color(0.43, 0.34, 0.22, band[1]), band[0], true)
-	draw_colored_polygon(_path_strip(path, 25.0), Color(0.43, 0.34, 0.22))
-	draw_colored_polygon(_path_strip(path, 24.0), Color(0.62, 0.50, 0.33))
+	var rim_sides := _path_offsets(path, PATH_RIM_HALF)
+	draw_colored_polygon(_strip_from(rim_sides[0], rim_sides[1]), Color(0.43, 0.34, 0.22))
+	var track_sides := _path_offsets(path, PATH_TRACK_HALF)
+	draw_colored_polygon(_strip_from(track_sides[0], track_sides[1]), Color(0.62, 0.50, 0.33))
 	# Filled strips, not wide strokes: a wide polyline joints at every vertex,
 	# and on a bend that joint is a notch no amount of stamping can cover - the
 	# "blunt wedge" an art review read as a bridge. An offset polygon turns with
@@ -863,9 +882,17 @@ func _draw() -> void:
 		# the lawn. Sharing the outline means the texture cannot cross it, while
 		# u runs with distance along the spine so the tile repeats every 64px
 		# instead of being squeezed per segment.
-		var sides := _path_offsets(path, PATH_BAND_H * 0.5)
-		var lside: PackedVector2Array = sides[0]
-		var rside: PackedVector2Array = sides[1]
+		# Derived from the track strip's own offset arrays, not recomputed: a
+		# second _path_offsets call would agree only for as long as nobody edits
+		# the two half-widths, and the quads have to be inside THIS outline.
+		var track_l: PackedVector2Array = track_sides[0]
+		var track_r: PackedVector2Array = track_sides[1]
+		var band_frac := (PATH_BAND_H * 0.5) / PATH_TRACK_HALF
+		var lside := PackedVector2Array()
+		var rside := PackedVector2Array()
+		for i in path.size():
+			lside.append(path[i].lerp(track_l[i], band_frac))
+			rside.append(path[i].lerp(track_r[i], band_frac))
 		var v0 := PATH_TILE_BODY_Y / 64.0
 		var v1 := (PATH_TILE_BODY_Y + PATH_TILE_BODY_H) / 64.0
 		var travelled := 0.0
@@ -1088,12 +1115,11 @@ func _path_offsets(path: PackedVector2Array, half: float) -> Array:
 	return [left, right]
 
 
-func _path_strip(path: PackedVector2Array, half: float) -> PackedVector2Array:
-	var sides := _path_offsets(path, half)
-	var poly: PackedVector2Array = sides[0]
-	var right: PackedVector2Array = sides[1]
-	right.reverse()
-	poly.append_array(right)
+func _strip_from(left: PackedVector2Array, right: PackedVector2Array) -> PackedVector2Array:
+	var poly: PackedVector2Array = left.duplicate()
+	var back := right.duplicate()
+	back.reverse()
+	poly.append_array(back)
 	return poly
 
 

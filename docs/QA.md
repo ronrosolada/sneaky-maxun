@@ -418,3 +418,19 @@ the question: four leading "is this edge broken?" prompts on nearest-neighbour 4
 crops produced four confident defect reports about a bend that, asked neutrally at
 1:1, reads clean. Ask neutral questions at native scale; upscaling plus a leading
 question is a defect generator.
+
+## Each bench has its own garden (2026-12-07)
+
+All four planted beds cycled one prop list in one order, so the two benches wore
+the same planting stamped twice — the roadmap's "differentiated bench planting"
+was the missing part, not the beds themselves. Each bed now carries its own mix
+(flowers-heavy, rock-heavy, mixed) and its own rotation into the offset ring, so
+the same eighteen offsets read as four different beds. Still fixed numbers, never
+RNG. A bed-signature pin fails if two beds ever match again.
+
+Reviewing `game.gd`, Cody returned one FAIL worth having: the textured quads
+claimed to share "the strip's offsets" but called `_path_offsets` a second time at
+half 19 while the strip used 24/25 — they shared the algorithm, not the arrays, and
+would have drifted the moment either half-width was edited. The quads now lerp the
+track strip's own arrays toward the spine, and the pin asserts that derivation
+rather than the old string.
