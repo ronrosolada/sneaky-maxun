@@ -2,6 +2,7 @@ extends Node
 
 const SaveStore := preload("res://scripts/save_store.gd")
 const Progress := preload("res://scripts/progress.gd")
+const HubScene := preload("res://scenes/hub.tscn")
 ## Headless gameplay self-test, active only with `-- --selftest`.
 ## Exercises pickups, the escape gate, bush cover and the caught/respawn loop.
 
@@ -82,6 +83,86 @@ func _run() -> void:
 	_check("entry scene resolves", ResourceLoader.exists(FALLBACK_SCENE))
 	_check("entry scene matches project setting",
 		ProjectSettings.get_setting("application/run/main_scene") == FALLBACK_SCENE)
+
+	# --- Hub scene probe (R0-A) --------------------------------------------
+	# The hub is the first screen a child sees, so its contract is verified
+	# here, before the park leg drives a single frame: real labels, a real
+	# PLAY button, and totals rendered from the profile - never hard-coded
+	# strings. Everything runs against an in-memory profile; nothing here
+	# writes the player's save, and the session state is restored afterwards.
+	var hub_prev_profile: Dictionary = Globals.profile
+	var hub_prev_snapshot: Dictionary = hub_prev_profile.duplicate(true)
+	var hub_prev_path: String = Globals.profile_path
+	Globals.profile = SaveStore.blank()
+	var hub: Control = HubScene.instantiate()
+	add_child(hub)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var hub_rect: Rect2 = hub.get_global_rect()
+	var hub_view: Rect2 = hub.get_viewport().get_visible_rect()
+	_check("hub root is a full-rect Control named Hub",
+		hub.name == "Hub" and hub_rect.position.x <= 0.0 and hub_rect.position.y <= 0.0
+		and hub_rect.end.x >= hub_view.end.x - 0.5 and hub_rect.end.y >= hub_view.end.y - 0.5,
+		"rect=%s view=%s" % [str(hub_rect), str(hub_view)])
+	var hub_title: Label = hub.get_node("%Title")
+	_check("hub carries the SNEAKY MAXUN title", hub_title != null and hub_title.text == "SNEAKY MAXUN")
+	var hub_best: Label = hub.get_node("%BestTime")
+	var hub_acorns: Label = hub.get_node("%TotalAcorns")
+	var hub_badges: Label = hub.get_node("%Badges")
+	_check("a blank profile shows the missing-best placeholder and zero totals",
+		hub_best.text == "BEST TIME: --:--" and hub_acorns.text == "TOTAL ACORNS: 0"
+		and hub_badges.text == "BADGES: 0",
+		"%s | %s | %s" % [hub_best.text, hub_acorns.text, hub_badges.text])
+	var hub_play: Button = hub.get_node("%PlayButton")
+	_check("PLAY is a real button marked PLAY", hub_play != null and hub_play.text == "PLAY")
+	var hub_fires: Array = []
+	hub.play_requested.connect(func() -> void: hub_fires.append(1))
+	hub_play.emit_signal("pressed")
+	_check("pressing PLAY emits play_requested exactly once", hub_fires.size() == 1,
+		"fires=%d" % hub_fires.size())
+	var hub_seeded := SaveStore.blank()
+	hub_seeded["best_time"] = 42.5
+	hub_seeded["counters"] = {"acorns": 7}
+	hub_seeded["badges"] = ["first_pickup", "escape_artist"]
+	Globals.profile = hub_seeded
+	hub.refresh_totals()
+	_check("a seeded profile renders its lifetime totals",
+		hub_best.text == "BEST TIME: 00:42" and hub_acorns.text == "TOTAL ACORNS: 7"
+		and hub_badges.text == "BADGES: 2",
+		"%s | %s | %s" % [hub_best.text, hub_acorns.text, hub_badges.text])
+	# No clipping at either tablet/window height: shrink to 720, measure,
+	# repeat at the suite's own taller window, then put the window back.
+	var hub_win: Window = hub.get_window()
+	var hub_orig: Vector2i = hub_win.size
+	var hub_fits := true
+	var hub_note := ""
+	for hub_size in [Vector2i(1280, 720), Vector2i(1280, 854)]:
+		hub_win.size = hub_size
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var hub_fit_view: Vector2 = hub.get_viewport().get_visible_rect().size
+		for n in [hub_title, hub_play, hub_best, hub_acorns, hub_badges]:
+			var r: Rect2 = (n as Control).get_global_rect()
+			if r.position.x < -0.5 or r.position.y < -0.5 or r.end.x > hub_fit_view.x + 0.5 or r.end.y > hub_fit_view.y + 0.5:
+				hub_fits = false
+				hub_note += "%s=%s beyond %s; " % [n.name, str(r), str(hub_fit_view)]
+	_check("nothing clips at 1280x720 or 1280x854", hub_fits, hub_note)
+	hub_win.size = hub_orig
+	await get_tree().process_frame
+	var hub_play_rect: Rect2 = hub_play.get_global_rect()
+	var hub_stat_area := 0.0
+	for n in [hub_best, hub_acorns, hub_badges]:
+		hub_stat_area = maxf(hub_stat_area, (n as Control).get_global_rect().get_area())
+	_check("the PLAY target dominates every stat label",
+		hub_play_rect.get_area() >= 2.0 * hub_stat_area and hub_play_rect.size.y >= 120.0,
+		"play=%s stat_area=%.0f" % [str(hub_play_rect), hub_stat_area])
+	hub.queue_free()
+	await get_tree().process_frame
+	Globals.profile = hub_prev_profile
+	Globals.profile_path = hub_prev_path
+	_check("the hub probe restored the session profile and path untouched",
+		Globals.profile == hub_prev_snapshot and Globals.profile_path == hub_prev_path)
+
 	for i in 5:
 		await get_tree().process_frame
 	var game = get_tree().current_scene

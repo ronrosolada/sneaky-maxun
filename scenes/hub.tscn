@@ -1,0 +1,51 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/hub.gd" id="1_hub"]
+
+[node name="Hub" type="Control"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_hub")
+
+[node name="Backdrop" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.09, 0.12, 0.1, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Column" type="VBoxContainer" parent="Center"]
+
+[node name="Title" type="Label" parent="Center/Column"]
+unique_name_in_owner = true
+text = "SNEAKY MAXUN"
+
+[node name="PlayButton" type="Button" parent="Center/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(480, 150)
+text = "PLAY"
+
+[node name="Stats" type="VBoxContainer" parent="Center/Column"]
+theme_override_constants/separation = 10
+
+[node name="BestTime" type="Label" parent="Center/Column/Stats"]
+unique_name_in_owner = true
+
+[node name="TotalAcorns" type="Label" parent="Center/Column/Stats"]
+unique_name_in_owner = true
+
+[node name="Badges" type="Label" parent="Center/Column/Stats"]
+unique_name_in_owner = true
