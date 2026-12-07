@@ -2213,6 +2213,29 @@ func _run() -> void:
 		cur_saved == true and int(cur_back.get("version", -1)) == SaveStore.VERSION
 		and int(cur_back.get("tokens", -1)) == 3,
 		"saved=%s version=%s tokens=%s" % [str(cur_saved), str(cur_back.get("version")), str(cur_back.get("tokens"))])
+	# Rapid churn: ten commits in one frame must all land through the .old
+	# rotation and leave a readable profile with no .tmp behind.
+	var churn_path := "user://selftest_churn.json"
+	var churn_ok := true
+	var churn_note := ""
+	for suffix in ["", ".tmp", ".old"]:
+		if test_dir.file_exists(churn_path.get_file() + suffix):
+			test_dir.remove(churn_path.get_file() + suffix)
+	for i in 10:
+		var churn := SaveStore.blank()
+		churn["tokens"] = i + 1
+		if not SaveStore.save_profile(churn, churn_path):
+			churn_ok = false
+			churn_note = "refused at %d" % i
+			break
+	var churn_back: Dictionary = SaveStore.load_profile(churn_path)
+	_check("ten rapid saves commit with no temp left",
+		churn_ok and int(churn_back.get("tokens", -1)) == 10
+		and not test_dir.file_exists(churn_path.get_file() + ".tmp"),
+		"%s tokens=%s" % [churn_note, str(churn_back.get("tokens"))])
+	for suffix in ["", ".tmp", ".old"]:
+		if test_dir.file_exists(churn_path.get_file() + suffix):
+			test_dir.remove(churn_path.get_file() + suffix)
 	test_dir.remove(cur_path)
 	for suffix in ["", ".tmp", ".old", ".corrupt"]:
 		if test_dir.file_exists(test_path.get_file() + suffix):

@@ -152,14 +152,33 @@ static func _migrate(profile: Dictionary, from_version: int) -> Dictionary:
 static func _replace(tmp: String, path: String) -> bool:
 	var dir := DirAccess.open(path.get_base_dir())
 	if dir == null:
+		push_warning("SaveStore: cannot open save dir %s" % path.get_base_dir())
 		return false
 	var leaf := path.get_file()
 	var old := leaf + ".old"
-	if dir.file_exists(old) and dir.remove(old) != OK:
-		return false
-	if dir.file_exists(leaf) and dir.rename(leaf, old) != OK:
-		return false
-	if dir.rename(tmp.get_file(), leaf) != OK:
+	if dir.file_exists(old):
+		var err_old := dir.remove(old)
+		if err_old != OK:
+			push_warning("SaveStore: cannot clear %s (%s)" % [old, error_string(err_old)])
+			return false
+	if dir.file_exists(leaf):
+		var err_shift := dir.rename(leaf, old)
+		if err_shift != OK:
+			push_warning("SaveStore: cannot rotate %s (%s)" % [leaf, error_string(err_shift)])
+			return false
+	var err := dir.rename(tmp.get_file(), leaf)
+	if err != OK:
+		# A freshly materialised user:// can transiently refuse the final
+		# rename; observed once in a cold headless run, then gone. One short
+		# retry costs nothing, while a refused save costs the player the run.
+		OS.delay_msec(10)
+		err = dir.rename(tmp.get_file(), leaf)
+	if err != OK:
+		var abs_from := ProjectSettings.globalize_path(tmp)
+		var abs_to := ProjectSettings.globalize_path(path)
+		err = DirAccess.rename_absolute(abs_from, abs_to)
+	if err != OK:
+		push_warning("SaveStore: cannot commit %s (%s)" % [path, error_string(err)])
 		# Put the previous save back rather than leaving the player with nothing.
 		if dir.file_exists(old):
 			dir.rename(old, leaf)
