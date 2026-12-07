@@ -48,6 +48,29 @@ The park itself is dressed from the same pack: `fence_h.png` and `fence_v.png` r
 
 ## Desktop render
 
+### Illustrated hub (V1)
+
+The tracked hub captures are `docs/screenshots/desktop-hub-720.png` and
+`docs/screenshots/desktop-hub.png` (854 px tall). Seed the capture data home
+by copying the selftest's `selftest_live_profile.json` to `profile.json` as in
+the R0 recipe below. The seeded screen shows `01:05 / 12 / 2`; use a separate
+empty data home for `--:-- / 0 / 0`. Do not use the player's local profile.
+
+```bash
+XDG_DATA_HOME="$CAPTURE_DATA_HOME" timeout 180 xvfb-run -a \
+  -s '-screen 0 1400x1000x24' godot --path . \
+  --rendering-driver opengl3 --resolution "1280x${HEIGHT}" --fixed-fps 60 -- \
+  --zone=hub --capture="$ABSOLUTE_OUTPUT_PNG" --freeze
+```
+
+Use `HEIGHT=720` and `HEIGHT=854`. After clean import on the exact review
+commit, compare each seeded capture to its tracked counterpart (`cmp` or
+exact decoded-pixel comparison). The selftest checks both profile layouts at
+both sizes and clicks the actual PLAY control through the viewport before
+checking the on-disk route sentinel. Independent visual review is separate.
+
+### Park and legacy title captures
+
 Captured with `xvfb-run` at 1280×720:
 
 - `docs/screenshots/desktop-title.png` — title card, subtitle and CTA fully inside frame.

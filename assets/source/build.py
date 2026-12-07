@@ -5,7 +5,7 @@ from PIL import Image
 from characters import ROWS, maxun, ranger
 from items import FOOD, butterfly, joystick, panel, round_button, symbol
 from park import ENV, fence, grass, path, verge_tuft
-from promotional import app_icon, key_art
+from promotional import app_icon, hub_badge, hub_wordmark, key_art
 from vector import PALETTE, contact, render, r, save
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -97,6 +97,8 @@ def main():
             single('ui/button_'+control+suffix,128,128,round_button(icon,pressed),tags=['ui','touch','pressed' if pressed else 'idle'])
     for n in ('acorn','eye','clock','hand','alert'):
         single('ui/icon_'+n,64,64,symbol(n),tags=['ui','icon'])
+    single('ui/icon_badge',64,64,hub_badge(),tags=['ui','icon','hub'])
+    single('ui/hub_wordmark',720,354,hub_wordmark(),tags=['ui','lettering','hub'])
     for name in ('panel','button'):
         single('ui/'+name+'_9slice',96,96,panel(name=='button'),tags=['ui','nine_slice'],
                margins=dict(left=28,top=28,right=28,bottom=28),

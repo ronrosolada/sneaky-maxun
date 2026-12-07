@@ -12,7 +12,7 @@ REQUIRED = {
     'characters':'maxun_turnaround maxun_walk maxun_sneak maxun_idle ranger_turnaround ranger_walk ranger_alert',
     'environment':'grass_01 grass_02 grass_03 path_straight_h path_corner_ne path_t_end path_cross fence_h fence_v fence_corner tree_large bush_large rock_01 flowers_01 stump log picnic_table basket cooler radio bench lamp_post park_sign exit_gate',
     'props':'acorn sandwich apple cake_slice soda_can chips_bag picnic_basket butterfly',
-    'ui':'joystick_base joystick_knob button_sneak button_interact icon_acorn icon_eye icon_clock icon_hand panel_9slice button_9slice',
+    'ui':'joystick_base joystick_knob button_sneak button_interact icon_acorn icon_eye icon_clock icon_hand icon_badge hub_wordmark panel_9slice button_9slice',
     'keyart':'app_icon_1024 key_art_1920x1080',
 }
 

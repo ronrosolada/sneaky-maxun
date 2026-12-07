@@ -1,6 +1,17 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=4 format=3]
 
 [ext_resource type="Script" path="res://scripts/hub.gd" id="1_hub"]
+
+[sub_resource type="Gradient" id="Gradient_shade"]
+offsets = PackedFloat32Array(0, 0.17, 0.37, 0.72, 1)
+colors = PackedColorArray(0.05, 0.12, 0.08, 0, 0.05, 0.12, 0.08, 0.15, 0.05, 0.12, 0.08, 0.69, 0.05, 0.12, 0.08, 0.84, 0.05, 0.12, 0.08, 0.88)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture_shade"]
+gradient = SubResource("Gradient_shade")
+width = 256
+height = 2
+fill_from = Vector2(0.425, 0)
+fill_to = Vector2(1, 0)
 
 [node name="Hub" type="Control"]
 anchors_preset = 15
@@ -10,42 +21,110 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_hub")
 
-[node name="Backdrop" type="ColorRect" parent="."]
+[node name="Backdrop" type="TextureRect" parent="."]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.09, 0.12, 0.1, 1)
+expand_mode = 1
+stretch_mode = 6
 
-[node name="Center" type="CenterContainer" parent="."]
+[node name="Shade" type="TextureRect" parent="."]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
+texture = SubResource("GradientTexture_shade")
+expand_mode = 1
 
-[node name="Column" type="VBoxContainer" parent="Center"]
+[node name="Content" type="CenterContainer" parent="."]
+anchor_left = 0.515
+anchor_right = 0.985
+anchor_bottom = 1.0
+mouse_filter = 2
 
-[node name="Title" type="Label" parent="Center/Column"]
+[node name="Column" type="VBoxContainer" parent="Content"]
+mouse_filter = 2
+theme_override_constants/separation = 22
+
+[node name="Title" type="Label" parent="Content/Column"]
 unique_name_in_owner = true
+visible = false
+mouse_filter = 2
 text = "SNEAKY MAXUN"
 
-[node name="PlayButton" type="Button" parent="Center/Column"]
+[node name="TitleArt" type="TextureRect" parent="Content/Column"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(480, 150)
+custom_minimum_size = Vector2(508, 250)
+mouse_filter = 2
+accessibility_name = "SNEAKY MAXUN"
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PlayButton" type="Button" parent="Content/Column"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(480, 122)
+size_flags_horizontal = 4
 text = "PLAY"
 
-[node name="Stats" type="VBoxContainer" parent="Center/Column"]
-theme_override_constants/separation = 10
-
-[node name="BestTime" type="Label" parent="Center/Column/Stats"]
+[node name="StatsPlate" type="PanelContainer" parent="Content/Column"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(416, 0)
+size_flags_horizontal = 4
+mouse_filter = 2
 
-[node name="TotalAcorns" type="Label" parent="Center/Column/Stats"]
-unique_name_in_owner = true
+[node name="Stats" type="VBoxContainer" parent="Content/Column/StatsPlate"]
+mouse_filter = 2
+theme_override_constants/separation = 8
 
-[node name="Badges" type="Label" parent="Center/Column/Stats"]
+[node name="TimeRow" type="HBoxContainer" parent="Content/Column/StatsPlate/Stats"]
+mouse_filter = 2
+theme_override_constants/separation = 15
+
+[node name="ClockIcon" type="TextureRect" parent="Content/Column/StatsPlate/Stats/TimeRow"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(38, 38)
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BestTime" type="Label" parent="Content/Column/StatsPlate/Stats/TimeRow"]
+unique_name_in_owner = true
+mouse_filter = 2
+
+[node name="AcornRow" type="HBoxContainer" parent="Content/Column/StatsPlate/Stats"]
+mouse_filter = 2
+theme_override_constants/separation = 15
+
+[node name="AcornIcon" type="TextureRect" parent="Content/Column/StatsPlate/Stats/AcornRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(38, 38)
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="TotalAcorns" type="Label" parent="Content/Column/StatsPlate/Stats/AcornRow"]
+unique_name_in_owner = true
+mouse_filter = 2
+
+[node name="BadgeRow" type="HBoxContainer" parent="Content/Column/StatsPlate/Stats"]
+mouse_filter = 2
+theme_override_constants/separation = 15
+
+[node name="BadgeIcon" type="TextureRect" parent="Content/Column/StatsPlate/Stats/BadgeRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(38, 38)
+size_flags_vertical = 4
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Badges" type="Label" parent="Content/Column/StatsPlate/Stats/BadgeRow"]
+unique_name_in_owner = true
+mouse_filter = 2

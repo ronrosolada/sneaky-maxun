@@ -12,7 +12,7 @@ honest answer to "have we incorporated that?"
 story structure, economy, jobs, licences, disguises, collections, clock or badges exist yet —
 and the imported guide deliberately proposes a smaller original arc instead of parity (§1, §47).
 
-## 1. What is actually built (verified in code, 215 self-test checks)
+## 1. What is actually built
 
 | System | State | Evidence |
 |---|---|---|
@@ -22,6 +22,7 @@ and the imported guide deliberately proposes a smaller original arc instead of p
 | Caught → respawn with grace, acorns kept | BUILT | `game.gd` phase machine |
 | Six-acorn collect → glowing exit gate → win | BUILT | `game.gd`, `ACORN_TOTAL = 6` |
 | Title screen, HUD, touch stick + sneak button | BUILT | `title_screen.gd`, `hud.gd`, `touch_controls.gd` |
+| Illustrated launch hub | BUILT; independent visual review pending | Original park art and wordmark, live PLAY, best time, lifetime acorns and badge count. [720p](screenshots/desktop-hub-720.png) · [854p](screenshots/desktop-hub.png). This is a presentation change, not a new progression system or a parity approval. |
 | Time trial timer, best time | BUILT | best time now persists through `SaveStore` (R0) |
 | Park dressing: lawn, path, verge, benches, picnic clearing | BUILT | art commits through `f803111` |
 
