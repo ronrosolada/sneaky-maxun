@@ -20,7 +20,10 @@ must keep the suite green plus its own gate before the next opens.
   junk healed on load; pickups persist immediately (tools/progress rules)
 - Day clock (morning/day/dusk) — **done**: 120 s outing, dusk widens ranger sight 18%,
   HUD names the phase, world wash warms at dusk, `--daytime=` pins it for captures
-- Zone router: hub scene ↔ zone scenes, save on transition, resume where you left off
+- Zone router: hub scene ↔ zone scenes, save on transition, resume where you left off — **done**
+  (hub is the boot scene, PLAY routes through `Globals.request_zone`, save-before-route,
+  BACK TO HUB on its own CanvasLayer, synchronous in-flight guard, resume proven in a second
+  process; 293 checks, zero script errors)
 - Journal + badge registry UI shells
 - Gate: suite ≥ 250 checks; kill mid-write leaves a loadable profile; two zones load from data
 
