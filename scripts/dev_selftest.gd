@@ -2323,12 +2323,13 @@ func _run() -> void:
 			ev.global_position = click_at
 			ev.pressed = pressed
 			get_viewport().push_input(ev, true)
-		# R0-E1: the click routes the swap that destroys this park, so stop any
-		# live cue before the deferred swap frees the owner - a guard-driven
-		# alert landing in the park's final moments used to be freed
-		# mid-playback and leak an AudioStreamPlaybackWAV (with its alert.wav)
-		# at exit. No frame passes between the click and the stop, so nothing
-		# can re-arm inside the window.
+		# R0-E1: the click routes the swap that destroys this park. Any live
+		# cue is stopped by the Sfx tree_exiting hook (and by this explicit
+		# stop) before the owner is freed; the bounded settle wait before the
+		# suite's final quit then gives the audio server time to reap the
+		# stopped playbacks. Without that settle, exiting within a few
+		# milliseconds of the destruction raced the reaping and leaked one
+		# AudioStreamPlaybackWAV (with its alert.wav) at exit.
 		game._sfx.stop_all()
 		# Bounded wait for the click to reach the button and be routed; the
 		# capture above already froze the disk contents and the scene identity
@@ -2379,6 +2380,13 @@ func _run() -> void:
 		_check("the park return lands on a bare hub - no title card",
 			hub_ok and get_tree().get_first_node_in_group("title") == null,
 			"title=%s" % str(get_tree().get_first_node_in_group("title")))
+	# R0-E1: let the audio server reap every playback the teardown stopped.
+	# Stopping a cue only marks it; the server drops it on a later mix tick,
+	# and exiting within a few milliseconds of the park's destruction used to
+	# beat that reaping, leaking one AudioStreamPlaybackWAV (alert.wav) at
+	# exit. A bounded wall-clock wait makes the shutdown deterministic; it
+	# touches no gameplay state and asserts nothing.
+	await get_tree().create_timer(0.5).timeout
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
 
