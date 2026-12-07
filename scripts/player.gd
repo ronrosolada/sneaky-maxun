@@ -12,7 +12,11 @@ const CROUCH_RING_WIDTH := 4.0
 ## Art base sits this far below the collision origin; depth sorts on the feet.
 const FEET_OFFSET := 38.5
 ## Sprite scale: standing base, and the squashed crouch (wider, shorter) pose.
-const SPRITE_BASE_SCALE := 0.85
+## 0.90 reads him ~6% larger against the park props without pushing the body
+## past the crouch ring's inner edge (half-width ~46.6 < 48); the collider
+## (RADIUS 16) and the feet pivot (38.5, a scale-invariant formula) are
+## untouched, so depth sorting and collision behaviour do not move.
+const SPRITE_BASE_SCALE := 0.90
 const SPRITE_CROUCH_SCALE := Vector2(0.92, 0.78)
 
 var facing := Vector2.RIGHT

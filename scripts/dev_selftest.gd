@@ -629,6 +629,64 @@ func _run() -> void:
 	_check("props draw in stable foot-depth order", depth_ok,
 		"sort_y ascending; nearer props occlude farther ones")
 
+	# #1 Ground cover - the tile-aligned read came from fixed-size repetition on
+	# a 64 px grid, not from the stamp art. The scatter is now density-driven,
+	# two-tier and off-grid; pin the contract so a future tweak cannot quietly
+	# re-tile the lawn or shimmer between builds.
+	game._make_ground_detail()
+	var gt_scatter_a: Array = game._grass_tiles.duplicate(true)
+	game._make_ground_detail()
+	var gt_scatter_b: Array = game._grass_tiles.duplicate(true)
+	var gt_tiles: Array = game._grass_tiles
+	_check("grass scatter is density-driven, not a fixed stamp count",
+		gt_tiles.size() > 40, "stamps=%d" % gt_tiles.size())
+	var gt_tiers_ok := true
+	var gt_big := 0
+	for gt_t in gt_scatter_a:
+		var gt_s: float = gt_t["size"]
+		if gt_s >= 1.9:
+			gt_big += 1
+			if gt_s > 2.8:
+				gt_tiers_ok = false
+		elif gt_s < 0.7 or gt_s > 1.7:
+			gt_tiers_ok = false
+	_check("grass scatter carries two size tiers that break the 64 px rhythm",
+		gt_tiers_ok and gt_big >= 1, "big tier stamps=%d" % gt_big)
+	var gt_soft_ok := true
+	var gt_soft_why := ""
+	for gt_path in ["res://assets/pilot/environment/grass_02_soft.png",
+			"res://assets/pilot/environment/grass_03_soft.png"]:
+		var gt_f := FileAccess.open(gt_path, FileAccess.READ)
+		if gt_f == null:
+			gt_soft_ok = false
+			gt_soft_why = "missing %s" % gt_path
+			break
+		var gt_img := Image.new()
+		if gt_img.load_png_from_buffer(gt_f.get_buffer(gt_f.get_length())) != OK:
+			gt_soft_ok = false
+			gt_soft_why = "undecodable %s" % gt_path
+			break
+		var gt_w := gt_img.get_width()
+		var gt_h := gt_img.get_height()
+		for gt_i in range(gt_w):
+			if gt_img.get_pixel(gt_i, 0).a > 16.0 / 255.0:
+				gt_soft_ok = false
+				gt_soft_why = "hard top edge on %s" % gt_path
+			if gt_img.get_pixel(gt_i, gt_h - 1).a > 16.0 / 255.0:
+				gt_soft_ok = false
+				gt_soft_why = "hard bottom edge on %s" % gt_path
+		for gt_j in range(gt_h):
+			if gt_img.get_pixel(0, gt_j).a > 16.0 / 255.0:
+				gt_soft_ok = false
+				gt_soft_why = "hard left edge on %s" % gt_path
+			if gt_img.get_pixel(gt_w - 1, gt_j).a > 16.0 / 255.0:
+				gt_soft_ok = false
+				gt_soft_why = "hard right edge on %s" % gt_path
+	_check("grass stamps are feathered at the edges, no outlines",
+		gt_soft_ok, gt_soft_why)
+	_check("grass scatter is deterministic across identical builds",
+		gt_scatter_a == gt_scatter_b, "seed 7719; no shimmer between builds")
+
 	# Walkability first: no teleports. If a fence, hedge or invisible collider
 	# seals an acorn off, a thumb can never reach it and the run is unwinnable.
 	Globals.phase = "collect"
@@ -892,6 +950,37 @@ func _run() -> void:
 		"half=%.1f full=%.1f" % [guard.drawn_half_angle(), guard.FOV * 0.5])
 	Globals.touch_sneak = false
 
+	# #13 Threat - a frozen capture is what a reviewer sees, and the old freeze
+	# left _last_distance at its 9999 default, so the cone filled to a fraction
+	# of its real reach and the parked ranger read as harmless. Pin the fill to
+	# the true player distance; patrol, spawn, AI and collision stay untouched.
+	var fz_pos_keep: Vector2 = guard.global_position
+	var fz_dist_keep: float = guard._last_distance
+	var fz_seen_keep: bool = guard.seen
+	var fz_facing_keep: Vector2 = guard.facing
+	var fz_rot_keep: float = guard.rotation
+	Globals.debug_freeze = true
+	Globals.debug_conecheck = false
+	guard._physics_process(0.016)
+	var fz_expected: float = guard.global_position.distance_to(player.global_position)
+	var fz_normal: float = guard._last_distance
+	var fz_pinned: bool = is_equal_approx(fz_normal, fz_expected)
+	Globals.debug_conecheck = true
+	guard._physics_process(0.016)
+	var fz_cone_pinned: bool = is_equal_approx(guard._last_distance, 150.0)
+	Globals.debug_conecheck = false
+	Globals.debug_freeze = false
+	guard.global_position = fz_pos_keep
+	guard._last_distance = fz_dist_keep
+	guard.seen = fz_seen_keep
+	guard.facing = fz_facing_keep
+	guard.rotation = fz_rot_keep
+	_check("frozen ranger cone fill tells the truth about distance",
+		fz_pinned and fz_expected < 9000.0,
+		"pinned=%.1f expected=%.1f; stale default would read 9999" % [fz_normal, fz_expected])
+	_check("conecheck freeze pins the fill to its 150 px reference pose",
+		fz_cone_pinned, "last_distance=%.1f" % guard._last_distance)
+
 	# The HUD must keep clear of display cutouts, so it tracks a safe inset.
 	var hud: Node = get_tree().get_first_node_in_group("hud")
 	_check("hud tracks a safe-area inset", hud != null and hud._inset.y >= 4.0, "inset=%s" % (hud._inset if hud else "no hud"))
@@ -914,6 +1003,68 @@ func _run() -> void:
 			"first=%s now=%s" % [first, now])
 		_check("hud widget stays on screen", now.y > -8.0 and now.x > -8.0,
 			"offset=%s" % now)
+
+	# #8 Detection meter - the old 8 px hairline with a 13 px label was the one
+	# HUD element a child could not read at a glance. Bigger bar, darker backing,
+	# and a state word that carries the meaning without relying on colour.
+	if hud != null:
+		var mt_consts = load("res://scripts/hud.gd")
+		_check("detection meter is a readable bar, not a hairline",
+			mt_consts.BAR_H >= 14.0 and mt_consts.BAR_W >= 260.0,
+			"BAR_W=%.0f BAR_H=%.0f" % [mt_consts.BAR_W, mt_consts.BAR_H])
+		var mt_win := hud.get_window()
+		var mt_orig: Vector2i = mt_win.size
+		var mt_alert_keep: float = Globals.alert
+		var mt_touch_keep: bool = Globals.touch_sneak
+		# Sneak flag on so no ranger can bump alert mid-measurement.
+		Globals.touch_sneak = true
+		var mt_bounds_ok := true
+		var mt_words_ok := true
+		var mt_why := ""
+		for mt_size in [Vector2i(1280, 720), Vector2i(1280, 854)]:
+			mt_win.size = mt_size
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var mt_view: Vector2 = hud.get_viewport().get_visible_rect().size
+			for mt_alert in [0.0, 0.15, 0.4, 0.8]:
+				Globals.alert = mt_alert
+				hud._process(0.016)
+				var mt_pill: Rect2 = hud._alert_pill.get_global_rect()
+				var mt_off_x: bool = mt_pill.position.x < 0.0 or mt_pill.end.x > mt_view.x
+				var mt_off_y: bool = mt_pill.position.y < 0.0 or mt_pill.end.y > mt_view.y
+				if mt_off_x or mt_off_y:
+					mt_bounds_ok = false
+					mt_why += "pill out of bounds at %s alert %.2f; " % [mt_size, mt_alert]
+				if mt_pill.intersects(hud._acorn_group.get_global_rect()):
+					mt_bounds_ok = false
+					mt_why += "pill overlaps acorn group at %s alert %.2f; " % [mt_size, mt_alert]
+				if mt_pill.intersects(hud._clock_icon.get_global_rect()):
+					mt_bounds_ok = false
+					mt_why += "pill overlaps clock at %s alert %.2f; " % [mt_size, mt_alert]
+				var mt_expect := ""
+				if mt_alert > 0.66:
+					mt_expect = "SPOTTED"
+				elif mt_alert > 0.30:
+					mt_expect = "SEEN"
+				elif mt_alert > 0.05:
+					mt_expect = "WARY"
+				var mt_label = hud._alert_label
+				var mt_text := str(mt_label.text)
+				var mt_shown: bool = mt_alert > 0.055 and bool(mt_label.visible)
+				var mt_word_bad: bool = mt_shown != (mt_expect != "")
+				if mt_expect != "" and not mt_word_bad:
+					mt_word_bad = mt_text != mt_expect
+				if mt_word_bad:
+					mt_words_ok = false
+					mt_why += "state '%s' expected at %.2f, got '%s' visible=%s; " % [mt_expect, mt_alert, mt_text, mt_shown]
+		mt_win.size = mt_orig
+		Globals.alert = mt_alert_keep
+		Globals.touch_sneak = mt_touch_keep
+		await get_tree().process_frame
+		_check("detection meter stays inside the safe view at both park sizes",
+			mt_bounds_ok, mt_why)
+		_check("detection meter names its state independently of colour",
+			mt_words_ok, mt_why)
 
 	# Guard the production draw block, not a copy of its old corner solver.
 	var source := FileAccess.get_file_as_string("res://scripts/game.gd")
