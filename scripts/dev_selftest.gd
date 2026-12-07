@@ -1397,6 +1397,23 @@ func _run() -> void:
 		if off.y > -1.0 * float(spec[2]):
 			hovering.append(spec[0])
 	_check("prop shadows hug the art base", hovering.is_empty())
+	# V2b #10: the standalone rock_01 dressing must stay clear of the touch
+	# joystick's default-capture zone. The joystick sits at screen (150, H-150);
+	# with the camera bottom-clamped at spawn that is world (230, 1350) at both
+	# 1280x720 and 1280x854. Decorative art only - the rock carries no collider.
+	var v2b_joy_world := Vector2(230.0, 1350.0)
+	var v2b_rock_found := false
+	var v2b_rock_clear := false
+	var v2b_rock_detail := "rock_01 not found in _props"
+	for v2b_prop in game_node._props:
+		if v2b_prop.get("name") == "rock_01":
+			v2b_rock_found = true
+			var v2b_dist: float = (v2b_prop["pos"] as Vector2).distance_to(v2b_joy_world)
+			# touch hit radius 112 + rock art half-width 32 + 16 px of breathing room
+			v2b_rock_clear = v2b_dist >= 160.0
+			v2b_rock_detail = "rock_01 at %s is %.0f px from the joystick anchor (need >=160)" % [str(v2b_prop["pos"]), v2b_dist]
+			break
+	_check("rock_01 dressing stays clear of the touch joystick at spawn", v2b_rock_clear, v2b_rock_detail)
 	var tree_contact: Vector3 = game_node.tree_shadow_geometry(0.5)
 	var measured_roots: float = game_node._art_base_width("environment/tree_large.png")
 	_check("tree root spread is measured from art", measured_roots >= 30.0 and measured_roots <= 90.0)
@@ -2505,6 +2522,40 @@ func _run() -> void:
 		_check("BACK TO HUB stays >=48 px tall and clear of HUD, end card and touch zones at 720 and 854",
 			placement_ok,
 			placement_detail if placement_detail != "" else "both resolutions clear")
+		# V2b #11: the bottom hint and the detection meter must stay clear of both
+		# touch zones, and the hint must sit inside the safe view, at both park
+		# sizes. The joystick is the filled disc at screen (150, H-150) with a 112 px
+		# touch hit; the sneak button is the disc at (W-118, H-118) with a 74 px hit.
+		var v2b_chrome_ok := true
+		var v2b_chrome_detail := ""
+		for v2b_target in [Vector2i(1280, 720), Vector2i(1280, 854)]:
+			suite_win.size = v2b_target
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var v2b_view := Vector2(get_viewport().get_visible_rect().size)
+			var v2b_ts: Vector2 = touch_node.size if touch_node != null else v2b_view
+			var v2b_joy := Rect2(Vector2(150.0, v2b_ts.y - 150.0) - Vector2(112.0, 112.0), Vector2(224.0, 224.0))
+			var v2b_sneak := Rect2(Vector2(v2b_ts.x - 118.0, v2b_ts.y - 118.0) - Vector2(74.0, 74.0), Vector2(148.0, 148.0))
+			if hud_ref != null:
+				for v2b_widget in [hud_ref._hint_panel, hud_ref._alert_pill, hud_ref._message_panel]:
+					if v2b_widget is Control:
+						var v2b_wr: Rect2 = (v2b_widget as Control).get_global_rect()
+						if _rects_overlap(v2b_wr, v2b_joy):
+							v2b_chrome_ok = false
+							v2b_chrome_detail += "%s overlaps the joystick at %s; " % [v2b_widget.name, str(v2b_target)]
+						if _rects_overlap(v2b_wr, v2b_sneak):
+							v2b_chrome_ok = false
+							v2b_chrome_detail += "%s overlaps the sneak zone at %s; " % [v2b_widget.name, str(v2b_target)]
+				var v2b_hint_rect: Rect2 = hud_ref._hint_panel.get_global_rect()
+				if v2b_hint_rect.position.x < 8.0 or v2b_hint_rect.end.x > v2b_view.x - 8.0 \
+						or v2b_hint_rect.position.y < 8.0 or v2b_hint_rect.end.y > v2b_view.y - 8.0:
+					v2b_chrome_ok = false
+					v2b_chrome_detail += "hint outside the safe view at %s; " % str(v2b_target)
+		suite_win.size = saved_size
+		await get_tree().process_frame
+		_check("hint, meter and message panel stay clear of the touch zones and the hint sits in the safe view at 720 and 854",
+			v2b_chrome_ok,
+			v2b_chrome_detail if v2b_chrome_detail != "" else "both resolutions clear")
 		# Deterministic fixture: best 65 s, 12 lifetime acorns, two distinct
 		# real badges; every other field keeps whatever the live run wrote.
 		Globals.profile_path = "user://selftest_live_profile.json"

@@ -446,7 +446,12 @@ func _build_props() -> void:
 		{"name": "radio", "pos": Vector2(1650, 1116), "anchor": Vector2(32, 57), "scale": 0.5, "sort_y": 1180.1},
 		{"name": "basket", "pos": Vector2(1492, 1210), "anchor": Vector2(32, 60), "scale": 0.9, "sort_y": 1210.0},
 		{"name": "cooler", "pos": Vector2(1762, 1200), "anchor": Vector2(32, 59), "scale": 0.9, "sort_y": 1200.0},
-		{"name": "rock_01", "pos": Vector2(280, 1330), "anchor": Vector2(32, 56), "scale": 1.0, "sort_y": 1330.0},
+		# V2b #10: the standalone rock used to sit at (280,1330), directly under
+		# the touch joystick's default-capture halo (screen 150,H-150 r93 -> world
+		# (230,1350) with the camera bottom-clamped at spawn, both 720 and 854).
+		# Shifted right onto open grass: decorative art only, no collider, still
+		# off the path spine and clear of the bottom fence run.
+		{"name": "rock_01", "pos": Vector2(420, 1330), "anchor": Vector2(32, 56), "scale": 1.0, "sort_y": 1330.0},
 		{"name": "stump", "pos": Vector2(1140, 1290), "anchor": Vector2(36, 58), "scale": 1.0, "sort_y": 1290.0},
 		{"name": "log", "pos": Vector2(1870, 1300), "anchor": Vector2(64, 61), "scale": 0.9, "sort_y": 1300.0},
 	]

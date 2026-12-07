@@ -118,9 +118,12 @@ func _ready() -> void:
 	# paper-and-ink recipe instead: warm cream card, a drawn dark edge, a small
 	# radius, and a soft drop shadow so it floats the way the 9-slice panels do.
 	var pill_style := StyleBoxFlat.new()
-	pill_style.bg_color = Color(0.97, 0.93, 0.80, 0.93)
+	# V2b #8 follow-through: the meter's cream card is aligned to the
+	# strengthened hint panel (same opacity + ink edge) so the two paper cards
+	# read alike against busy terrain. Input hit regions are untouched.
+	pill_style.bg_color = Color(0.97, 0.93, 0.80, 0.96)
 	pill_style.set_corner_radius_all(7)
-	pill_style.border_color = Color(0.31, 0.23, 0.15, 0.85)
+	pill_style.border_color = Color(0.31, 0.23, 0.15, 0.9)
 	pill_style.set_border_width_all(2)
 	pill_style.shadow_color = Color(0.10, 0.08, 0.05, 0.22)
 	pill_style.shadow_size = 3
@@ -241,29 +244,41 @@ func _ready() -> void:
 	_message_panel.add_child(_again)
 
 	# --- desktop-only hint -------------------------------------------------
+	# V2b #9/#11: this strip used to hug the bottom-left edge, directly under
+	# the touch joystick's filled halo, with no drop shadow to lift it off busy
+	# grass. It now centres in the clear band between the joystick and sneak
+	# zones, carries the same paper-card shadow as the pill and the button, and
+	# tracks the safe inset like every other edge widget.
 	_hint_panel = Panel.new()
 	var hint_style := StyleBoxFlat.new()
-	hint_style.bg_color = Color(0.97, 0.93, 0.80, 0.93)
+	hint_style.bg_color = Color(0.97, 0.93, 0.80, 0.96)
 	hint_style.set_corner_radius_all(7)
-	hint_style.border_color = Color(0.31, 0.23, 0.15, 0.85)
+	hint_style.border_color = Color(0.31, 0.23, 0.15, 0.9)
 	hint_style.set_border_width_all(2)
+	hint_style.shadow_color = Color(0.10, 0.08, 0.05, 0.22)
+	hint_style.shadow_size = 3
 	_hint_panel.add_theme_stylebox_override("panel", hint_style)
 	_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_hint_panel)
+	_hint_panel.anchor_left = 0.5
+	_hint_panel.anchor_right = 0.5
 	_hint_panel.anchor_top = 1.0
 	_hint_panel.anchor_bottom = 1.0
-	_hint_panel.offset_left = 16
-	_hint_panel.offset_right = 700
+	_hint_panel.offset_left = -342
+	_hint_panel.offset_right = 342
 	_hint_panel.offset_top = -66
 	_hint_panel.offset_bottom = -34
 
-	_hint = _label(root, Vector2(24, 0), 16, Color(0.24, 0.18, 0.11, 0.95), false)
+	_hint = _label(root, Vector2.ZERO, 16, Color(0.24, 0.18, 0.11, 0.98), false)
+	_hint.anchor_left = 0.5
+	_hint.anchor_right = 0.5
 	_hint.anchor_top = 1.0
 	_hint.anchor_bottom = 1.0
-	_hint.offset_left = 24
-	_hint.offset_right = 690
+	_hint.offset_left = -334
+	_hint.offset_right = 334
 	_hint.offset_top = -60
 	_hint.offset_bottom = -36
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if OS.has_feature("mobile"):
 		_hint.text = ""
 		_hint.visible = false
@@ -349,6 +364,14 @@ func pill_width_for(alert: float) -> float:
 func _process(delta: float) -> void:
 	_refresh_inset()
 	_shift(_acorn_group, 16.0, 12.0, 136.0, 46.0)
+	# V2b #9: the top-right cluster and the bottom hint now track the safe inset
+	# too, so a display cutout never clips them. Base offsets are the zero-inset
+	# values; _shift rewrites them absolutely each frame (no compounding).
+	_shift(_clock_icon, -104.0, 14.0, -82.0, 36.0)
+	_shift(_timer, -78.0, 14.0, -16.0, 38.0)
+	_shift(_day_label, -118.0, 40.0, -16.0, 58.0)
+	_shift(_hint_panel, -342.0, -66.0, 342.0, -34.0)
+	_shift(_hint, -334.0, -60.0, 334.0, -36.0)
 	_acorn_label.text = "%d/%d" % [Globals.acorns, Globals.acorns_total]
 	_timer.text = _format_time(Globals.run_time)
 	var day_word := Globals.day_phase.to_upper()

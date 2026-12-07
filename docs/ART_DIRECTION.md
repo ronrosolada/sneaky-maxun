@@ -69,6 +69,7 @@ Reference screenshots use a brighter, more saturated green than the earlier proc
 - The gate is the level goal; it should have a warm amber glow and a readable **EXIT** sign without relying on text alone (an arrow or open-path shape).
 - Bushes are cover: draw a rounded mass with a darker interior and a few leaf highlights. The player can hide behind/inside it, so it must have a believable depth layer.
 - Ground cover is deterministic scatter, not tiled overlays: feathered grass stamps land off-grid in two size tiers from a fixed seed, so the lawn reads as one continuous tone with natural variation and no tile-aligned rectangle or outline around a stamp. The 64 px grid stays for exportable seamless tiles only.
+- Wood dressing (V2b): cut log ends and stump tops carry a dark pith at the centre of the growth rings so the end grain reads clearly, and the log body gets thin secondary grain lines to break up the flat bark fill. Fence rails carry a 2 px underside shadow for depth, and horizontal segments get a short post stub under the cap so the post meets the ground. Every tile port edge stays transparent or continuous, so seamless tiling is preserved.
 
 ## 7. Food and pickups
 
@@ -90,6 +91,17 @@ Reference screenshots use a brighter, more saturated green than the earlier proc
 ### Detection meter (V2)
 
 The centre detection meter is a capsule: a 26 px eye icon, a 260×14 px fill bar on a dark high-contrast track, and an explicit state word (WARY / SEEN / SPOTTED) that carries the meaning without relying on colour. The state word sits at least 8 px below the capsule and never overlaps another HUD widget at either capture size.
+
+### HUD panels and bottom hint (V2b)
+
+The bottom control hint is a cream paper card like every other panel: 96% opacity
+cream, a 2 px warm-brown ink edge and the same soft drop shadow, so it lifts off busy
+grass instead of dissolving into it. It centres in the clear band between the touch
+joystick and the sneak button rather than hugging the bottom-left corner, and it tracks
+the display safe inset like the clock, timer and day cluster, so a notch never clips it.
+The detection meter's cream card is aligned to the same opacity and ink edge. The
+standalone rock dressing sits clear of the joystick's default-capture halo. No new fonts
+or dependencies; readability is proven at a 50% linear (phone-scale) preview.
 
 ### Illustrated trailhead (V1)
 
