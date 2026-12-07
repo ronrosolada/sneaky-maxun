@@ -2380,6 +2380,9 @@ func _run() -> void:
 		_check("the park return lands on a bare hub - no title card",
 			hub_ok and get_tree().get_first_node_in_group("title") == null,
 			"title=%s" % str(get_tree().get_first_node_in_group("title")))
+	# R0-E2: registry screen behavior probes (restores all state it touches).
+	await _run_e2_probes()
+
 	# R0-E1: let the audio server reap every playback the teardown stopped.
 	# Stopping a cue only marks it; the server drops it on a later mix tick,
 	# and exiting within a few milliseconds of the park's destruction used to
@@ -2396,6 +2399,340 @@ func _run() -> void:
 func _rects_overlap(a: Rect2, b: Rect2) -> bool:
 	return a.end.x > b.position.x and b.end.x > a.position.x \
 		and a.end.y > b.position.y and b.end.y > a.position.y
+
+
+## R0-E2 geometry helper: one action target must measure >=48px on both axes
+## and sit fully inside the viewport rect. Uses the real GUI rect (layout),
+## never custom_minimum_size, so the hit target is what the player can click.
+func _e2_button_ok(btn: Node, vp_rect: Rect2) -> bool:
+	if btn == null or not (btn is Control):
+		return false
+	var c := btn as Control
+	if not c.is_visible_in_tree():
+		return false
+	var r := c.get_global_rect()
+	return r.size.x >= 48.0 and r.size.y >= 48.0 \
+		and r.position.x >= vp_rect.position.x and r.position.y >= vp_rect.position.y \
+		and r.end.x <= vp_rect.end.x and r.end.y <= vp_rect.end.y
+
+
+## R0-E2 geometry helper: the three hub action targets must each be valid and
+## pairwise non-overlapping, so every target centre is exclusively hittable.
+func _e2_targets_ok(play: Node, journal: Node, badges: Node, vp_rect: Rect2) -> bool:
+	if not _e2_button_ok(play, vp_rect) or not _e2_button_ok(journal, vp_rect) \
+			or not _e2_button_ok(badges, vp_rect):
+		return false
+	var rp := (play as Control).get_global_rect()
+	var rj := (journal as Control).get_global_rect()
+	var rb := (badges as Control).get_global_rect()
+	return not _rects_overlap(rp, rj) and not _rects_overlap(rp, rb) \
+		and not _rects_overlap(rj, rb)
+
+
+## R0-E2: Journal + Badge Registry screen behavior probes. Drives the real
+## %JournalButton / %BadgeRegistryButton / %RegistryBackButton through their
+## normal pressed->view path and asserts rows, focus, visibility, refresh on
+## reopen, and the side-effect-free contract (no scene switch, no routing, no
+## profile mutation, no file writes). OS-level coordinate input is unavailable
+## headless (Viewport.push_input and Input.parse_input_event do not drive GUI
+## hit-testing in this engine build), so the geometry hit-test contract is
+## proven with real GUI rects on the live hub instead of synthetic clicks.
+## Every piece of state touched here is restored before returning.
+func _run_e2_probes() -> void:
+	var e2_prev_profile: Dictionary = Globals.profile
+	var e2_prev_path := Globals.profile_path
+	var e2_prev_size := get_window().size
+
+	# (A) The registry is a hub-only view: the park scene graph must not declare
+	#     it. Instantiate WITHOUT entering the tree (no _ready side effects) and
+	#     traverse the real node graph - structural inspection, not a source grep.
+	var e2_park = load(FALLBACK_SCENE).instantiate()
+	var e2_park_hits: Array[String] = []
+	var e2_park_stack: Array[Node] = [e2_park]
+	while not e2_park_stack.is_empty():
+		var pn: Node = e2_park_stack.pop_back()
+		var lname := pn.name.to_lower()
+		if "registry" in lname or "journal" in lname or "badge" in lname:
+			e2_park_hits.append(pn.name)
+		for pc in pn.get_children():
+			e2_park_stack.push_back(pc)
+	e2_park.free()
+	_check("the park scene declares no registry screen", e2_park_hits.is_empty(),
+		"hits=%s" % str(e2_park_hits))
+
+	# Snapshot the live profile file's on-disk state before any registry cycle so
+	# the no-write guarantee can be proven against bytes, mtime and sidecars.
+	var e2_orig_path := e2_prev_path
+	var e2_orig_exists := FileAccess.file_exists(e2_orig_path)
+	var e2_orig_mtime := FileAccess.get_modified_time(e2_orig_path) if e2_orig_exists else 0
+	var e2_orig_size := 0
+	if e2_orig_exists:
+		var e2_ofa := FileAccess.open(e2_orig_path, FileAccess.READ)
+		if e2_ofa != null:
+			e2_orig_size = e2_ofa.get_length()
+			e2_ofa.close()
+	var e2_orig_tmp := FileAccess.file_exists(e2_orig_path + ".tmp")
+	var e2_orig_old := FileAccess.file_exists(e2_orig_path + ".old")
+	var e2_orig_corrupt := FileAccess.file_exists(e2_orig_path + ".corrupt")
+
+	# (B) Detached hub: drive the real buttons through the pressed signal.
+	Globals.profile = SaveStore.blank()
+	var e2_fixture_path := "user://e2_probe_fixture.json"
+	if FileAccess.file_exists(e2_fixture_path):
+		DirAccess.remove_absolute(e2_fixture_path)
+	Globals.profile_path = e2_fixture_path
+	var e2_hub: Control = HubScene.instantiate()
+	add_child(e2_hub)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var e2_journal_btn := e2_hub.get_node_or_null("%JournalButton")
+	var e2_badges_btn := e2_hub.get_node_or_null("%BadgeRegistryButton")
+	var e2_panel := e2_hub.get_node_or_null("%RegistryPanel")
+	var e2_back := e2_hub.get_node_or_null("%RegistryBackButton")
+	var e2_center := e2_hub.get_node_or_null("%Center")
+	var e2_title := e2_hub.get_node_or_null("%RegistryTitle")
+	var e2_count := e2_hub.get_node_or_null("%RegistryCount")
+	var e2_rows := e2_hub.get_node_or_null("%RowList")
+	var e2_nodes_ok := e2_journal_btn != null and e2_badges_btn != null \
+		and e2_panel != null and e2_back != null and e2_title != null \
+		and e2_count != null and e2_rows != null
+	_check("the hub carries two secondary buttons and one reusable panel",
+		e2_nodes_ok and (e2_journal_btn as Button).text == "JOURNAL" \
+		and (e2_badges_btn as Button).text == "BADGES" \
+		and (e2_back as Button).text == "BACK TO HUB",
+		"journal=%s badges=%s back=%s" % [str(e2_journal_btn != null),
+		str(e2_badges_btn != null), str(e2_back != null)])
+
+	# Default state: panel closed, hub column visible.
+	_check("the registry panel starts closed over a visible hub",
+		e2_nodes_ok and not e2_panel.visible and e2_center.visible,
+		"panel_vis=%s center_vis=%s" % [str(e2_panel != null and e2_panel.visible),
+		str(e2_center != null and e2_center.visible)])
+
+	# Fresh profile: the journal opens at 0 / 6 DISCOVERED with six generic rows.
+	if e2_journal_btn != null:
+		e2_journal_btn.emit_signal("pressed")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var e2_fresh_count := ""
+	if e2_count != null:
+		e2_fresh_count = e2_count.text
+	var e2_fresh_rows: Array[String] = []
+	if e2_rows != null:
+		for rc in e2_rows.get_children():
+			if rc is Label:
+				e2_fresh_rows.append((rc as Label).text)
+	var e2_fresh_generic := true
+	for r in e2_fresh_rows:
+		if r != "Undiscovered acorn":
+			e2_fresh_generic = false
+	_check("a fresh profile opens the journal at 0 / 6 DISCOVERED with six generic rows",
+		e2_nodes_ok and e2_fresh_count == "0 / 6 DISCOVERED" \
+		and e2_fresh_rows.size() == 6 and e2_fresh_generic,
+		"count='%s' rows=%s" % [e2_fresh_count, str(e2_fresh_rows)])
+
+	# Opening the journal focuses BACK and hides the hub column, so the hub is
+	# taken out of focus and input rather than left interactive underneath.
+	_check("opening the journal focuses BACK and hides the hub column",
+		e2_nodes_ok and e2_back.has_focus() and not e2_center.visible and e2_panel.visible,
+		"back_focus=%s center_vis=%s panel_vis=%s" % [str(e2_back != null and e2_back.has_focus()),
+		str(e2_center != null and e2_center.visible), str(e2_panel != null and e2_panel.visible)])
+
+	# BACK TO HUB restores the hub and refocuses the invoking button.
+	if e2_back != null:
+		e2_back.emit_signal("pressed")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("BACK TO HUB restores the hub and refocuses the invoking button",
+		e2_nodes_ok and e2_center.visible and not e2_panel.visible and e2_journal_btn.has_focus(),
+		"center_vis=%s panel_vis=%s journal_focus=%s" % [str(e2_center != null and e2_center.visible),
+		str(e2_panel != null and e2_panel.visible), str(e2_journal_btn != null and e2_journal_btn.has_focus())])
+
+	# Refresh on reopen: seed the journal, reopen, and the view rebuilds from the
+	# live profile (2 / 6) instead of showing the stale fresh counts.
+	Globals.profile["journal"] = ["acorn:0", "acorn:3"]
+	if e2_journal_btn != null:
+		e2_journal_btn.emit_signal("pressed")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var e2_seeded_count := ""
+	if e2_count != null:
+		e2_seeded_count = e2_count.text
+	var e2_seeded_labels: Array[String] = []
+	if e2_rows != null:
+		for rc2 in e2_rows.get_children():
+			if rc2 is Label:
+				e2_seeded_labels.append((rc2 as Label).text)
+	_check("reopening the journal after a profile change rebuilds from the live profile",
+		e2_nodes_ok and e2_seeded_count == "2 / 6 DISCOVERED" \
+		and e2_seeded_labels.size() == 6 and e2_seeded_labels[0] == "Acorn 1" \
+		and e2_seeded_labels[3] == "Acorn 4",
+		"count='%s' labels=%s" % [e2_seeded_count, str(e2_seeded_labels)])
+	if e2_back != null:
+		e2_back.emit_signal("pressed")
+	await get_tree().process_frame
+
+	# Seeded badges: the earned name renders, locked rows render generic
+	# placeholders, and the title switches to BADGE REGISTRY.
+	Globals.profile["badges"] = ["first_pickup"]
+	if e2_badges_btn != null:
+		e2_badges_btn.emit_signal("pressed")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var e2_badge_count := ""
+	if e2_count != null:
+		e2_badge_count = e2_count.text
+	var e2_title_text := ""
+	if e2_title != null:
+		e2_title_text = e2_title.text
+	var e2_badge_labels: Array[String] = []
+	if e2_rows != null:
+		for rc3 in e2_rows.get_children():
+			if rc3 is Label:
+				e2_badge_labels.append((rc3 as Label).text)
+	_check("the registry view switches to badges with earned names and locked placeholders",
+		e2_nodes_ok and e2_title_text == "BADGE REGISTRY" and e2_badge_count == "1 / 5 EARNED" \
+		and e2_badge_labels.size() == 5 and e2_badge_labels[0] == "First acorn" \
+		and e2_badge_labels[1] == "Locked badge",
+		"title='%s' count='%s' labels=%s" % [e2_title_text, e2_badge_count, str(e2_badge_labels)])
+
+	# Leak scan: no locked badge name or id may enter any panel node or tooltip.
+	var e2_panel_text := ""
+	if e2_panel != null:
+		var e2_text_stack: Array[Node] = [e2_panel]
+		while not e2_text_stack.is_empty():
+			var tn: Node = e2_text_stack.pop_back()
+			if tn is Label:
+				e2_panel_text += (tn as Label).text + "\n"
+			elif tn is Button:
+				e2_panel_text += (tn as Button).text + "\n"
+			if tn is Control and not (tn as Control).tooltip_text.is_empty():
+				e2_panel_text += (tn as Control).tooltip_text + "\n"
+			for tc in tn.get_children():
+				e2_text_stack.push_back(tc)
+	var e2_earned_now: Array = Globals.profile.get("badges", [])
+	var e2_leak_hits: Array[String] = []
+	for bid in Progress.BADGE_NAMES:
+		if not (bid in e2_earned_now):
+			var bname := str(Progress.BADGE_NAMES[bid])
+			if bname in e2_panel_text:
+				e2_leak_hits.append("name:" + bname)
+			if bid in e2_panel_text:
+				e2_leak_hits.append("id:" + bid)
+	_check("locked badge names and ids never enter the registry panel",
+		e2_leak_hits.is_empty(), "leaks=%s" % str(e2_leak_hits))
+
+	# BACK from the registry refocuses the BADGES button (the last invoker).
+	if e2_back != null:
+		e2_back.emit_signal("pressed")
+	await get_tree().process_frame
+	_check("BACK TO HUB from the registry refocuses the BADGES button",
+		e2_nodes_ok and e2_badges_btn.has_focus() and e2_center.visible and not e2_panel.visible,
+		"badges_focus=%s" % str(e2_badges_btn != null and e2_badges_btn.has_focus()))
+
+	# No file writes: the isolated fixture stays absent and the live profile
+	# file is byte/mtime/sidecar invariant across every cycle above.
+	var e2_orig_mtime_after := FileAccess.get_modified_time(e2_orig_path) \
+		if FileAccess.file_exists(e2_orig_path) else 0
+	var e2_orig_size_after := 0
+	if FileAccess.file_exists(e2_orig_path):
+		var e2_ofa2 := FileAccess.open(e2_orig_path, FileAccess.READ)
+		if e2_ofa2 != null:
+			e2_orig_size_after = e2_ofa2.get_length()
+			e2_ofa2.close()
+	_check("the registry cycle writes no file and leaves the live profile untouched",
+		not FileAccess.file_exists(e2_fixture_path) \
+		and FileAccess.file_exists(e2_orig_path) == e2_orig_exists \
+		and e2_orig_mtime_after == e2_orig_mtime and e2_orig_size_after == e2_orig_size \
+		and FileAccess.file_exists(e2_orig_path + ".tmp") == e2_orig_tmp \
+		and FileAccess.file_exists(e2_orig_path + ".old") == e2_orig_old \
+		and FileAccess.file_exists(e2_orig_path + ".corrupt") == e2_orig_corrupt,
+		"fixture=%s mtime %d->%d size %d->%d" % [str(FileAccess.file_exists(e2_fixture_path)),
+		e2_orig_mtime, e2_orig_mtime_after, e2_orig_size, e2_orig_size_after])
+
+	# Clean up the detached hub before touching the live scene.
+	remove_child(e2_hub)
+	e2_hub.free()
+
+	# (C) Live hub: real current-scene identity, geometry and no routing.
+	var e2_live := get_tree().current_scene
+	var e2_live_journal: Node = null
+	var e2_live_badges: Node = null
+	var e2_live_panel: Node = null
+	var e2_live_back: Node = null
+	var e2_live_play: Node = null
+	if e2_live != null:
+		e2_live_journal = e2_live.get_node_or_null("%JournalButton")
+		e2_live_badges = e2_live.get_node_or_null("%BadgeRegistryButton")
+		e2_live_panel = e2_live.get_node_or_null("%RegistryPanel")
+		e2_live_back = e2_live.get_node_or_null("%RegistryBackButton")
+		e2_live_play = e2_live.get_node_or_null("%PlayButton")
+	var e2_live_ok := e2_live_journal != null and e2_live_badges != null \
+		and e2_live_panel != null and e2_live_back != null
+	_check("the live hub carries the registry contract", e2_live_ok,
+		"journal=%s badges=%s panel=%s back=%s" % [str(e2_live_journal != null),
+		str(e2_live_badges != null), str(e2_live_panel != null), str(e2_live_back != null)])
+
+	var e2_view := get_viewport()
+	var e2_win := get_window()
+	var e2_vp_rect: Rect2
+
+	# Geometry at 1280x720 (panel closed): every hub target >=48px, in bounds,
+	# pairwise non-overlapping.
+	e2_win.size = Vector2i(1280, 720)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	e2_vp_rect = e2_view.get_visible_rect()
+	var e2_geo_720 := _e2_targets_ok(e2_live_play, e2_live_journal, e2_live_badges, e2_vp_rect)
+	_check("the hub targets hold >=48px in-bounds non-overlapping rects at 1280x720",
+		e2_live_ok and e2_geo_720, "geo720=%s" % str(e2_geo_720))
+
+	# Open the panel on the live hub and confirm the scene identity is stable.
+	if e2_live_journal != null:
+		e2_live_journal.emit_signal("pressed")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var e2_scene_after_open := get_tree().current_scene
+	_check("open and back keep the current scene stable with no routing",
+		e2_live_ok and e2_scene_after_open == e2_live and e2_live != null \
+		and e2_live.scene_file_path == HUB_SCENE and e2_live_panel.visible,
+		"same=%s path=%s panel_vis=%s" % [str(e2_scene_after_open == e2_live),
+		str(e2_live.scene_file_path) if e2_live != null else "null",
+		str(e2_live_panel != null and e2_live_panel.visible)])
+
+	# BACK geometry while the panel is open, then close and re-verify identity.
+	var e2_back_geo := _e2_button_ok(e2_live_back, e2_vp_rect)
+	_check("the open panel keeps BACK >=48px in-bounds at 1280x720",
+		e2_live_ok and e2_back_geo, "back_geo=%s" % str(e2_back_geo))
+	if e2_live_back != null:
+		e2_live_back.emit_signal("pressed")
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	# Geometry at 1280x854 (panel closed), then the open-panel BACK target.
+	e2_win.size = Vector2i(1280, 854)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	e2_vp_rect = e2_view.get_visible_rect()
+	var e2_geo_854 := _e2_targets_ok(e2_live_play, e2_live_journal, e2_live_badges, e2_vp_rect)
+	_check("the hub targets hold >=48px in-bounds non-overlapping rects at 1280x854",
+		e2_live_ok and e2_geo_854, "geo854=%s" % str(e2_geo_854))
+	if e2_live_journal != null:
+		e2_live_journal.emit_signal("pressed")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var e2_back_geo_854 := _e2_button_ok(e2_live_back, e2_vp_rect)
+	_check("the open panel keeps BACK >=48px in-bounds at 1280x854",
+		e2_live_ok and e2_back_geo_854, "back_geo854=%s" % str(e2_back_geo_854))
+	if e2_live_back != null:
+		e2_live_back.emit_signal("pressed")
+	await get_tree().process_frame
+
+	# Restore the window size and the profile state the shutdown settle expects.
+	e2_win.size = e2_prev_size
+	await get_tree().process_frame
+	Globals.profile = e2_prev_profile
+	Globals.profile_path = e2_prev_path
 
 
 ## Opt-in, read-only second-launch proof (--selftest-resume): boots the real

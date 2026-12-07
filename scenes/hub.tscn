@@ -20,6 +20,7 @@ mouse_filter = 2
 color = Color(0.09, 0.12, 0.1, 1)
 
 [node name="Center" type="CenterContainer" parent="."]
+unique_name_in_owner = true
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -38,6 +39,20 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(480, 150)
 text = "PLAY"
 
+[node name="SecondaryRow" type="HBoxContainer" parent="Center/Column"]
+alignment = 1
+theme_override_constants/separation = 24
+
+[node name="JournalButton" type="Button" parent="Center/Column/SecondaryRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 64)
+text = "JOURNAL"
+
+[node name="BadgeRegistryButton" type="Button" parent="Center/Column/SecondaryRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 64)
+text = "BADGES"
+
 [node name="Stats" type="VBoxContainer" parent="Center/Column"]
 theme_override_constants/separation = 10
 
@@ -49,3 +64,54 @@ unique_name_in_owner = true
 
 [node name="Badges" type="Label" parent="Center/Column/Stats"]
 unique_name_in_owner = true
+
+[node name="RegistryPanel" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PanelBg" type="ColorRect" parent="RegistryPanel"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.06, 0.09, 0.07, 1)
+
+[node name="PanelBox" type="VBoxContainer" parent="RegistryPanel"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+offset_left = 48.0
+offset_top = 32.0
+offset_right = -48.0
+offset_bottom = -32.0
+theme_override_constants/separation = 18
+
+[node name="RegistryTitle" type="Label" parent="RegistryPanel/PanelBox"]
+unique_name_in_owner = true
+text = "JOURNAL"
+
+[node name="RegistryCount" type="Label" parent="RegistryPanel/PanelBox"]
+unique_name_in_owner = true
+text = "0 / 0"
+
+[node name="RowScroll" type="ScrollContainer" parent="RegistryPanel/PanelBox"]
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="RowList" type="VBoxContainer" parent="RegistryPanel/RowScroll"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+
+[node name="RegistryBackButton" type="Button" parent="RegistryPanel/PanelBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 64)
+text = "BACK TO HUB"
