@@ -140,6 +140,9 @@ func apply_phase_state(want: String) -> void:
 	match want:
 		"won":
 			Globals.phase = "won"
+			# A preview card should look like the real one, totals included.
+			if Globals.summary_line == "":
+				Globals.summary_line = Globals.run_summary([])
 		"caught":
 			# Real capture sets this timer; leaving it at 0 respawns on frame one.
 			_catch_player()
@@ -249,8 +252,10 @@ func _respawn() -> void:
 	queue_redraw()
 
 
-func _on_acorn_collected(_acorn: Node) -> void:
+func _on_acorn_collected(acorn: Node) -> void:
 	Globals.acorns += 1
+	if acorn != null and acorn.has_meta("slot") and Globals.phase in ["collect", "escape"]:
+		Globals.note_pickup(int(acorn.get_meta("slot")))
 	# Slight pitch jitter so six pickups in a row don't sound like one sample.
 	_sfx.play("pickup", randf_range(0.97, 1.06))
 	if Globals.acorns >= ACORN_TOTAL and Globals.phase != "won":
@@ -270,7 +275,7 @@ func gate_texture_path(can_escape: bool) -> String:
 func _on_gate_entered(body: Node2D) -> void:
 	if body.is_in_group("player") and Globals.acorns >= ACORN_TOTAL and Globals.phase != "won":
 		Globals.phase = "won"
-		Globals.record_run(Globals.run_time, true)
+		Globals.summary_line = Globals.run_summary(Globals.record_run(Globals.run_time, true))
 		Globals.alert = 0.0
 		Globals.message = ""
 		_sfx.play("escape", 1.0, -4.0)
@@ -454,9 +459,10 @@ func _spawn_acorns() -> void:
 		Vector2(430, 1210), Vector2(900, 840), Vector2(1050, 1040),
 		Vector2(1545, 500), Vector2(1880, 1120), Vector2(1965, 760),
 	]
-	for pos in spots:
+	for i in spots.size():
 		var acorn := AcornScript.new()
-		acorn.position = pos
+		acorn.position = spots[i]
+		acorn.set_meta("slot", i)
 		acorn.collected.connect(_on_acorn_collected)
 		add_child(acorn)
 

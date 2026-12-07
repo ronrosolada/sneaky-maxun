@@ -423,9 +423,13 @@ func _process(delta: float) -> void:
 		_message_panel.visible = true
 		_message.text = "ESCAPED!"
 		_message.add_theme_color_override("font_color", ESCAPED_INK)
-		# The button is the action on this card; the instruction line only
-		# competed with it, and the hint strip already carries the shortcut.
-		_message_body.visible = false
+		# Totals earned so far, not an instruction: the button is the action on
+		# this card and the hint strip already carries the shortcut.
+		_message_body.text = Globals.summary_line
+		_message_body.visible = Globals.summary_line != ""
+		if _message_body.visible:
+			_again.offset_top = 186.0
+			_again.offset_bottom = 244.0
 	elif Globals.phase == "caught":
 		_message.visible = true
 		_message_panel.visible = true

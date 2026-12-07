@@ -1,6 +1,7 @@
 extends Node
 
 const SaveStore := preload("res://scripts/save_store.gd")
+const Progress := preload("res://scripts/progress.gd")
 
 ## Shared session state for Sneaky Maxun.
 ## Kept in one autoload so UI, player and guards never need hard references.
@@ -19,6 +20,8 @@ var hidden := false
 var sneaking := false
 var message := ""
 var message_timer := 0.0
+## End-card totals, built once when the run closes (empty during play).
+var summary_line := ""
 var best_time := 0.0      # best win time, persisted through SaveStore
 var profile: Dictionary = {}  # durable player state; see scripts/save_store.gd
 ## Overridable so tests never write the player's real save.
@@ -52,15 +55,46 @@ func _ready() -> void:
 
 ## Called once per finished run, from the real win path only. Captures and
 ## debug-forced end states must not touch the player's profile.
-func record_run(seconds: float, won: bool) -> void:
+## Records the attempt and returns the badges it earned. The store is re-read
+## first so a long session never writes back a stale copy of the profile.
+func record_run(seconds: float, won: bool) -> Array:
 	profile = SaveStore.load_profile(profile_path)
-	profile["runs"] = int(profile.get("runs", 0)) + 1
-	if won:
-		profile["wins"] = int(profile.get("wins", 0)) + 1
-		if best_time <= 0.0 or seconds < best_time:
-			best_time = seconds
+	var fresh: Array = Progress.finish_run(profile, won, seconds, acorns, acorns_total)
+	if won and (best_time <= 0.0 or seconds < best_time):
+		best_time = seconds
 		profile["best_time"] = best_time
 	SaveStore.save_profile(profile, profile_path)
+	return fresh
+
+
+## Persists a pickup immediately: a child who closes the app mid-run should not
+## lose the acorn they just found.
+func note_pickup(slot: int) -> Array:
+	var fresh: Array = Progress.record_pickup(profile, slot)
+	SaveStore.save_profile(profile, profile_path)
+	return fresh
+
+
+## The end card's totals. "This run" is separate from "total" on purpose: a
+## child who just collected six acorns must never be shown a bare "0".
+func run_summary(fresh: Array) -> String:
+	var bits: Array = ["%d THIS RUN" % acorns]
+	bits.append("%d TOTAL" % Progress.lifetime_acorns(profile))
+	bits.append("%d BADGES" % Progress.badge_ids(profile).size())
+	var line := " · ".join(bits)
+	if best_time > 0.0:
+		line = "BEST %s\n" % clock_text(best_time) + line
+	if not fresh.is_empty():
+		var names: Array = []
+		for id in fresh:
+			names.append(Progress.BADGE_NAMES.get(id, id))
+		line += "\nNEW: " + ", ".join(names)
+	return line
+
+
+static func clock_text(seconds: float) -> String:
+	var whole := int(maxf(0.0, seconds))
+	return "%02d:%02d" % [whole / 60, whole % 60]
 
 
 static func phase_for(t: float) -> String:
@@ -107,3 +141,4 @@ func reset() -> void:
 	run_time = 0.0
 	day_time = 0.0
 	day_phase = "morning"
+	summary_line = ""

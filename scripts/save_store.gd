@@ -15,7 +15,7 @@ extends RefCounted
 ## quarantined rather than deleted, a file from a newer build is left untouched,
 ## and every field is coerced to its expected type before it reaches gameplay.
 
-const VERSION := 1
+const VERSION := 2
 const DEFAULT_PATH := "user://profile.json"
 
 
@@ -28,6 +28,8 @@ static func blank() -> Dictionary:
 		"tokens": 0,
 		"flags": {},
 		"journal": [],
+		"counters": {},
+		"badges": [],
 	}
 
 
@@ -82,6 +84,17 @@ static func _normalise(profile: Dictionary) -> Dictionary:
 	out["runs"] = maxi(0, int(profile.get("runs", 0)))
 	out["wins"] = maxi(0, int(profile.get("wins", 0)))
 	out["tokens"] = maxi(0, int(profile.get("tokens", 0)))
+	var counters: Variant = profile.get("counters", {})
+	if typeof(counters) == TYPE_DICTIONARY:
+		for key in (counters as Dictionary):
+			var n: Variant = counters[key]
+			if typeof(n) == TYPE_INT or typeof(n) == TYPE_FLOAT:
+				out["counters"][str(key)] = maxi(0, int(n))
+	var badges: Variant = profile.get("badges", [])
+	if typeof(badges) == TYPE_ARRAY:
+		for entry in (badges as Array):
+			if typeof(entry) == TYPE_STRING and str(entry) != "" and not out["badges"].has(str(entry)):
+				out["badges"].append(str(entry))
 	var flags: Variant = profile.get("flags", {})
 	if typeof(flags) == TYPE_DICTIONARY:
 		for key in (flags as Dictionary):
@@ -99,10 +112,11 @@ static func _normalise(profile: Dictionary) -> Dictionary:
 
 static func _migrate(profile: Dictionary, from_version: int) -> Dictionary:
 	# v0 (unversioned) is the shape written before this store existed; its keys
-	# are already the v1 names, so normalisation is the whole migration.
+	# are already the v1 names, so normalisation is the whole migration. v1 -> 2
+	# adds counters and badges; blank() supplies them, so missing keys heal.
 	var out := profile.duplicate(true)
-	if from_version < 1:
-		out["version"] = 1
+	if from_version < 2:
+		out["version"] = 2
 	return out
 
 

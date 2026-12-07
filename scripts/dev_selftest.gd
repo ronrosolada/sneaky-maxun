@@ -1,6 +1,7 @@
 extends Node
 
 const SaveStore := preload("res://scripts/save_store.gd")
+const Progress := preload("res://scripts/progress.gd")
 ## Headless gameplay self-test, active only with `-- --selftest`.
 ## Exercises pickups, the escape gate, bush cover and the caught/respawn loop.
 
@@ -1428,21 +1429,28 @@ func _run() -> void:
 	var again_h: float = 0.0
 	var again_live := true
 	var copy_ok := true
+	Globals.summary_line = "BEST 00:42 · 9 ACORNS · 2 BADGES"
 	for outcome in ["won", "caught"]:
 		Globals.phase = outcome
 		hud_node._process(0.0)
 		again_h = hud_node._again.size.y
 		if not hud_node._again.visible or hud_node._again.pressed.get_connections().is_empty():
 			again_live = false
-		# On the win card the button is the action, so the instruction line has
-		# to be gone; the caught card still needs it.
-		if hud_node._message_body.visible == (outcome == "won"):
+		# The win card's body carries totals, never an instruction; the caught
+		# card still needs its one line telling the child what happens next.
+		if outcome == "won":
+			if not hud_node._message_body.visible or not hud_node._message_body.text.contains("BEST"):
+				copy_ok = false
+			if hud_node._message_body.text.contains("Back to the start"):
+				copy_ok = false
+		elif not hud_node._message_body.visible:
 			copy_ok = false
+	Globals.summary_line = ""
 	Globals.phase = ""
 	hud_node._process(0.0)
 	_check("outcome panel offers a play again button", again_live and again_h >= 48.0,
 		"h=%.0f live=%s" % [again_h, str(again_live)])
-	_check("win card lets the button speak", copy_ok)
+	_check("win card shows totals, caught card shows the next step", copy_ok)
 	_check("status clears detection capsule", hud_node._status.position.y >= hud_node._alert_pill.position.y + hud_node._alert_pill.size.y + 8.0)
 
 	# Sprite-sheet contract: every declared frame must lie inside its atlas.
@@ -1561,6 +1569,62 @@ func _run() -> void:
 	_check("a pinned clock ignores delta", is_equal_approx(Globals.day_time, 0.8) and Globals.day_phase == "dusk")
 	Globals.debug_day_time = -1.0
 	Globals.reset()
+
+	# Progression: journal once per slot, badges once ever, junk healed on load.
+	var prog := SaveStore.blank()
+	var first := Progress.record_pickup(prog, 3)
+	_check("a pickup counts and journals its slot",
+		Progress.lifetime_acorns(prog) == 1 and prog["journal"].has("acorn:3") and first.has("first_pickup"),
+		"count=%d journal=%s" % [Progress.lifetime_acorns(prog), str(prog["journal"])])
+	var dup := Progress.record_pickup(prog, 3)
+	_check("a repeated slot journals once and never re-awards",
+		prog["journal"].count("acorn:3") == 1 and Progress.lifetime_acorns(prog) == 2 and dup.is_empty(),
+		"journal=%s fresh=%s" % [str(prog["journal"]), str(dup)])
+	var won_fresh := Progress.finish_run(prog, true, 45.0, 6, 6)
+	_check("a fast full run earns escape, swift and full_basket",
+		won_fresh.has("escape_artist") and won_fresh.has("swift_escape")
+		and won_fresh.has("full_basket") and int(prog["wins"]) == 1, str(won_fresh))
+	var repeat := Progress.finish_run(prog, true, 45.0, 6, 6)
+	_check("re-earning a badge is silent",
+		not repeat.has("escape_artist") and not repeat.has("full_basket") and int(prog["wins"]) == 2, str(repeat))
+	var slow := Progress.finish_run(prog, true, 61.0, 1, 6)
+	_check("a slow partial run misses swift and full_basket",
+		not slow.has("swift_escape") and not slow.has("full_basket"), str(slow))
+	Progress.finish_run(prog, true, 90.0, 1, 6)
+	var fifth := Progress.finish_run(prog, true, 90.0, 1, 6)
+	_check("five finished outings earn five_escapes", fifth.has("five_escapes"), str(fifth))
+	# The store must heal junk rather than trust it.
+	prog["counters"]["junk"] = "x"
+	prog["badges"].append(7)
+	var tmp := "user://selftest_progress.json"
+	SaveStore.save_profile(prog, tmp)
+	var back := SaveStore.load_profile(tmp)
+	var all_strings := true
+	for entry in back["badges"]:
+		if not entry is String:
+			all_strings = false
+	_check("counters and badges survive a reload with junk dropped",
+		Progress.lifetime_acorns(back) == 2 and not back["counters"].has("junk")
+		and back["badges"].has("first_pickup") and all_strings,
+		"counters=%s badges=%s" % [str(back["counters"]), str(back["badges"])])
+	# The pickup path has to reach disk before the run ends, or a child who
+	# closes the app loses what they just found.
+	var live_tmp := "user://selftest_pickup.json"
+	var saved_path := Globals.profile_path
+	Globals.profile = SaveStore.blank()
+	Globals.profile_path = live_tmp
+	var live_fresh := Globals.note_pickup(4)
+	var live_back := SaveStore.load_profile(live_tmp)
+	_check("a pickup reaches disk before the run ends",
+		live_fresh.has("first_pickup") and live_back["journal"].has("acorn:4"),
+		"fresh=%s journal=%s" % [str(live_fresh), str(live_back["journal"])])
+	Globals.profile_path = saved_path
+	Globals.profile = SaveStore.load_profile(saved_path)
+
+	_check("end card names new badges and totals",
+		Globals.run_summary([]).contains("THIS RUN")
+		and Globals.run_summary(["first_pickup"]).contains("NEW: First acorn"),
+		Globals.run_summary(["first_pickup"]))
 
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
