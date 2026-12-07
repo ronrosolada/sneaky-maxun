@@ -88,3 +88,4 @@ from the guide's P0 before it can be built honestly. That is the first task unde
 |---|---|---|
 | 2026-12-07 | Docs imported into the repo; parity audited | Irene |
 | 2026-12-07 | **Option C chosen: full parity** — all 21 activity families, 9 regions, 4 chapters. Guidance conflict noted (the imported guide advises against parity); overriding it is the owner's call. Boundary: system-for-system equivalence with original names, art, audio, level data and economy values — no copied content. Build order in `docs/ROADMAP.md`. | Ron |
+| 2026-12-07 | R0-E: journal + badge registry UI shells delivered and capture/OCR-verified — six-shot matrix at 1280x720/1280x854, locked-badge name secrecy, no clipping, no profile writes, bare park capture intact, isolated selftest 323/0/0 — **shell-only**: display shells over the Progress read models; no journal/badge content systems and no overall R0 gate claimed | qwenie |

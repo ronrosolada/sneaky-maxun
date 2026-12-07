@@ -2,16 +2,45 @@ extends Node
 ## Development-only screenshot hook.
 ## Run with:  godot --path . -- --capture=/abs/path/shot.png
 ## It waits a few frames so the scene settles, saves a PNG, then quits.
+##
+## R0-E3 capture-matrix driver. When BOTH --capture= AND an explicit --zone=hub
+## are present, --capture-view=journal|badges makes this driver send a real GUI
+## click - a press + release InputEventMouseButton pair pushed through the
+## viewport input pipeline, the same mechanism the selftest uses to press the
+## park Back button - to the hub's %JournalButton / %BadgeRegistryButton, so the
+## frame lands on the Journal or Badge Registry view exactly as a child's press
+## would. This is a dev-only view-switch driver on the live hub scene: it runs
+## the hub's own pressed -> _open_registry path, requests no zone, saves
+## nothing, adds no shipping registry route, and leaves the bare --capture=
+## park boot semantics untouched. It stays inert for players and for the
+## headless selftest, which never passes --capture=.
+
+const CAPTURE_PREFIX := "--capture="
+const VIEW_PREFIX := "--capture-view="
+const ZONE_PREFIX := "--zone="
+const SETTLE_FRAMES := 45
 
 func _ready() -> void:
 	var target := ""
+	var view := ""
+	var zone_hub := false
 	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--capture="):
-			target = arg.trim_prefix("--capture=")
+		if arg.begins_with(CAPTURE_PREFIX):
+			target = arg.trim_prefix(CAPTURE_PREFIX)
+		elif arg.begins_with(VIEW_PREFIX):
+			view = arg.trim_prefix(VIEW_PREFIX)
+		elif arg.begins_with(ZONE_PREFIX):
+			zone_hub = arg.trim_prefix(ZONE_PREFIX) == "hub"
 	if target.is_empty():
 		return
-	for i in 45:
+	# Let the scene load and settle before grabbing anything.
+	for i in SETTLE_FRAMES:
 		await get_tree().process_frame
+	if view != "":
+		if zone_hub:
+			await _press_registry_button(view)
+		else:
+			print("CAPTURE_DRIVER note: --capture-view=%s ignored without an explicit --zone=hub; a bare capture keeps its park boot" % view)
 	var image := get_viewport().get_texture().get_image()
 	var err := image.save_png(target)
 	if err == OK:
@@ -19,3 +48,54 @@ func _ready() -> void:
 	else:
 		print("CAPTURE_FAIL %d %s" % [err, target])
 	get_tree().quit()
+
+
+## Sends a real GUI click to the requested registry button on the live hub.
+## The hub is the current scene only under an explicit --zone=hub boot. The
+## click is a press + release pair pushed through the viewport's input pipeline
+## at the button's global centre, so the hub's own pressed signal (and
+## therefore _open_registry) runs - not a direct call into the registry and not
+## a shipping route. Mirrors the selftest's synthetic park Back click.
+func _press_registry_button(view: String) -> void:
+	var hub := get_tree().current_scene
+	if hub == null:
+		print("CAPTURE_DRIVER FAIL no current scene; cannot drive the '%s' view" % view)
+		return
+	var button: Button = null
+	if view == "journal":
+		button = hub.get_node_or_null("%JournalButton")
+	elif view == "badges":
+		button = hub.get_node_or_null("%BadgeRegistryButton")
+	else:
+		print("CAPTURE_DRIVER FAIL unknown --capture-view '%s' (expected journal or badges)" % view)
+		return
+	if button == null:
+		print("CAPTURE_DRIVER FAIL hub exposes no button for view '%s'" % view)
+		return
+	# Give the layout a few frames so the hit-test rect covers the button.
+	for i in 4:
+		await get_tree().process_frame
+	var click_at: Vector2 = button.get_global_rect().get_center()
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.position = click_at
+	down.global_position = click_at
+	down.pressed = true
+	get_viewport().push_input(down, true)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.position = click_at
+	up.global_position = click_at
+	up.pressed = false
+	get_viewport().push_input(up, true)
+	# Let the view switch and its rows render before the grab.
+	for i in 10:
+		await get_tree().process_frame
+	var panel := hub.get_node_or_null("%RegistryPanel")
+	var title := hub.get_node_or_null("%RegistryTitle")
+	var count := hub.get_node_or_null("%RegistryCount")
+	print("CAPTURE_DRIVER view=%s button=%s panel_visible=%s title='%s' count='%s'" % [
+		view, button.name,
+		str(panel != null and panel.visible),
+		str(title.text) if title != null else "?",
+		str(count.text) if count != null else "?"])

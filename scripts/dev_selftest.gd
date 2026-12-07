@@ -437,6 +437,13 @@ func _run() -> void:
 
 	var player = get_tree().get_first_node_in_group("player")
 	_check("player spawned", player != null)
+	# R0-E1: capture the ids the park actually spawned, straight off the live
+	# acorn nodes before any pickup can collect them. The journal probe later
+	# compares these against the projection instead of any source text.
+	var spawned_slot_ids: Array = []
+	for acorn in get_tree().get_nodes_in_group("acorns"):
+		if acorn.has_meta("slot"):
+			spawned_slot_ids.append(int(acorn.get_meta("slot")))
 	# Presence, not behaviour: the headless display server accepts the call and
 	# still reports the screen as not kept on, so this can only be proven on a
 	# device. The pin guards against the line being dropped in a refactor.
@@ -621,6 +628,10 @@ func _run() -> void:
 	# The walk picked acorns up on the way past, so the rest of the suite starts
 	# from a freshly loaded park. This also proves the scene boots twice.
 	game.reset_run_state()
+	# R0-E1: the reload destroys this park while the walk may have left the
+	# escape, caught or alert cues still playing; stop them first so no
+	# playback is freed underneath the audio server (the shutdown leak).
+	game._sfx.stop_all()
 	get_tree().reload_current_scene()
 	for i in 4:
 		await get_tree().process_frame
@@ -1773,6 +1784,12 @@ func _run() -> void:
 	_check("a fast second pickup restarts but an alert does not buzz",
 		first_pickup and second_pickup and first_alert and not second_alert,
 		"pickup=%s/%s alert=%s/%s" % [first_pickup, second_pickup, first_alert, second_alert])
+	# R0-E1 teardown: the suite's own cues must not linger. Stop every live
+	# playback and let the audio server settle before anything else runs, so no
+	# stream is ever freed underneath the mixer later in the run.
+	game._sfx.stop_all()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	# An open gate must look open: same sprite in both states was the bug.
 	var shut_img: Image = Art.tex(game.gate_texture_path(false)).get_image()
 	var open_img: Image = Art.tex(game.gate_texture_path(true)).get_image()
@@ -2011,6 +2028,199 @@ func _run() -> void:
 		Progress.lifetime_acorns(back) == 2 and not back["counters"].has("junk")
 		and back["badges"].has("first_pickup") and all_strings,
 		"counters=%s badges=%s" % [str(back["counters"]), str(back["badges"])])
+	# R0-E1: the hub screens must read Progress's projections, never the raw
+	# save. The probes address Progress through a Script-typed handle: a
+	# const-preloaded class only accepts its static functions at parse time,
+	# while the handle keeps the presence-guarded .call() probes parseable
+	# whether or not the read model exists yet - RED is a failed assertion,
+	# never a parse error.
+	var progress_api: Script = Progress
+	var has_journal_view := progress_api.has_method("journal_view")
+	var has_badge_view := progress_api.has_method("badge_view")
+	var progress_consts: Dictionary = progress_api.get_script_constant_map()
+	var has_slot_count := progress_consts.has("PARK_ACORN_SLOT_COUNT")
+	_check("Progress exposes the journal and badge projections and the slot count",
+		has_journal_view and has_badge_view and has_slot_count,
+		"journal_view=%s badge_view=%s slot_count=%s" % [has_journal_view, has_badge_view, has_slot_count])
+	if has_journal_view and has_badge_view and has_slot_count:
+		var slot_count: int = int(progress_consts["PARK_ACORN_SLOT_COUNT"])
+		var badge_total: int = int(progress_api.call("badge_view", SaveStore.blank()).get("total", -1))
+		# Canonical agreement: the ids the park actually spawned - captured off
+		# the live acorn nodes before any pickup could collect them - are
+		# exactly the slots the projection declares, and every one of them
+		# round-trips through record_pickup into its own numbered row.
+		var spawned_sorted: Array = spawned_slot_ids.duplicate()
+		spawned_sorted.sort()
+		var want_slots: Array = []
+		for slot in slot_count:
+			want_slots.append(slot)
+		var round_trip := true
+		var round_profile: Dictionary = SaveStore.blank()
+		for slot in spawned_sorted:
+			Progress.record_pickup(round_profile, slot)
+			var each_view: Dictionary = progress_api.call("journal_view", round_profile)
+			if int(each_view.get("total", -1)) != slot_count:
+				round_trip = false
+			var each_rows: Array = each_view.get("rows", [])
+			if each_rows.size() != slot_count:
+				round_trip = false
+			elif not bool(each_rows[slot].get("completed", false)):
+				round_trip = false
+		_check("the park's spawned slot ids are exactly the projection's slots",
+			spawned_sorted == want_slots
+			and round_trip
+			and int(progress_api.call("journal_view", round_profile).get("completed", -1)) == slot_count,
+			"spawned=%s want=%s" % [str(spawned_slot_ids), str(want_slots)])
+		# Blank profile: every row undiscovered, nothing counted.
+		var blank_view: Dictionary = progress_api.call("journal_view", SaveStore.blank())
+		var blank_rows_ok := true
+		for row in blank_view.get("rows", []):
+			if not (row is Dictionary) or row.get("label") != "Undiscovered acorn" \
+					or bool(row.get("completed", true)):
+				blank_rows_ok = false
+		_check("an empty journal projects every slot as undiscovered",
+			int(blank_view.get("total", -1)) == slot_count
+			and int(blank_view.get("completed", -1)) == 0
+			and blank_view.get("rows", []).size() == slot_count
+			and blank_rows_ok,
+			"view=%s" % str(blank_view))
+		# Discovered rows carry 1-based names in numerical slot order, and a
+		# duplicate entry counts once.
+		var mixed_profile: Dictionary = SaveStore.blank()
+		mixed_profile["journal"] = ["acorn:5", "acorn:2", "acorn:0", "acorn:2"]
+		var mixed_view: Dictionary = progress_api.call("journal_view", mixed_profile)
+		var mixed_rows: Array = mixed_view.get("rows", [])
+		_check("the journal labels discovered slots 1-based in numerical order",
+			mixed_rows.size() == slot_count
+			and mixed_rows[0].get("label") == "Acorn 1" and bool(mixed_rows[0].get("completed", false))
+			and mixed_rows[1].get("label") == "Undiscovered acorn" and not bool(mixed_rows[1].get("completed", true))
+			and mixed_rows[2].get("label") == "Acorn 3" and bool(mixed_rows[2].get("completed", false))
+			and mixed_rows[5].get("label") == "Acorn 6" and bool(mixed_rows[5].get("completed", false))
+			and int(mixed_view.get("completed", -1)) == 3,
+			"view=%s" % str(mixed_view))
+		# Unknown, out-of-range and junk ids never add a row or a count: the
+		# read side filters, the writer's acceptance is untouched.
+		var junk_profile: Dictionary = SaveStore.blank()
+		junk_profile["journal"] = ["acorn:%d" % slot_count, "acorn:99", "acorn:-1",
+			"acorn:abc", "acorn:", "junk", 42]
+		var junk_view: Dictionary = progress_api.call("journal_view", junk_profile)
+		_check("unknown, out-of-range and junk journal ids are ignored on read",
+			int(junk_view.get("total", -1)) == slot_count
+			and int(junk_view.get("completed", -1)) == 0
+			and junk_view.get("rows", []).size() == slot_count,
+			"view=%s" % str(junk_view))
+		# The writer is not narrowed: any slot >= 0 still journals and counts.
+		var wide_profile: Dictionary = SaveStore.blank()
+		Progress.record_pickup(wide_profile, 99)
+		var wide_view: Dictionary = progress_api.call("journal_view", wide_profile)
+		_check("a wide slot still journals and counts but never matches a row",
+			wide_profile["journal"].has("acorn:99")
+			and Progress.lifetime_acorns(wide_profile) == 1
+			and int(wide_view.get("completed", -1)) == 0
+			and wide_view.get("rows", []).size() == slot_count,
+			"journal=%s view=%s" % [str(wide_profile["journal"]), str(wide_view)])
+		# Wrong-type or missing lists degrade to safely-empty views.
+		var wrong_profile: Dictionary = SaveStore.blank()
+		wrong_profile["journal"] = "not-an-array"
+		var wrong_view: Dictionary = progress_api.call("journal_view", wrong_profile)
+		var no_journal_profile: Dictionary = SaveStore.blank()
+		no_journal_profile.erase("journal")
+		var no_journal_view: Dictionary = progress_api.call("journal_view", no_journal_profile)
+		var degrade_ok := true
+		for degrade_view in [wrong_view, no_journal_view]:
+			if int(degrade_view.get("total", -1)) != slot_count \
+					or int(degrade_view.get("completed", -1)) != 0:
+				degrade_ok = false
+			for row in degrade_view.get("rows", []):
+				if row.get("label") != "Undiscovered acorn" or bool(row.get("completed", true)):
+					degrade_ok = false
+		_check("a wrong-type or missing journal degrades to undiscovered rows",
+			degrade_ok, "wrong=%s none=%s" % [str(wrong_view), str(no_journal_view)])
+		# Projections are pure and isolated: the profile is never mutated and
+		# every call hands back fresh, independently mutable results.
+		var iso_profile: Dictionary = SaveStore.blank()
+		iso_profile["journal"] = ["acorn:1"]
+		iso_profile["badges"] = ["first_pickup"]
+		var iso_before: Dictionary = iso_profile.duplicate(true)
+		var iso_j1: Dictionary = progress_api.call("journal_view", iso_profile)
+		var iso_j2: Dictionary = progress_api.call("journal_view", iso_profile)
+		var iso_b1: Dictionary = progress_api.call("badge_view", iso_profile)
+		var iso_b2: Dictionary = progress_api.call("badge_view", iso_profile)
+		var iso_j1_rows: Array = iso_j1.get("rows", [])
+		var iso_b1_rows: Array = iso_b1.get("rows", [])
+		iso_j1_rows.clear()
+		iso_b1_rows[0]["completed"] = false
+		var iso_j2_rows: Array = iso_j2.get("rows", [])
+		var iso_b2_rows: Array = iso_b2.get("rows", [])
+		_check("projections never mutate the profile and hand back fresh results",
+			iso_profile == iso_before
+			and iso_j2_rows.size() == slot_count
+			and iso_j2_rows[0].get("label") == "Undiscovered acorn"
+			and iso_j2_rows[1].get("label") == "Acorn 2"
+			and iso_b2_rows.size() == badge_total
+			and bool(iso_b2_rows[0].get("completed", false)),
+			"profile=%s j2=%s b2=%s" % [str(iso_profile), str(iso_j2), str(iso_b2)])
+		# Badge shelf: declaration order, earned names only for earned badges.
+		var locked_view: Dictionary = progress_api.call("badge_view", SaveStore.blank())
+		var locked_ok := int(locked_view.get("completed", -1)) == 0
+		for row in locked_view.get("rows", []):
+			if row.get("label") != "Locked badge" or bool(row.get("completed", true)):
+				locked_ok = false
+		_check("an empty badge shelf projects every badge as locked",
+			locked_view.get("rows", []).size() == badge_total and locked_ok,
+			"view=%s" % str(locked_view))
+		var earned_profile: Dictionary = SaveStore.blank()
+		earned_profile["badges"] = ["escape_artist", "first_pickup", "first_pickup"]
+		var earned_view: Dictionary = progress_api.call("badge_view", earned_profile)
+		var earned_rows: Array = earned_view.get("rows", [])
+		_check("the badge shelf keeps declaration order and counts a duplicate once",
+			earned_rows.size() == badge_total
+			and earned_rows[0].get("label") == "First acorn" and bool(earned_rows[0].get("completed", false))
+			and earned_rows[1].get("label") == "Locked badge" and not bool(earned_rows[1].get("completed", true))
+			and earned_rows[2].get("label") == "Escaped the park" and bool(earned_rows[2].get("completed", true))
+			and earned_rows[3].get("label") == "Locked badge"
+			and earned_rows[4].get("label") == "Locked badge"
+			and int(earned_view.get("completed", -1)) == 2,
+			"view=%s" % str(earned_view))
+		# Nonleakage: a locked row carries neither the real name nor the id.
+		var badge_names_map: Dictionary = progress_consts.get("BADGE_NAMES", {})
+		var leak_found := false
+		for row in earned_view.get("rows", []):
+			if bool(row.get("completed", false)):
+				continue
+			var row_label := row.get("label") as String
+			if row_label != "Locked badge":
+				leak_found = true
+			for badge_id in badge_names_map:
+				if row_label.contains(str(badge_names_map[badge_id])) or row_label.contains(str(badge_id)):
+					leak_found = true
+		_check("a locked badge row leaks neither its name nor its id", not leak_found,
+			"view=%s" % str(earned_view))
+		# An unknown badge id adds no row and no count.
+		var mystery_profile: Dictionary = SaveStore.blank()
+		mystery_profile["badges"] = ["first_pickup", "mystery_badge", "full_basket"]
+		var mystery_view: Dictionary = progress_api.call("badge_view", mystery_profile)
+		_check("an unknown badge id adds no row and no count",
+			mystery_view.get("rows", []).size() == badge_total
+			and int(mystery_view.get("completed", -1)) == 2,
+			"view=%s" % str(mystery_view))
+		# Wrong-type or missing badge lists degrade to an all-locked shelf.
+		var bad_profile: Dictionary = SaveStore.blank()
+		bad_profile["badges"] = 5
+		var bad_view: Dictionary = progress_api.call("badge_view", bad_profile)
+		var no_badges_profile: Dictionary = SaveStore.blank()
+		no_badges_profile.erase("badges")
+		var no_badges_view: Dictionary = progress_api.call("badge_view", no_badges_profile)
+		var shelf_degrade_ok := true
+		for shelf_view in [bad_view, no_badges_view]:
+			if int(shelf_view.get("completed", -1)) != 0 \
+					or int(shelf_view.get("total", -1)) != badge_total:
+				shelf_degrade_ok = false
+			for row in shelf_view.get("rows", []):
+				if row.get("label") != "Locked badge" or bool(row.get("completed", true)):
+					shelf_degrade_ok = false
+		_check("a wrong-type or missing badge list degrades to all-locked rows",
+			shelf_degrade_ok, "bad=%s none=%s" % [str(bad_view), str(no_badges_view)])
 	# The pickup path has to reach disk before the run ends, or a child who
 	# closes the app loses what they just found.
 	var live_tmp := "user://selftest_pickup.json"
@@ -2128,6 +2338,14 @@ func _run() -> void:
 			ev.global_position = click_at
 			ev.pressed = pressed
 			get_viewport().push_input(ev, true)
+		# R0-E1: the click routes the swap that destroys this park. Any live
+		# cue is stopped by the Sfx tree_exiting hook (and by this explicit
+		# stop) before the owner is freed; the bounded settle wait before the
+		# suite's final quit then gives the audio server time to reap the
+		# stopped playbacks. Without that settle, exiting within a few
+		# milliseconds of the destruction raced the reaping and leaked one
+		# AudioStreamPlaybackWAV (with its alert.wav) at exit.
+		game._sfx.stop_all()
 		# Bounded wait for the click to reach the button and be routed; the
 		# capture above already froze the disk contents and the scene identity
 		# at the routing instant, so this loop only confirms the click landed.
@@ -2177,6 +2395,16 @@ func _run() -> void:
 		_check("the park return lands on a bare hub - no title card",
 			hub_ok and get_tree().get_first_node_in_group("title") == null,
 			"title=%s" % str(get_tree().get_first_node_in_group("title")))
+	# R0-E2: registry screen behavior probes (restores all state it touches).
+	await _run_e2_probes()
+
+	# R0-E1: let the audio server reap every playback the teardown stopped.
+	# Stopping a cue only marks it; the server drops it on a later mix tick,
+	# and exiting within a few milliseconds of the park's destruction used to
+	# beat that reaping, leaking one AudioStreamPlaybackWAV (alert.wav) at
+	# exit. A bounded wall-clock wait makes the shutdown deterministic; it
+	# touches no gameplay state and asserts nothing.
+	await get_tree().create_timer(0.5).timeout
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	# Release any cue still fading before the tree goes away: Godot checks the
 	# resource cache after freeing the tree, and a live playback shows up as a
@@ -2323,6 +2551,340 @@ func _probe_illustrated_hub(hub: Control, seeded: Dictionary) -> void:
 		_click_hub_play(play)
 		play.pressed.disconnect(count_press)
 		_check("the illustrated hub receives a PLAY click at %s" % str(size), presses[0] == 1)
+
+
+## R0-E2 geometry helper: one action target must measure >=48px on both axes
+## and sit fully inside the viewport rect. Uses the real GUI rect (layout),
+## never custom_minimum_size, so the hit target is what the player can click.
+func _e2_button_ok(btn: Node, vp_rect: Rect2) -> bool:
+	if btn == null or not (btn is Control):
+		return false
+	var c := btn as Control
+	if not c.is_visible_in_tree():
+		return false
+	var r := c.get_global_rect()
+	return r.size.x >= 48.0 and r.size.y >= 48.0 \
+		and r.position.x >= vp_rect.position.x and r.position.y >= vp_rect.position.y \
+		and r.end.x <= vp_rect.end.x and r.end.y <= vp_rect.end.y
+
+
+## R0-E2 geometry helper: the three hub action targets must each be valid and
+## pairwise non-overlapping, so every target centre is exclusively hittable.
+func _e2_targets_ok(play: Node, journal: Node, badges: Node, vp_rect: Rect2) -> bool:
+	if not _e2_button_ok(play, vp_rect) or not _e2_button_ok(journal, vp_rect) \
+			or not _e2_button_ok(badges, vp_rect):
+		return false
+	var rp := (play as Control).get_global_rect()
+	var rj := (journal as Control).get_global_rect()
+	var rb := (badges as Control).get_global_rect()
+	return not _rects_overlap(rp, rj) and not _rects_overlap(rp, rb) \
+		and not _rects_overlap(rj, rb)
+
+
+## R0-E2: Journal + Badge Registry screen behavior probes. Drives the real
+## %JournalButton / %BadgeRegistryButton / %RegistryBackButton through their
+## normal pressed->view path and asserts rows, focus, visibility, refresh on
+## reopen, and the side-effect-free contract (no scene switch, no routing, no
+## profile mutation, no file writes). OS-level coordinate input is unavailable
+## headless (Viewport.push_input and Input.parse_input_event do not drive GUI
+## hit-testing in this engine build), so the geometry hit-test contract is
+## proven with real GUI rects on the live hub instead of synthetic clicks.
+## Every piece of state touched here is restored before returning.
+func _run_e2_probes() -> void:
+	var e2_prev_profile: Dictionary = Globals.profile
+	var e2_prev_path := Globals.profile_path
+	var e2_prev_size := get_window().size
+
+	# (A) The registry is a hub-only view: the park scene graph must not declare
+	#     it. Instantiate WITHOUT entering the tree (no _ready side effects) and
+	#     traverse the real node graph - structural inspection, not a source grep.
+	var e2_park = load(FALLBACK_SCENE).instantiate()
+	var e2_park_hits: Array[String] = []
+	var e2_park_stack: Array[Node] = [e2_park]
+	while not e2_park_stack.is_empty():
+		var pn: Node = e2_park_stack.pop_back()
+		var lname := pn.name.to_lower()
+		if "registry" in lname or "journal" in lname or "badge" in lname:
+			e2_park_hits.append(pn.name)
+		for pc in pn.get_children():
+			e2_park_stack.push_back(pc)
+	e2_park.free()
+	_check("the park scene declares no registry screen", e2_park_hits.is_empty(),
+		"hits=%s" % str(e2_park_hits))
+
+	# Snapshot the live profile file's on-disk state before any registry cycle so
+	# the no-write guarantee can be proven against bytes, mtime and sidecars.
+	var e2_orig_path := e2_prev_path
+	var e2_orig_exists := FileAccess.file_exists(e2_orig_path)
+	var e2_orig_mtime := FileAccess.get_modified_time(e2_orig_path) if e2_orig_exists else 0
+	var e2_orig_size := 0
+	if e2_orig_exists:
+		var e2_ofa := FileAccess.open(e2_orig_path, FileAccess.READ)
+		if e2_ofa != null:
+			e2_orig_size = e2_ofa.get_length()
+			e2_ofa.close()
+	var e2_orig_tmp := FileAccess.file_exists(e2_orig_path + ".tmp")
+	var e2_orig_old := FileAccess.file_exists(e2_orig_path + ".old")
+	var e2_orig_corrupt := FileAccess.file_exists(e2_orig_path + ".corrupt")
+
+	# (B) Detached hub: drive the real buttons through the pressed signal.
+	Globals.profile = SaveStore.blank()
+	var e2_fixture_path := "user://e2_probe_fixture.json"
+	if FileAccess.file_exists(e2_fixture_path):
+		DirAccess.remove_absolute(e2_fixture_path)
+	Globals.profile_path = e2_fixture_path
+	var e2_hub: Control = HubScene.instantiate()
+	add_child(e2_hub)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var e2_journal_btn := e2_hub.get_node_or_null("%JournalButton")
+	var e2_badges_btn := e2_hub.get_node_or_null("%BadgeRegistryButton")
+	var e2_panel := e2_hub.get_node_or_null("%RegistryPanel")
+	var e2_back := e2_hub.get_node_or_null("%RegistryBackButton")
+	var e2_center := e2_hub.get_node_or_null("%Center")
+	var e2_title := e2_hub.get_node_or_null("%RegistryTitle")
+	var e2_count := e2_hub.get_node_or_null("%RegistryCount")
+	var e2_rows := e2_hub.get_node_or_null("%RowList")
+	var e2_nodes_ok := e2_journal_btn != null and e2_badges_btn != null \
+		and e2_panel != null and e2_back != null and e2_title != null \
+		and e2_count != null and e2_rows != null
+	_check("the hub carries two secondary buttons and one reusable panel",
+		e2_nodes_ok and (e2_journal_btn as Button).text == "JOURNAL" \
+		and (e2_badges_btn as Button).text == "BADGES" \
+		and (e2_back as Button).text == "BACK TO HUB",
+		"journal=%s badges=%s back=%s" % [str(e2_journal_btn != null),
+		str(e2_badges_btn != null), str(e2_back != null)])
+
+	# Default state: panel closed, hub column visible.
+	_check("the registry panel starts closed over a visible hub",
+		e2_nodes_ok and not e2_panel.visible and e2_center.visible,
+		"panel_vis=%s center_vis=%s" % [str(e2_panel != null and e2_panel.visible),
+		str(e2_center != null and e2_center.visible)])
+
+	# Fresh profile: the journal opens at 0 / 6 DISCOVERED with six generic rows.
+	if e2_journal_btn != null:
+		e2_journal_btn.emit_signal("pressed")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var e2_fresh_count := ""
+	if e2_count != null:
+		e2_fresh_count = e2_count.text
+	var e2_fresh_rows: Array[String] = []
+	if e2_rows != null:
+		for rc in e2_rows.get_children():
+			if rc is Label:
+				e2_fresh_rows.append((rc as Label).text)
+	var e2_fresh_generic := true
+	for r in e2_fresh_rows:
+		if r != "Undiscovered acorn":
+			e2_fresh_generic = false
+	_check("a fresh profile opens the journal at 0 / 6 DISCOVERED with six generic rows",
+		e2_nodes_ok and e2_fresh_count == "0 / 6 DISCOVERED" \
+		and e2_fresh_rows.size() == 6 and e2_fresh_generic,
+		"count='%s' rows=%s" % [e2_fresh_count, str(e2_fresh_rows)])
+
+	# Opening the journal focuses BACK and hides the hub column, so the hub is
+	# taken out of focus and input rather than left interactive underneath.
+	_check("opening the journal focuses BACK and hides the hub column",
+		e2_nodes_ok and e2_back.has_focus() and not e2_center.visible and e2_panel.visible,
+		"back_focus=%s center_vis=%s panel_vis=%s" % [str(e2_back != null and e2_back.has_focus()),
+		str(e2_center != null and e2_center.visible), str(e2_panel != null and e2_panel.visible)])
+
+	# BACK TO HUB restores the hub and refocuses the invoking button.
+	if e2_back != null:
+		e2_back.emit_signal("pressed")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("BACK TO HUB restores the hub and refocuses the invoking button",
+		e2_nodes_ok and e2_center.visible and not e2_panel.visible and e2_journal_btn.has_focus(),
+		"center_vis=%s panel_vis=%s journal_focus=%s" % [str(e2_center != null and e2_center.visible),
+		str(e2_panel != null and e2_panel.visible), str(e2_journal_btn != null and e2_journal_btn.has_focus())])
+
+	# Refresh on reopen: seed the journal, reopen, and the view rebuilds from the
+	# live profile (2 / 6) instead of showing the stale fresh counts.
+	Globals.profile["journal"] = ["acorn:0", "acorn:3"]
+	if e2_journal_btn != null:
+		e2_journal_btn.emit_signal("pressed")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var e2_seeded_count := ""
+	if e2_count != null:
+		e2_seeded_count = e2_count.text
+	var e2_seeded_labels: Array[String] = []
+	if e2_rows != null:
+		for rc2 in e2_rows.get_children():
+			if rc2 is Label:
+				e2_seeded_labels.append((rc2 as Label).text)
+	_check("reopening the journal after a profile change rebuilds from the live profile",
+		e2_nodes_ok and e2_seeded_count == "2 / 6 DISCOVERED" \
+		and e2_seeded_labels.size() == 6 and e2_seeded_labels[0] == "Acorn 1" \
+		and e2_seeded_labels[3] == "Acorn 4",
+		"count='%s' labels=%s" % [e2_seeded_count, str(e2_seeded_labels)])
+	if e2_back != null:
+		e2_back.emit_signal("pressed")
+	await get_tree().process_frame
+
+	# Seeded badges: the earned name renders, locked rows render generic
+	# placeholders, and the title switches to BADGE REGISTRY.
+	Globals.profile["badges"] = ["first_pickup"]
+	if e2_badges_btn != null:
+		e2_badges_btn.emit_signal("pressed")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var e2_badge_count := ""
+	if e2_count != null:
+		e2_badge_count = e2_count.text
+	var e2_title_text := ""
+	if e2_title != null:
+		e2_title_text = e2_title.text
+	var e2_badge_labels: Array[String] = []
+	if e2_rows != null:
+		for rc3 in e2_rows.get_children():
+			if rc3 is Label:
+				e2_badge_labels.append((rc3 as Label).text)
+	_check("the registry view switches to badges with earned names and locked placeholders",
+		e2_nodes_ok and e2_title_text == "BADGE REGISTRY" and e2_badge_count == "1 / 5 EARNED" \
+		and e2_badge_labels.size() == 5 and e2_badge_labels[0] == "First acorn" \
+		and e2_badge_labels[1] == "Locked badge",
+		"title='%s' count='%s' labels=%s" % [e2_title_text, e2_badge_count, str(e2_badge_labels)])
+
+	# Leak scan: no locked badge name or id may enter any panel node or tooltip.
+	var e2_panel_text := ""
+	if e2_panel != null:
+		var e2_text_stack: Array[Node] = [e2_panel]
+		while not e2_text_stack.is_empty():
+			var tn: Node = e2_text_stack.pop_back()
+			if tn is Label:
+				e2_panel_text += (tn as Label).text + "\n"
+			elif tn is Button:
+				e2_panel_text += (tn as Button).text + "\n"
+			if tn is Control and not (tn as Control).tooltip_text.is_empty():
+				e2_panel_text += (tn as Control).tooltip_text + "\n"
+			for tc in tn.get_children():
+				e2_text_stack.push_back(tc)
+	var e2_earned_now: Array = Globals.profile.get("badges", [])
+	var e2_leak_hits: Array[String] = []
+	for bid in Progress.BADGE_NAMES:
+		if not (bid in e2_earned_now):
+			var bname := str(Progress.BADGE_NAMES[bid])
+			if bname in e2_panel_text:
+				e2_leak_hits.append("name:" + bname)
+			if bid in e2_panel_text:
+				e2_leak_hits.append("id:" + bid)
+	_check("locked badge names and ids never enter the registry panel",
+		e2_leak_hits.is_empty(), "leaks=%s" % str(e2_leak_hits))
+
+	# BACK from the registry refocuses the BADGES button (the last invoker).
+	if e2_back != null:
+		e2_back.emit_signal("pressed")
+	await get_tree().process_frame
+	_check("BACK TO HUB from the registry refocuses the BADGES button",
+		e2_nodes_ok and e2_badges_btn.has_focus() and e2_center.visible and not e2_panel.visible,
+		"badges_focus=%s" % str(e2_badges_btn != null and e2_badges_btn.has_focus()))
+
+	# No file writes: the isolated fixture stays absent and the live profile
+	# file is byte/mtime/sidecar invariant across every cycle above.
+	var e2_orig_mtime_after := FileAccess.get_modified_time(e2_orig_path) \
+		if FileAccess.file_exists(e2_orig_path) else 0
+	var e2_orig_size_after := 0
+	if FileAccess.file_exists(e2_orig_path):
+		var e2_ofa2 := FileAccess.open(e2_orig_path, FileAccess.READ)
+		if e2_ofa2 != null:
+			e2_orig_size_after = e2_ofa2.get_length()
+			e2_ofa2.close()
+	_check("the registry cycle writes no file and leaves the live profile untouched",
+		not FileAccess.file_exists(e2_fixture_path) \
+		and FileAccess.file_exists(e2_orig_path) == e2_orig_exists \
+		and e2_orig_mtime_after == e2_orig_mtime and e2_orig_size_after == e2_orig_size \
+		and FileAccess.file_exists(e2_orig_path + ".tmp") == e2_orig_tmp \
+		and FileAccess.file_exists(e2_orig_path + ".old") == e2_orig_old \
+		and FileAccess.file_exists(e2_orig_path + ".corrupt") == e2_orig_corrupt,
+		"fixture=%s mtime %d->%d size %d->%d" % [str(FileAccess.file_exists(e2_fixture_path)),
+		e2_orig_mtime, e2_orig_mtime_after, e2_orig_size, e2_orig_size_after])
+
+	# Clean up the detached hub before touching the live scene.
+	remove_child(e2_hub)
+	e2_hub.free()
+
+	# (C) Live hub: real current-scene identity, geometry and no routing.
+	var e2_live := get_tree().current_scene
+	var e2_live_journal: Node = null
+	var e2_live_badges: Node = null
+	var e2_live_panel: Node = null
+	var e2_live_back: Node = null
+	var e2_live_play: Node = null
+	if e2_live != null:
+		e2_live_journal = e2_live.get_node_or_null("%JournalButton")
+		e2_live_badges = e2_live.get_node_or_null("%BadgeRegistryButton")
+		e2_live_panel = e2_live.get_node_or_null("%RegistryPanel")
+		e2_live_back = e2_live.get_node_or_null("%RegistryBackButton")
+		e2_live_play = e2_live.get_node_or_null("%PlayButton")
+	var e2_live_ok := e2_live_journal != null and e2_live_badges != null \
+		and e2_live_panel != null and e2_live_back != null
+	_check("the live hub carries the registry contract", e2_live_ok,
+		"journal=%s badges=%s panel=%s back=%s" % [str(e2_live_journal != null),
+		str(e2_live_badges != null), str(e2_live_panel != null), str(e2_live_back != null)])
+
+	var e2_view := get_viewport()
+	var e2_win := get_window()
+	var e2_vp_rect: Rect2
+
+	# Geometry at 1280x720 (panel closed): every hub target >=48px, in bounds,
+	# pairwise non-overlapping.
+	e2_win.size = Vector2i(1280, 720)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	e2_vp_rect = e2_view.get_visible_rect()
+	var e2_geo_720 := _e2_targets_ok(e2_live_play, e2_live_journal, e2_live_badges, e2_vp_rect)
+	_check("the hub targets hold >=48px in-bounds non-overlapping rects at 1280x720",
+		e2_live_ok and e2_geo_720, "geo720=%s" % str(e2_geo_720))
+
+	# Open the panel on the live hub and confirm the scene identity is stable.
+	if e2_live_journal != null:
+		e2_live_journal.emit_signal("pressed")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var e2_scene_after_open := get_tree().current_scene
+	_check("open and back keep the current scene stable with no routing",
+		e2_live_ok and e2_scene_after_open == e2_live and e2_live != null \
+		and e2_live.scene_file_path == HUB_SCENE and e2_live_panel.visible,
+		"same=%s path=%s panel_vis=%s" % [str(e2_scene_after_open == e2_live),
+		str(e2_live.scene_file_path) if e2_live != null else "null",
+		str(e2_live_panel != null and e2_live_panel.visible)])
+
+	# BACK geometry while the panel is open, then close and re-verify identity.
+	var e2_back_geo := _e2_button_ok(e2_live_back, e2_vp_rect)
+	_check("the open panel keeps BACK >=48px in-bounds at 1280x720",
+		e2_live_ok and e2_back_geo, "back_geo=%s" % str(e2_back_geo))
+	if e2_live_back != null:
+		e2_live_back.emit_signal("pressed")
+	await get_tree().process_frame
+	await get_tree().process_frame
+
+	# Geometry at 1280x854 (panel closed), then the open-panel BACK target.
+	e2_win.size = Vector2i(1280, 854)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	e2_vp_rect = e2_view.get_visible_rect()
+	var e2_geo_854 := _e2_targets_ok(e2_live_play, e2_live_journal, e2_live_badges, e2_vp_rect)
+	_check("the hub targets hold >=48px in-bounds non-overlapping rects at 1280x854",
+		e2_live_ok and e2_geo_854, "geo854=%s" % str(e2_geo_854))
+	if e2_live_journal != null:
+		e2_live_journal.emit_signal("pressed")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var e2_back_geo_854 := _e2_button_ok(e2_live_back, e2_vp_rect)
+	_check("the open panel keeps BACK >=48px in-bounds at 1280x854",
+		e2_live_ok and e2_back_geo_854, "back_geo854=%s" % str(e2_back_geo_854))
+	if e2_live_back != null:
+		e2_live_back.emit_signal("pressed")
+	await get_tree().process_frame
+
+	# Restore the window size and the profile state the shutdown settle expects.
+	e2_win.size = e2_prev_size
+	await get_tree().process_frame
+	Globals.profile = e2_prev_profile
+	Globals.profile_path = e2_prev_path
 
 
 ## Opt-in, read-only second-launch proof (--selftest-resume): boots the real
