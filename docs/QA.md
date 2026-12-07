@@ -259,6 +259,10 @@ timeout 180 xvfb-run -a -s "-screen 0 1400x1000x24" godot --path . \
   -- --capture=build/offscreen/shot.png --acorns=3 --freeze
 ```
 
+`--daytime=0.5` pins the day clock (0 = dawn, 1 = deep dusk); without it a
+frozen capture stays at morning, and the clock never moves while `--freeze` is
+set, so dusk comparisons need the flag.
+
 `--fixed-fps 60` makes animation advance by a fixed delta instead of wall-clock
 time; `--freeze` parks the ranger on his mark with a calm cone. Two runs of the
 same commit are byte-identical (verified by pixel diff), so a before/after pair

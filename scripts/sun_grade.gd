@@ -18,6 +18,8 @@ const VIGNETTE := 0.06
 ## Nothing may multiply below this: it is the line between shade and mud.
 const FLOOR := 0.86
 
+var _rect: TextureRect
+
 
 ## Tint for a normalised position in the park, (0,0) upper left to (1,1) lower
 ## right. Warm near the light, cool away from it, plus a faint corner vignette.
@@ -35,6 +37,11 @@ static func tint(u: float, v: float) -> Color:
 	return Color(maxf(c.r, FLOOR), maxf(c.g, FLOOR), maxf(c.b, FLOOR), 1.0)
 
 
+func set_day(t: float) -> void:
+	if _rect != null:
+		_rect.modulate = Globals.day_tint(t)
+
+
 func _ready() -> void:
 	layer = 5
 	var size := 96
@@ -43,6 +50,7 @@ func _ready() -> void:
 		for x in size:
 			img.set_pixel(x, y, tint(float(x) / float(size - 1), float(y) / float(size - 1)))
 	var rect := TextureRect.new()
+	_rect = rect
 	rect.texture = ImageTexture.create_from_image(img)
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rect.stretch_mode = TextureRect.STRETCH_SCALE

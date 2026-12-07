@@ -17,7 +17,8 @@ must keep the suite green plus its own gate before the next opens.
 ### R0 — Foundations (in progress)
 - Versioned crash-safe profile store — **done** (`scripts/save_store.gd`, 223 checks)
 - Profile schema v2: tokens ledger, journal, flags, unlocks, per-zone checkpoints
-- Day clock (morning/day/dusk) as a global, with one consumer (dusk patrol)
+- Day clock (morning/day/dusk) — **done**: 120 s outing, dusk widens ranger sight 18%,
+  HUD names the phase, world wash warms at dusk, `--daytime=` pins it for captures
 - Zone router: hub scene ↔ zone scenes, save on transition, resume where you left off
 - Journal + badge registry UI shells
 - Gate: suite ≥ 250 checks; kill mid-write leaves a loadable profile; two zones load from data

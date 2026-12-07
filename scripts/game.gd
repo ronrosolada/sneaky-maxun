@@ -120,6 +120,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture="):
 			_capture_mode = true
+		if arg.begins_with("--daytime="):
+			Globals.debug_day_time = clampf(float(arg.trim_prefix("--daytime=")), 0.0, 1.0)
 	_apply_phase_override()
 	queue_redraw()
 
@@ -164,6 +166,12 @@ func _strike_conecheck_pose() -> void:
 
 func _process(delta: float) -> void:
 	_strike_conecheck_pose()
+	# The day moves only while the run is live. A capture or a test that pinned
+	# the clock must render the same light on every run.
+	if Globals.phase in ["collect", "escape"] or Globals.debug_day_time >= 0.0:
+		Globals.advance_day(delta)
+	if _sun:
+		_sun.set_day(Globals.day_time)
 	if Globals.message_timer > 0.0:
 		Globals.message_timer -= delta
 		if Globals.message_timer <= 0.0:

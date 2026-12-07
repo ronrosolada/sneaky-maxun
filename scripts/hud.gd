@@ -23,6 +23,7 @@ var _counter_pop := 0.0
 var _last_acorns := -1
 var _clock_icon: TextureRect
 var _timer: Label
+var _day_label: Label
 var _status: Label
 var _message_panel: Panel
 var _again: Button
@@ -82,6 +83,18 @@ func _ready() -> void:
 	_timer.offset_top = 14
 	_timer.offset_bottom = 38
 	_timer.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+	# Time of day, under the clock. One word, because the mechanic is that dusk
+	# costs you: rangers see further once it lands.
+	_day_label = _label(root, Vector2.ZERO, 12, Color(0.86, 0.95, 0.80))
+	_day_label.name = "DayLabel"
+	_day_label.anchor_left = 1.0
+	_day_label.anchor_right = 1.0
+	_day_label.offset_left = -118
+	_day_label.offset_right = -16
+	_day_label.offset_top = 40
+	_day_label.offset_bottom = 58
+	_day_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 	# --- state word, floats under the icons --------------------------------
 	_status = _label(root, Vector2.ZERO, 15, Color(0.75, 0.95, 0.65))
@@ -332,6 +345,11 @@ func _process(delta: float) -> void:
 	_shift(_acorn_group, 16.0, 12.0, 136.0, 46.0)
 	_acorn_label.text = "%d/%d" % [Globals.acorns, Globals.acorns_total]
 	_timer.text = _format_time(Globals.run_time)
+	var day_word := Globals.day_phase.to_upper()
+	if _day_label.text != day_word:
+		_day_label.text = day_word
+		_day_label.add_theme_color_override("font_color",
+			Color(1.0, 0.86, 0.66) if Globals.day_phase == "dusk" else Color(0.86, 0.95, 0.80))
 
 	if Globals.phase == "escape":
 		_status.text = "ESCAPE!  Gate is top-right"

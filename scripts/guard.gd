@@ -8,7 +8,18 @@ const CONE_FILL_CALM := 0.45
 const CONE_FILL_ALERT := 0.58
 const CONE_FILL_CALM_Y := 0.24
 const CONE_FILL_ALERT_Y := 0.48
-const VIEW_RANGE := 300.0
+const BASE_VIEW_RANGE := 300.0
+## Dusk sight multiplier. The clock must be felt, not just seen.
+const DUSK_SIGHT := 1.18
+
+
+## Sight for a given phase, so static helpers and tests can ask without a node.
+static func sight_for(phase: String) -> float:
+	return BASE_VIEW_RANGE * (DUSK_SIGHT if phase == "dusk" else 1.0)
+
+
+func _range() -> float:
+	return sight_for(Globals.day_phase)
 const FOV := deg_to_rad(72.0)
 const PATROL_SPEED := 82.0
 const CHASE_SPEED := 118.0
@@ -100,7 +111,7 @@ func _physics_process(delta: float) -> void:
 		_last_distance = global_position.distance_to(player.global_position)
 
 	if seen:
-		var closeness := clampf(1.0 - _last_distance / VIEW_RANGE, 0.0, 1.0)
+		var closeness := clampf(1.0 - _last_distance / _range(), 0.0, 1.0)
 		Globals.alert = minf(1.0, Globals.alert + delta * (0.55 + 0.75 * closeness))
 	# Decay is applied once by the game when no guard sees the player.
 
@@ -167,14 +178,15 @@ func drawn_half_angle() -> float:
 
 ## Cones are a readability aid, not scenery: they thin out when the ranger is
 ## far from Maxun, so the park does not sit under a flat wash of yellow.
-static func cone_visibility(distance: float) -> float:
-	return clampf(1.6 - distance / (VIEW_RANGE * 1.7), 0.15, 1.0)
+static func cone_visibility(distance: float, sight: float = BASE_VIEW_RANGE) -> float:
+	return clampf(1.6 - distance / (sight * 1.7), 0.15, 1.0)
 
 
 func _can_see(player) -> bool:
 	var to_player: Vector2 = player.global_position - global_position
 	var distance := to_player.length()
-	if distance > VIEW_RANGE:
+	var sight := _range()
+	if distance > sight:
 		return false
 	if distance < 0.001:
 		return true
@@ -205,7 +217,7 @@ func vision_opacity() -> Vector2:
 
 
 ## Radial falloff for the cone fill, sampled at each band's middle and reaching
-## almost zero at VIEW_RANGE. A straight linear ramp left a visible seam where
+## almost zero at _range(). A straight linear ramp left a visible seam where
 ## one band ended and the next began; this curve is smooth and dies out at the
 ## far edge, so the wedge fades into the lawn instead of stopping.
 static func cone_band_falloff(band: int, bands: int) -> float:
@@ -261,8 +273,8 @@ func _draw() -> void:
 	var half := drawn_half_angle()
 	var base_alpha := vision_opacity().x * cone_visibility(_last_distance)
 	for b in range(bands):
-		var near := VIEW_RANGE * float(b) / float(bands)
-		var far := VIEW_RANGE * float(b + 1) / float(bands)
+		var near := _range() * float(b) / float(bands)
+		var far := _range() * float(b + 1) / float(bands)
 		var a_here := base_alpha * cone_band_falloff(b, bands)
 		var poly := PackedVector2Array([
 			Vector2(cos(-half), sin(-half)) * near,
@@ -287,12 +299,12 @@ func _draw() -> void:
 			var a_mid := cone_under_alpha(Globals.alert, (from_t + to_t) * 0.5)
 			if a_mid <= 0.001:
 				continue
-			draw_line(e * VIEW_RANGE * from_t, e * VIEW_RANGE * to_t,
+			draw_line(e * _range() * from_t, e * _range() * to_t,
 				Color(0.30, 0.20, 0.04, a_mid), ink.y + 2.4 * (1.0 - to_t))
 		for k in segs:
 			var from_t := float(k) / segs
 			var to_t := float(k + 1) / segs
-			draw_line(e * VIEW_RANGE * from_t, e * VIEW_RANGE * to_t,
+			draw_line(e * _range() * from_t, e * _range() * to_t,
 				Color(1.0, 0.90, 0.40, cone_ray_alpha(Globals.alert, (from_t + to_t) * 0.5)), ink.y)
 
 	# Planie: the cone's outline disappeared where it crossed the tan trail - the
@@ -327,19 +339,19 @@ func _draw_trail_edge(half: float) -> void:
 	# boundary every few pixels lets the ends fade out along their length too.
 	for sgn in [-1.0, 1.0]:
 		var e := Vector2(cos(half * sgn), sin(half * sgn))
-		var n := maxi(2, int(ceil(VIEW_RANGE / EDGE_STEP)))
+		var n := maxi(2, int(ceil(_range() / EDGE_STEP)))
 		var prev := Vector2.ZERO
 		for i in n + 1:
-			var here := e * VIEW_RANGE * (float(i) / float(n))
+			var here := e * _range() * (float(i) / float(n))
 			if i > 0:
 				_draw_trail_seg(prev, here, ink)
 			prev = here
-	var m := maxi(2, int(ceil(2.0 * half * VIEW_RANGE / EDGE_STEP)))
+	var m := maxi(2, int(ceil(2.0 * half * _range() / EDGE_STEP)))
 	for i in m:
 		var a0 := -half + 2.0 * half * float(i) / float(m)
 		var a1 := -half + 2.0 * half * float(i + 1) / float(m)
-		_draw_trail_seg(Vector2(cos(a0), sin(a0)) * VIEW_RANGE,
-			Vector2(cos(a1), sin(a1)) * VIEW_RANGE, ink)
+		_draw_trail_seg(Vector2(cos(a0), sin(a0)) * _range(),
+			Vector2(cos(a1), sin(a1)) * _range(), ink)
 
 
 ## The ranger's own feet stand on the trail, so the outline would otherwise
@@ -368,8 +380,8 @@ func _draw_trail_seg(a: Vector2, b: Vector2, ink: Color) -> void:
 
 
 ## Trail points that can matter to this ranger: any cone point sits within
-## VIEW_RANGE of him, so the nearest trail point to it is within
-## VIEW_RANGE + corridor of him too. Points outside that are provably beyond the
+## _range() of him, so the nearest trail point to it is within
+## _range() + corridor of him too. Points outside that are provably beyond the
 ## corridor, so skipping them cannot change an answer.
 var _edge_lo := 0
 var _edge_hi := -1
@@ -384,7 +396,7 @@ func _refresh_edge_window() -> void:
 	if _edge_hi >= _edge_lo and _edge_at.distance_squared_to(global_position) < 64.0:
 		return
 	# 16px of slack covers the 8px of movement allowed before a refresh.
-	var reach := VIEW_RANGE + _trail_half + EDGE_STEP + 16.0
+	var reach := _range() + _trail_half + EDGE_STEP + 16.0
 	var reach2 := reach * reach
 	var lo := -1
 	var hi := -1

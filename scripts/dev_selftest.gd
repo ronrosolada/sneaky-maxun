@@ -1083,8 +1083,8 @@ func _run() -> void:
 		ParkGuard.TRAIL_FEATHER / ParkGuard.EDGE_STEP >= 4.0,
 		"fade=%.0fpx samples=%.1f" % [ParkGuard.TRAIL_FEATHER, ParkGuard.TRAIL_FEATHER / ParkGuard.EDGE_STEP])
 	_check("the cone outline is sampled finely enough to feather",
-		ParkGuard.EDGE_STEP <= 6.0 and ParkGuard.VIEW_RANGE / ParkGuard.EDGE_STEP >= 40.0,
-		"step=%.0f slices=%.0f" % [ParkGuard.EDGE_STEP, ParkGuard.VIEW_RANGE / ParkGuard.EDGE_STEP])
+		ParkGuard.EDGE_STEP <= 6.0 and ParkGuard.BASE_VIEW_RANGE / ParkGuard.EDGE_STEP >= 40.0,
+		"step=%.0f slices=%.0f" % [ParkGuard.EDGE_STEP, ParkGuard.BASE_VIEW_RANGE / ParkGuard.EDGE_STEP])
 	_check("the cone outline never sprouts from the ranger's boots",
 		ParkGuard.near_body(Vector2(10, 0), Vector2(20, 0))
 		and not ParkGuard.near_body(Vector2(120, 0), Vector2(160, 0)),
@@ -1098,7 +1098,7 @@ func _run() -> void:
 	for sgn in [-1.0, 1.0]:
 		for i in range(0, 76, 3):
 			var t := float(i) / 75.0
-			var off := Vector2(cos(0.53 * sgn), sin(0.53 * sgn)) * ParkGuard.VIEW_RANGE * t
+			var off := Vector2(cos(0.53 * sgn), sin(0.53 * sgn)) * ParkGuard.BASE_VIEW_RANGE * t
 			probes.append(guard.global_position + off)
 			probes.append(guard.global_position + off + Vector2(0, 18))
 	var windowed: Array[float] = []
@@ -1511,6 +1511,56 @@ func _run() -> void:
 	for suffix in ["", ".tmp", ".old", ".corrupt"]:
 		if test_dir.file_exists(test_path.get_file() + suffix):
 			test_dir.remove(test_path.get_file() + suffix)
+
+	# Day clock: boundaries are the contract guards, HUD and tint all share.
+	_check("day clock splits morning/day/dusk at 30% and 72%",
+		Globals.phase_for(0.0) == "morning" and Globals.phase_for(0.29) == "morning"
+		and Globals.phase_for(0.30) == "day" and Globals.phase_for(0.71) == "day"
+		and Globals.phase_for(0.72) == "dusk" and Globals.phase_for(1.0) == "dusk")
+	Globals.debug_day_time = -1.0
+	Globals.debug_freeze = false
+	Globals.reset()
+	Globals.advance_day(Globals.DAY_LENGTH * 0.31)
+	_check("day clock advances into day",
+		Globals.day_phase == "day" and is_equal_approx(Globals.day_time, 0.31),
+		"phase=%s t=%.3f" % [Globals.day_phase, Globals.day_time])
+	Globals.advance_day(Globals.DAY_LENGTH * 5.0)
+	_check("day clock clamps at dusk instead of wrapping",
+		is_equal_approx(Globals.day_time, 1.0) and Globals.day_phase == "dusk",
+		"t=%.3f phase=%s" % [Globals.day_time, Globals.day_phase])
+	# Dusk has to cost the player something, not just change a colour.
+	var ranger: Node = get_tree().get_first_node_in_group("guards")
+	if ranger != null:
+		var day_sight := ParkGuard.sight_for("day")
+		var dusk_sight := ParkGuard.sight_for("dusk")
+		Globals.day_phase = "dusk"
+		_check("dusk widens ranger sight by 18% and the live guard agrees",
+			is_equal_approx(dusk_sight, day_sight * ParkGuard.DUSK_SIGHT)
+			and is_equal_approx(ranger._range(), dusk_sight),
+			"day=%.1f dusk=%.1f live=%.1f" % [day_sight, dusk_sight, ranger._range()])
+	else:
+		_check("ranger exists for the dusk-sight check", false)
+	var noon := Globals.day_tint(0.5)
+	var dusk_col := Globals.day_tint(1.0)
+	var dawn := Globals.day_tint(0.0)
+	_check("day tint is neutral at noon, warm at dusk, cool at dawn",
+		is_equal_approx(noon.r, 1.0) and is_equal_approx(noon.g, 1.0) and is_equal_approx(noon.b, 1.0)
+		and dusk_col.r > dusk_col.b and dawn.b > dawn.r,
+		"noon=%s dusk=%s dawn=%s" % [noon, dusk_col, dawn])
+	var hud_day: Node = get_tree().get_first_node_in_group("hud")
+	if hud_day != null:
+		Globals.day_phase = "dusk"
+		hud_day._process(0.0)
+		_check("HUD names the time of day", hud_day._day_label.text == "DUSK",
+			"label=%s" % hud_day._day_label.text)
+	else:
+		_check("HUD exists for the day label check", false)
+	# A pinned clock beats delta, or captures would drift between runs.
+	Globals.debug_day_time = 0.8
+	Globals.advance_day(Globals.DAY_LENGTH)
+	_check("a pinned clock ignores delta", is_equal_approx(Globals.day_time, 0.8) and Globals.day_phase == "dusk")
+	Globals.debug_day_time = -1.0
+	Globals.reset()
 
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
