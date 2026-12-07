@@ -74,6 +74,7 @@ Reference screenshots use a brighter, more saturated green than the earlier proc
 - Acorn: amber body, dark cap, tiny highlight. Recognizable at 24 px; world sprite at 64 px.
 - Sandbox food set: sandwich, apple, cake slice, soda can, bag of chips, picnic basket. These are the first "steal food" props.
 - Each pickup has a subtle idle shimmer or bob, drawn as a separate effect in Godot, not baked into the sprite.
+- The acorn carries a warm amber pickup halo so it stays readable on bright lawn. It is additive art only: the pickup collision radius and run counters are unchanged, and the halo never reads as a hard outline.
 - No branded packaging, no real-world logos.
 
 ## 8. UI
