@@ -2,6 +2,8 @@ extends Node
 
 const SaveStore := preload("res://scripts/save_store.gd")
 const Progress := preload("res://scripts/progress.gd")
+const PlayerMeta := preload("res://scripts/player.gd")
+const BenchFront := preload("res://scripts/bench_layer.gd")
 const HubScene := preload("res://scenes/hub.tscn")
 ## The hub script, preloaded so the R0-B2 debug-boot matrix probe can call
 ## resolve_boot_zone() as a pure function without relaunching the game.
@@ -628,6 +630,51 @@ func _run() -> void:
 		prev_depth = sy
 	_check("props draw in stable foot-depth order", depth_ok,
 		"sort_y ascending; nearer props occlude farther ones")
+
+	# #4b Actor/bench depth - the review rejected sorted prop metadata as proof.
+	# The bench must leave the base canvas and repaint in the foreground pass
+	# exactly when Maxun's feet are behind its foot line, with a deterministic
+	# tie, and the pass has to live between the player and the canopy.
+	var bench_props: Array = []
+	for d in game._props:
+		if String(d["name"]) == "bench":
+			bench_props.append(d)
+	_check("two benches carry actor-depth metadata", bench_props.size() == 2,
+		"benches=%d" % bench_props.size())
+	var bench_a: Dictionary = bench_props[0]
+	var bench_y := float(bench_a["sort_y"])
+	var bench_x := (bench_a["pos"] as Vector2).x
+	var feet_off: float = PlayerMeta.FEET_OFFSET
+	_check("bench depth rule: a nearer foot line occludes a farther actor",
+		BenchFront.in_front(bench_y, bench_y - 40.0) and not BenchFront.in_front(bench_y, bench_y + 40.0),
+		"strict bench_y > foot_y")
+	_check("bench depth tie is deterministic and keeps the actor on top",
+		not BenchFront.in_front(bench_y, bench_y),
+		"equal foot lines are not foreground")
+	var bench_saved: Vector2 = game.player.global_position
+	game.player.global_position = Vector2(bench_x, bench_y - feet_off - 40.0)
+	game.sync_bench_layer()
+	_check("player behind the bench puts the bench in the foreground pass",
+		game._bench_layer.is_foreground(bench_y) and game._bench_layer.foreground_count() == 2,
+		"bench_a=%s count=%d" % [str(game._bench_layer.is_foreground(bench_y)),
+			game._bench_layer.foreground_count()])
+	game.player.global_position = Vector2(bench_x, bench_y - feet_off + 40.0)
+	game.sync_bench_layer()
+	_check("player in front of the bench leaves it in the base pass",
+		not game._bench_layer.is_foreground(bench_y) and game._bench_layer.foreground_count() == 0,
+		"count=%d" % game._bench_layer.foreground_count())
+	game.player.global_position = Vector2(bench_x, bench_y - feet_off)
+	game.sync_bench_layer()
+	_check("exact foot tie keeps the player in front of the bench",
+		not game._bench_layer.is_foreground(bench_y),
+		"count=%d (the farther bench may still be foreground)" % game._bench_layer.foreground_count())
+	_check("bench foreground layer sits between the player and the canopy",
+		game._bench_layer.z_index > game.player.z_index
+			and game._canopy != null and game._bench_layer.z_index < game._canopy.z_index,
+		"player=%d bench=%d canopy=%d" % [game.player.z_index, game._bench_layer.z_index,
+			0 if game._canopy == null else game._canopy.z_index])
+	game.player.global_position = bench_saved
+	game.sync_bench_layer()
 
 	# #1 Ground cover - the tile-aligned read came from fixed-size repetition on
 	# a 64 px grid, not from the stamp art. The scatter is now density-driven,

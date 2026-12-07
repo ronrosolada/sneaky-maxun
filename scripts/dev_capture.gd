@@ -43,11 +43,37 @@ func _ready() -> void:
 			print("CAPTURE_DRIVER note: --capture-view=%s ignored without an explicit --zone=hub; a bare capture keeps its park boot" % view)
 	var image := get_viewport().get_texture().get_image()
 	var err := image.save_png(target)
+	_print_depth_probe()
 	if err == OK:
 		print("CAPTURE_OK %s" % target)
 	else:
 		print("CAPTURE_FAIL %d %s" % [err, target])
 	get_tree().quit()
+
+
+## Dev-only depth evidence: prints where the bench layers actually landed in
+## this exact captured frame (world foot line, screen rect and foreground flag),
+## so a review can crop the PNG at the right pixels instead of guessing from
+## the camera. Inert unless --capture= is present, and it never touches state.
+func _print_depth_probe() -> void:
+	var scene := get_tree().current_scene
+	if scene == null or not ("_bench_layer" in scene):
+		return
+	scene.sync_bench_layer()
+	var player = scene.player
+	var foot: float = player.global_position.y + player.FEET_OFFSET
+	var xf := get_viewport().get_canvas_transform()
+	var rows: Array[String] = []
+	for d in scene._props:
+		if String(d["name"]) != "bench":
+			continue
+		var screen: Vector2 = xf * Vector2(d["pos"])
+		rows.append("%s pos=%s screen=(%.0f,%.0f) foot=%.1f foreground=%s" % [
+			String(d["name"]), str(d["pos"]), screen.x, screen.y, float(d["sort_y"]),
+			str(scene._bench_layer.is_foreground(float(d["sort_y"])))])
+	print("CAPTURE_DEPTH player_pos=%s player_foot=%.1f player_screen=(%.0f,%.0f) benches=[%s]" % [
+		str(player.global_position), foot,
+		(xf * player.global_position).x, (xf * player.global_position).y, "; ".join(rows)])
 
 
 ## Sends a real GUI click to the requested registry button on the live hub.

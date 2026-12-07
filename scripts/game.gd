@@ -37,6 +37,7 @@ const MOWN_ALPHA := 0.115
 const PICNIC_PATCH_POS := Vector2(1680, 1200)
 const PlayerScript := preload("res://scripts/player.gd")
 const GuardScript := preload("res://scripts/guard.gd")
+const BenchLayerScript := preload("res://scripts/bench_layer.gd")
 
 ## Where the first ranger stands; the --conecheck pose is measured from here.
 var _guard_a_mark := Vector2.ZERO
@@ -59,6 +60,7 @@ const ACORN_TOTAL := ProgressScript.PARK_ACORN_SLOT_COUNT
 
 var player
 var _canopy
+var _bench_layer
 var _ambient: Ambient
 var _sun: SunGrade
 var _canopy_y := -1.0
@@ -233,6 +235,7 @@ func _process(delta: float) -> void:
 		if absf(player.global_position.y - _canopy_y) > 0.5:
 			_canopy_y = player.global_position.y
 			_canopy.refresh(trees, bushes, player.global_position + Vector2(0, player.FEET_OFFSET))
+	sync_bench_layer()
 
 	if Globals.phase != _phase_seen:
 		_phase_seen = Globals.phase
@@ -536,6 +539,31 @@ func _spawn_player() -> void:
 	add_child(_canopy)
 	_canopy_y = player.global_position.y
 	_canopy.refresh(trees, bushes, player.global_position + Vector2(0, player.FEET_OFFSET))
+
+	# Benches repaint above Maxun when his feet are behind theirs, so a bench
+	# occludes him instead of him standing on the seat. Sits between the player
+	# (6) and the canopy (8); the shadow stays in the base pass.
+	_bench_layer = BenchLayerScript.new()
+	_bench_layer.z_index = 7
+	add_child(_bench_layer)
+	_bench_layer.set_benches(_bench_props())
+	_bench_layer.refresh(player.global_position.y + player.FEET_OFFSET)
+
+
+## Bench entries from the static prop list, shared by the base pass (which
+## keeps their shadows) and the foreground pass (which repaints their bodies).
+func _bench_props() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for d in _props:
+		if String(d["name"]) == "bench":
+			out.append(d)
+	return out
+
+
+func sync_bench_layer() -> void:
+	if _bench_layer == null or player == null:
+		return
+	_bench_layer.refresh(player.global_position.y + player.FEET_OFFSET)
 
 
 func _spawn_guards() -> void:
@@ -1231,7 +1259,13 @@ func _draw() -> void:
 
 	# Static park dressing.
 	for d in _props:
-		_draw_prop(String(d["name"]), d["pos"], Vector2(d["anchor"]), float(d["scale"]))
+		var dname := String(d["name"])
+		if dname == "bench" and _bench_layer != null and _bench_layer.is_foreground(float(d["sort_y"])):
+			# The body repaints in front of the player (BenchLayer); the contact
+			# shadow belongs to the lawn and stays in this pass.
+			_draw_prop_shadow(dname, d["pos"], d["anchor"], float(d["scale"]))
+			continue
+		_draw_prop(dname, d["pos"], Vector2(d["anchor"]), float(d["scale"]))
 
 	# Trees.
 	# One crown for every tree made the park look stamped. Variants share trunk,
@@ -1533,6 +1567,17 @@ func _draw_prop(name: String, pos: Vector2, anchor: Vector2, scale: float) -> vo
 	var tex := Art.tex("environment/%s.png" % name)
 	if tex == null:
 		return
+	_draw_prop_shadow(name, pos, anchor, scale)
+	var size := Vector2(tex.get_width(), tex.get_height()) * scale
+	draw_texture_rect(tex, Rect2(pos - anchor * scale, size), false)
+
+
+## The contact/ground half of a prop, split out from its body so a bench that
+## repaints above the player (BenchLayer) can keep its shadow on the lawn.
+func _draw_prop_shadow(name: String, pos: Vector2, anchor: Vector2, scale: float) -> void:
+	var tex := Art.tex("environment/%s.png" % name)
+	if tex == null:
+		return
 	var shadow := Art.tex("characters/contact_shadow.png")
 	if shadow:
 		var sw := tex.get_width() * scale * 0.72
@@ -1540,5 +1585,3 @@ func _draw_prop(name: String, pos: Vector2, anchor: Vector2, scale: float) -> vo
 		# _draw_shadow already lays the texture down `passes` times over the core;
 		# a third pass here read as a dark halo around every prop.
 		_draw_shadow(shadow, pos + prop_shadow_offset(name, anchor, scale), sw, sh, 2, name in ["picnic_table", "bench"])
-	var size := Vector2(tex.get_width(), tex.get_height()) * scale
-	draw_texture_rect(tex, Rect2(pos - anchor * scale, size), false)

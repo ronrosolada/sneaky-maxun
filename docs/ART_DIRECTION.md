@@ -90,7 +90,7 @@ Reference screenshots use a brighter, more saturated green than the earlier proc
 
 ### Detection meter (V2)
 
-The centre detection meter is a capsule: a 26 px eye icon, a 260×14 px fill bar on a dark high-contrast track, and an explicit state word (WARY / SEEN / SPOTTED) that carries the meaning without relying on colour. The state word sits at least 8 px below the capsule and never overlaps another HUD widget at either capture size.
+The centre detection meter is a capsule: a 26 px eye icon, a 260×14 px fill bar on a dark high-contrast track, and an explicit state word (WARY / SEEN / SPOTTED) that carries the meaning without relying on colour. The state word lives inside the capsule, left of the fill bar, so the meter itself never depends on colour alone. The separate status line (ESCAPE! and the parked-ranger note) sits at least 8 px below the capsule and never overlaps another HUD widget at either capture size.
 
 ### HUD panels and bottom hint (V2b)
 
@@ -102,6 +102,10 @@ the display safe inset like the clock, timer and day cluster, so a notch never c
 The detection meter's cream card is aligned to the same opacity and ink edge. The
 standalone rock dressing sits clear of the joystick's default-capture halo. No new fonts
 or dependencies; readability is proven at a 50% linear (phone-scale) preview.
+
+### Actor/bench depth (V2b)
+
+Park props draw on one canvas, so a bench used to sit below Maxun no matter where his feet were. Benches now repaint in a dedicated foreground pass (`scripts/bench_layer.gd`, z 7) while his feet are behind the bench's foot line, and return to the base pass when he stands in front. The rule is strict: bench foot Y > player foot Y puts the bench in front; an exact tie keeps the player on top, so runs always agree. The contact shadow never joins the foreground pass - it stays on the lawn in the base pass. The pass sits between the player (6) and the canopy (8), so tree layering is untouched, and the ranger stays above props by design so his cone and stance cue remain legible.
 
 ### Illustrated trailhead (V1)
 
