@@ -1401,19 +1401,25 @@ func _run() -> void:
 	# joystick's default-capture zone. The joystick sits at screen (150, H-150);
 	# with the camera bottom-clamped at spawn that is world (230, 1350) at both
 	# 1280x720 and 1280x854. Decorative art only - the rock carries no collider.
+	# NOTE: bed scatter shares the rock_01 name and sorts earlier (smaller
+	# sort_y), so first-match would probe a bed rock instead of the standalone
+	# dressing. Check EVERY rock_01 against the halo; the moved standalone is
+	# the only one anywhere near the anchor, so a regression there goes red.
 	var v2b_joy_world := Vector2(230.0, 1350.0)
 	var v2b_rock_found := false
-	var v2b_rock_clear := false
+	var v2b_rock_clear := true
 	var v2b_rock_detail := "rock_01 not found in _props"
 	for v2b_prop in game_node._props:
 		if v2b_prop.get("name") == "rock_01":
 			v2b_rock_found = true
 			var v2b_dist: float = (v2b_prop["pos"] as Vector2).distance_to(v2b_joy_world)
 			# touch hit radius 112 + rock art half-width 32 + 16 px of breathing room
-			v2b_rock_clear = v2b_dist >= 160.0
-			v2b_rock_detail = "rock_01 at %s is %.0f px from the joystick anchor (need >=160)" % [str(v2b_prop["pos"]), v2b_dist]
-			break
-	_check("rock_01 dressing stays clear of the touch joystick at spawn", v2b_rock_clear, v2b_rock_detail)
+			if v2b_dist < 160.0:
+				v2b_rock_clear = false
+				v2b_rock_detail = "rock_01 at %s is %.0f px from the joystick anchor (need >=160)" % [str(v2b_prop["pos"]), v2b_dist]
+	if v2b_rock_found and v2b_rock_clear:
+		v2b_rock_detail = "every rock_01 dressing clears the joystick halo"
+	_check("rock_01 dressing stays clear of the touch joystick at spawn", v2b_rock_found and v2b_rock_clear, v2b_rock_detail)
 	var tree_contact: Vector3 = game_node.tree_shadow_geometry(0.5)
 	var measured_roots: float = game_node._art_base_width("environment/tree_large.png")
 	_check("tree root spread is measured from art", measured_roots >= 30.0 and measured_roots <= 90.0)
