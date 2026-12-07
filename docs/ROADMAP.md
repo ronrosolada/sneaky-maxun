@@ -24,7 +24,7 @@ must keep the suite green plus its own gate before the next opens.
   (hub is the boot scene, PLAY routes through `Globals.request_zone`, save-before-route,
   BACK TO HUB on its own CanvasLayer, synchronous in-flight guard, resume proven in a second
   process; 293 checks, zero script errors)
-- Journal + badge registry UI shells
+- Journal + badge registry UI shells — **done** (R0-E: hub Journal / Badge-Registry display shells over the Progress read models with locked-badge masking; six-shot capture matrix + OCR verified at 1280x720 and 1280x854; shell-only — no journal/badge content systems, no overall R0 gate claimed)
 - Gate: suite ≥ 250 checks; kill mid-write leaves a loadable profile; two zones load from data
 
 ### R1 — Park and campground (chapter 1: save the campground)

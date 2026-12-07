@@ -27,6 +27,16 @@ var _players := {}
 var _last_played := {}
 
 
+func _ready() -> void:
+	# Test lifecycle: when the owning scene leaves the tree (scene swap,
+	# reload), stop every live cue before the players are freed. A playback
+	# freed mid-play leaks an AudioStreamPlaybackWAV - and the stream resource
+	# it references - which the engine reports at exit. This also covers cues
+	# that fire in the frames between a swap request and the actual free, a
+	# window no explicit stop from the test can reach.
+	tree_exiting.connect(stop_all)
+
+
 ## Returns true when the cue actually started, false when it was suppressed or
 ## unknown. Callers may ignore it; tests use it to prove the difference.
 func play(cue: String, pitch := 1.0, volume_db := -4.0) -> bool:

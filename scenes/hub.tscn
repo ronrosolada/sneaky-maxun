@@ -41,23 +41,24 @@ mouse_filter = 2
 texture = SubResource("GradientTexture_shade")
 expand_mode = 1
 
-[node name="Content" type="CenterContainer" parent="."]
+[node name="Center" type="CenterContainer" parent="."]
+unique_name_in_owner = true
 anchor_left = 0.515
 anchor_right = 0.985
 anchor_bottom = 1.0
 mouse_filter = 2
 
-[node name="Column" type="VBoxContainer" parent="Content"]
+[node name="Column" type="VBoxContainer" parent="Center"]
 mouse_filter = 2
 theme_override_constants/separation = 22
 
-[node name="Title" type="Label" parent="Content/Column"]
+[node name="Title" type="Label" parent="Center/Column"]
 unique_name_in_owner = true
 visible = false
 mouse_filter = 2
 text = "SNEAKY MAXUN"
 
-[node name="TitleArt" type="TextureRect" parent="Content/Column"]
+[node name="TitleArt" type="TextureRect" parent="Center/Column"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(508, 250)
 mouse_filter = 2
@@ -65,27 +66,41 @@ accessibility_name = "SNEAKY MAXUN"
 expand_mode = 1
 stretch_mode = 5
 
-[node name="PlayButton" type="Button" parent="Content/Column"]
+[node name="PlayButton" type="Button" parent="Center/Column"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(480, 122)
 size_flags_horizontal = 4
 text = "PLAY"
 
-[node name="StatsPlate" type="PanelContainer" parent="Content/Column"]
+[node name="SecondaryRow" type="HBoxContainer" parent="Center/Column"]
+alignment = 1
+theme_override_constants/separation = 24
+
+[node name="JournalButton" type="Button" parent="Center/Column/SecondaryRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 64)
+text = "JOURNAL"
+
+[node name="BadgeRegistryButton" type="Button" parent="Center/Column/SecondaryRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 64)
+text = "BADGES"
+
+[node name="StatsPlate" type="PanelContainer" parent="Center/Column"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(416, 0)
 size_flags_horizontal = 4
 mouse_filter = 2
 
-[node name="Stats" type="VBoxContainer" parent="Content/Column/StatsPlate"]
+[node name="Stats" type="VBoxContainer" parent="Center/Column/StatsPlate"]
 mouse_filter = 2
 theme_override_constants/separation = 8
 
-[node name="TimeRow" type="HBoxContainer" parent="Content/Column/StatsPlate/Stats"]
+[node name="TimeRow" type="HBoxContainer" parent="Center/Column/StatsPlate/Stats"]
 mouse_filter = 2
 theme_override_constants/separation = 15
 
-[node name="ClockIcon" type="TextureRect" parent="Content/Column/StatsPlate/Stats/TimeRow"]
+[node name="ClockIcon" type="TextureRect" parent="Center/Column/StatsPlate/Stats/TimeRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(38, 38)
 size_flags_vertical = 4
@@ -93,15 +108,15 @@ mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="BestTime" type="Label" parent="Content/Column/StatsPlate/Stats/TimeRow"]
+[node name="BestTime" type="Label" parent="Center/Column/StatsPlate/Stats/TimeRow"]
 unique_name_in_owner = true
 mouse_filter = 2
 
-[node name="AcornRow" type="HBoxContainer" parent="Content/Column/StatsPlate/Stats"]
+[node name="AcornRow" type="HBoxContainer" parent="Center/Column/StatsPlate/Stats"]
 mouse_filter = 2
 theme_override_constants/separation = 15
 
-[node name="AcornIcon" type="TextureRect" parent="Content/Column/StatsPlate/Stats/AcornRow"]
+[node name="AcornIcon" type="TextureRect" parent="Center/Column/StatsPlate/Stats/AcornRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(38, 38)
 size_flags_vertical = 4
@@ -109,15 +124,15 @@ mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="TotalAcorns" type="Label" parent="Content/Column/StatsPlate/Stats/AcornRow"]
+[node name="TotalAcorns" type="Label" parent="Center/Column/StatsPlate/Stats/AcornRow"]
 unique_name_in_owner = true
 mouse_filter = 2
 
-[node name="BadgeRow" type="HBoxContainer" parent="Content/Column/StatsPlate/Stats"]
+[node name="BadgeRow" type="HBoxContainer" parent="Center/Column/StatsPlate/Stats"]
 mouse_filter = 2
 theme_override_constants/separation = 15
 
-[node name="BadgeIcon" type="TextureRect" parent="Content/Column/StatsPlate/Stats/BadgeRow"]
+[node name="BadgeIcon" type="TextureRect" parent="Center/Column/StatsPlate/Stats/BadgeRow"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(38, 38)
 size_flags_vertical = 4
@@ -125,6 +140,54 @@ mouse_filter = 2
 expand_mode = 1
 stretch_mode = 5
 
-[node name="Badges" type="Label" parent="Content/Column/StatsPlate/Stats/BadgeRow"]
+[node name="Badges" type="Label" parent="Center/Column/StatsPlate/Stats/BadgeRow"]
 unique_name_in_owner = true
 mouse_filter = 2
+
+[node name="RegistryPanel" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PanelBg" type="ColorRect" parent="RegistryPanel"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 0
+color = Color(0.06, 0.09, 0.07, 1)
+
+[node name="PanelBox" type="VBoxContainer" parent="RegistryPanel"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+offset_left = 48.0
+offset_top = 32.0
+offset_right = -48.0
+offset_bottom = -32.0
+theme_override_constants/separation = 18
+
+[node name="RegistryTitle" type="Label" parent="RegistryPanel/PanelBox"]
+unique_name_in_owner = true
+text = "JOURNAL"
+
+[node name="RegistryCount" type="Label" parent="RegistryPanel/PanelBox"]
+unique_name_in_owner = true
+text = "0 / 0"
+
+[node name="RowList" type="VBoxContainer" parent="RegistryPanel/PanelBox"]
+unique_name_in_owner = true
+size_flags_vertical = 3
+size_flags_horizontal = 3
+
+[node name="RegistryBackButton" type="Button" parent="RegistryPanel/PanelBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(320, 64)
+text = "BACK TO HUB"

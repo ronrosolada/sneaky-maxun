@@ -15,6 +15,27 @@ const BADGE_NAMES := {
 	"five_escapes": "Five escapes",
 }
 
+## The park spawns exactly this many acorn slots (0 .. COUNT-1). Progress owns
+## the count: Game's ACORN_TOTAL and the Globals default alias it, so there is
+## one number for the whole collection instead of literals that can drift.
+const PARK_ACORN_SLOT_COUNT := 6
+
+
+## The journal id record_pickup writes for a slot, and the only format the read
+## side recognises: one helper owns both sides so writer and projection cannot
+## drift apart.
+static func journal_id(slot: int) -> String:
+	return "acorn:%d" % slot
+
+
+## The canonical slot ids the park spawns, in numerical order - the journal's
+## row set, straight from the named count.
+static func park_slot_ids() -> Array:
+	var slots: Array = []
+	for slot in PARK_ACORN_SLOT_COUNT:
+		slots.append(slot)
+	return slots
+
 
 ## Records one pickup and returns the ids of badges earned by it.
 static func record_pickup(profile: Dictionary, slot: int) -> Array:
@@ -65,6 +86,49 @@ static func lifetime_acorns(profile: Dictionary) -> int:
 	if counters is Dictionary:
 		return int((counters as Dictionary).get("acorns", 0))
 	return 0
+
+
+## The journal projection: one row per known slot in numerical order. A row is
+## discovered when the profile's journal holds its canonical id; the label is
+## 1-based for discovered slots and generic otherwise. The read side filters
+## everything that is not a canonical id (unknown, out of range, wrong type),
+## counts duplicates once, and never mutates the profile. Pure, fresh per call:
+## the hub screens read this, never the raw save.
+static func journal_view(profile: Dictionary) -> Dictionary:
+	var owned: Variant = profile.get("journal", [])
+	var entries: Array = owned if owned is Array else []
+	var rows: Array = []
+	var completed := 0
+	for slot in park_slot_ids():
+		var found: bool = entries.has(journal_id(slot))
+		if found:
+			completed += 1
+		var label := "Undiscovered acorn"
+		if found:
+			label = "Acorn %d" % (slot + 1)
+		rows.append({"label": label, "completed": found})
+	return {"completed": completed, "total": PARK_ACORN_SLOT_COUNT, "rows": rows}
+
+
+## The badge projection: one row per declared badge in BADGE_NAMES order. An
+## earned row carries its name from the constant; a locked row carries only the
+## generic label - no real name and no id ever reaches the view. Unknown ids add
+## no row and no count, duplicates count once, and wrong-type or missing lists
+## degrade to an all-locked shelf. Pure, fresh per call.
+static func badge_view(profile: Dictionary) -> Dictionary:
+	var owned: Variant = profile.get("badges", [])
+	var entries: Array = owned if owned is Array else []
+	var rows: Array = []
+	var completed := 0
+	for badge_id in BADGE_NAMES:
+		var found: bool = entries.has(badge_id)
+		if found:
+			completed += 1
+		var label := "Locked badge"
+		if found:
+			label = str(BADGE_NAMES[badge_id])
+		rows.append({"label": label, "completed": found})
+	return {"completed": completed, "total": BADGE_NAMES.size(), "rows": rows}
 
 
 static func _award(profile: Dictionary, id: String, fresh: Array) -> void:

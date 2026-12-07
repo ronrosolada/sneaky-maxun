@@ -37,6 +37,10 @@ const PARK_BOOT_PREFIXES := ["--capture=", "--phase=", "--daytime=", "--alert=",
 const ZONE_ARG_PREFIX := "--zone="
 
 var _font: SystemFont
+## The secondary button that opened the registry panel, so BACK TO HUB can
+## return focus to it. The panel is a view switch on the hub itself: no zone,
+## no save, no pause - just a different full-rect child made visible.
+var _registry_invoker: Button
 
 
 func _ready() -> void:
@@ -54,9 +58,114 @@ func _ready() -> void:
 	%AcornIcon.texture = Art.tex("ui/icon_acorn.png")
 	%BadgeIcon.texture = Art.tex("ui/icon_badge.png")
 	_style()
+	_style_registry()
 	%PlayButton.pressed.connect(_on_play_pressed)
+	%JournalButton.pressed.connect(_on_journal_pressed)
+	%BadgeRegistryButton.pressed.connect(_on_badges_pressed)
+	%RegistryBackButton.pressed.connect(_on_back_pressed)
 	play_requested.connect(_on_play_requested)
 	refresh_totals()
+
+
+## The registry screen is a view switch on the hub, not a navigation: it hides
+## the hub column and shows one reusable full-rect panel, rebuilt from the live
+## profile every time it opens. No zone request, no save, no pause, and no park
+## entry point - the hub node itself stays the current scene throughout, and the
+## hidden column's controls drop out of focus and input with it.
+func _open_registry(view: String) -> void:
+	var panel := %RegistryPanel
+	var row_list := %RowList
+	# Deterministic rebuild: free old rows now so a reopen never shows stale ones.
+	for child in row_list.get_children():
+		row_list.remove_child(child)
+		child.free()
+	var projection: Dictionary = {}
+	var suffix := "DISCOVERED"
+	if view == "badges":
+		projection = Progress.badge_view(Globals.profile)
+		%RegistryTitle.text = "BADGE REGISTRY"
+		suffix = "EARNED"
+	else:
+		projection = Progress.journal_view(Globals.profile)
+		%RegistryTitle.text = "JOURNAL"
+	%RegistryCount.text = "%d / %d %s" % [
+		int(projection.get("completed", 0)), int(projection.get("total", 0)), suffix]
+	for row in projection.get("rows", []):
+		var done := bool(row.get("completed", false))
+		var lbl := Label.new()
+		# The label text carries the state (real name vs locked placeholder);
+		# the tint only reinforces it, so meaning never rests on colour alone.
+		lbl.text = str(row.get("label", ""))
+		if _font != null:
+			lbl.add_theme_font_override("font", _font)
+		lbl.add_theme_font_size_override("font_size", 26)
+		lbl.add_theme_color_override("font_color",
+			Color(0.95, 0.90, 0.72) if done else Color(0.55, 0.58, 0.55))
+		row_list.add_child(lbl)
+	%Center.visible = false
+	panel.visible = true
+	%RegistryBackButton.grab_focus()
+
+
+func _close_registry() -> void:
+	%RegistryPanel.visible = false
+	%Center.visible = true
+	if _registry_invoker != null and is_instance_valid(_registry_invoker):
+		_registry_invoker.grab_focus()
+
+
+func _on_journal_pressed() -> void:
+	_registry_invoker = %JournalButton
+	_open_registry("journal")
+
+
+func _on_badges_pressed() -> void:
+	_registry_invoker = %BadgeRegistryButton
+	_open_registry("badges")
+
+
+func _on_back_pressed() -> void:
+	_close_registry()
+
+
+## Procedural paint for the registry screen: the same dark field and cream
+## lettering as the hub, with the secondary slabs kept deliberately quieter
+## than the gold PLAY so the primary action still wins the eye.
+func _style_registry() -> void:
+	var ink := Color(0.96, 0.94, 0.86)
+	var dim := Color(0.80, 0.84, 0.76)
+	var slab := StyleBoxFlat.new()
+	slab.bg_color = Color(0.16, 0.20, 0.16)
+	slab.border_color = Color(0.42, 0.46, 0.40)
+	slab.set_border_width_all(3)
+	slab.set_corner_radius_all(14)
+	slab.content_margin_left = 28.0
+	slab.content_margin_right = 28.0
+	slab.content_margin_top = 14.0
+	slab.content_margin_bottom = 14.0
+	var slab_hover := slab.duplicate()
+	slab_hover.bg_color = Color(0.22, 0.27, 0.22)
+	var slab_pressed := slab.duplicate()
+	slab_pressed.bg_color = Color(0.12, 0.15, 0.12)
+	for btn in [%JournalButton, %BadgeRegistryButton, %RegistryBackButton]:
+		var b := btn as Button
+		b.add_theme_font_override("font", _font)
+		b.add_theme_font_size_override("font_size", 30)
+		b.add_theme_color_override("font_color", ink)
+		b.add_theme_color_override("font_hover_color", ink)
+		b.add_theme_color_override("font_pressed_color", ink)
+		b.add_theme_color_override("font_focus_color", ink)
+		b.add_theme_stylebox_override("normal", slab)
+		b.add_theme_stylebox_override("hover", slab_hover)
+		b.add_theme_stylebox_override("pressed", slab_pressed)
+	var title := %RegistryTitle as Label
+	title.add_theme_font_override("font", _font)
+	title.add_theme_font_size_override("font_size", 52)
+	title.add_theme_color_override("font_color", ink)
+	var count := %RegistryCount as Label
+	count.add_theme_font_override("font", _font)
+	count.add_theme_font_size_override("font_size", 30)
+	count.add_theme_color_override("font_color", dim)
 
 
 ## The debug boot matrix (R0-B2), resolved from a bare argument list so the
