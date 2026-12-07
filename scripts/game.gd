@@ -48,11 +48,14 @@ const HudScript := preload("res://scripts/hud.gd")
 const TouchScript := preload("res://scripts/touch_controls.gd")
 const TitleScript := preload("res://scripts/title_screen.gd")
 const CanopyScript := preload("res://scripts/canopy.gd")
+const ProgressScript := preload("res://scripts/progress.gd")
 
 const WORLD := Rect2(0, 0, 2200, 1500)
 const SPAWN := Vector2(720, 1160)
 const GATE_POS := Vector2(2070, 240)
-const ACORN_TOTAL := 6
+## Aliased, not restated: Progress owns the park's slot count so the journal,
+## the spawn loop and the HUD can never disagree about how many acorns exist.
+const ACORN_TOTAL := ProgressScript.PARK_ACORN_SLOT_COUNT
 
 var player
 var _canopy

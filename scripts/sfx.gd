@@ -58,3 +58,15 @@ func reset() -> void:
 func is_playing(cue: String) -> bool:
 	var player: AudioStreamPlayer = _players.get(cue)
 	return player != null and player.playing
+
+
+## Test lifecycle support: stop every live cue at once. The headless suite
+## calls this before a scene swap destroys the owner, so a cue that is still
+## playing is never freed underneath the audio server - that race leaked an
+## AudioStreamPlaybackWAV (and its alert.wav resource) at exit. Gameplay
+## semantics are untouched: play, reset and is_playing behave exactly as before.
+func stop_all() -> void:
+	for cue in _players:
+		var player: AudioStreamPlayer = _players.get(cue)
+		if player != null and player.playing:
+			player.stop()

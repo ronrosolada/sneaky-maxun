@@ -14,7 +14,9 @@ var touch_interact := false
 # Run state.
 var alert := 0.0          # 0..1 detection meter
 var acorns := 0
-var acorns_total := 6
+## Aliased to Progress's named slot count: the default must equal what the park
+## actually spawns, and Progress owns that number.
+var acorns_total := Progress.PARK_ACORN_SLOT_COUNT
 var phase := "collect"    # collect | escape | caught | won
 var hidden := false
 var sneaking := false

@@ -422,6 +422,13 @@ func _run() -> void:
 
 	var player = get_tree().get_first_node_in_group("player")
 	_check("player spawned", player != null)
+	# R0-E1: capture the ids the park actually spawned, straight off the live
+	# acorn nodes before any pickup can collect them. The journal probe later
+	# compares these against the projection instead of any source text.
+	var spawned_slot_ids: Array = []
+	for acorn in get_tree().get_nodes_in_group("acorns"):
+		if acorn.has_meta("slot"):
+			spawned_slot_ids.append(int(acorn.get_meta("slot")))
 	# Presence, not behaviour: the headless display server accepts the call and
 	# still reports the screen as not kept on, so this can only be proven on a
 	# device. The pin guards against the line being dropped in a refactor.
@@ -606,6 +613,10 @@ func _run() -> void:
 	# The walk picked acorns up on the way past, so the rest of the suite starts
 	# from a freshly loaded park. This also proves the scene boots twice.
 	game.reset_run_state()
+	# R0-E1: the reload destroys this park while the walk may have left the
+	# escape, caught or alert cues still playing; stop them first so no
+	# playback is freed underneath the audio server (the shutdown leak).
+	game._sfx.stop_all()
 	get_tree().reload_current_scene()
 	for i in 4:
 		await get_tree().process_frame
@@ -1758,6 +1769,12 @@ func _run() -> void:
 	_check("a fast second pickup restarts but an alert does not buzz",
 		first_pickup and second_pickup and first_alert and not second_alert,
 		"pickup=%s/%s alert=%s/%s" % [first_pickup, second_pickup, first_alert, second_alert])
+	# R0-E1 teardown: the suite's own cues must not linger. Stop every live
+	# playback and let the audio server settle before anything else runs, so no
+	# stream is ever freed underneath the mixer later in the run.
+	game._sfx.stop_all()
+	await get_tree().process_frame
+	await get_tree().process_frame
 	# An open gate must look open: same sprite in both states was the bug.
 	var shut_img: Image = Art.tex(game.gate_texture_path(false)).get_image()
 	var open_img: Image = Art.tex(game.gate_texture_path(true)).get_image()
@@ -1996,6 +2013,199 @@ func _run() -> void:
 		Progress.lifetime_acorns(back) == 2 and not back["counters"].has("junk")
 		and back["badges"].has("first_pickup") and all_strings,
 		"counters=%s badges=%s" % [str(back["counters"]), str(back["badges"])])
+	# R0-E1: the hub screens must read Progress's projections, never the raw
+	# save. The probes address Progress through a Script-typed handle: a
+	# const-preloaded class only accepts its static functions at parse time,
+	# while the handle keeps the presence-guarded .call() probes parseable
+	# whether or not the read model exists yet - RED is a failed assertion,
+	# never a parse error.
+	var progress_api: Script = Progress
+	var has_journal_view := progress_api.has_method("journal_view")
+	var has_badge_view := progress_api.has_method("badge_view")
+	var progress_consts: Dictionary = progress_api.get_script_constant_map()
+	var has_slot_count := progress_consts.has("PARK_ACORN_SLOT_COUNT")
+	_check("Progress exposes the journal and badge projections and the slot count",
+		has_journal_view and has_badge_view and has_slot_count,
+		"journal_view=%s badge_view=%s slot_count=%s" % [has_journal_view, has_badge_view, has_slot_count])
+	if has_journal_view and has_badge_view and has_slot_count:
+		var slot_count: int = int(progress_consts["PARK_ACORN_SLOT_COUNT"])
+		var badge_total: int = int(progress_api.call("badge_view", SaveStore.blank()).get("total", -1))
+		# Canonical agreement: the ids the park actually spawned - captured off
+		# the live acorn nodes before any pickup could collect them - are
+		# exactly the slots the projection declares, and every one of them
+		# round-trips through record_pickup into its own numbered row.
+		var spawned_sorted: Array = spawned_slot_ids.duplicate()
+		spawned_sorted.sort()
+		var want_slots: Array = []
+		for slot in slot_count:
+			want_slots.append(slot)
+		var round_trip := true
+		var round_profile: Dictionary = SaveStore.blank()
+		for slot in spawned_sorted:
+			Progress.record_pickup(round_profile, slot)
+			var each_view: Dictionary = progress_api.call("journal_view", round_profile)
+			if int(each_view.get("total", -1)) != slot_count:
+				round_trip = false
+			var each_rows: Array = each_view.get("rows", [])
+			if each_rows.size() != slot_count:
+				round_trip = false
+			elif not bool(each_rows[slot].get("completed", false)):
+				round_trip = false
+		_check("the park's spawned slot ids are exactly the projection's slots",
+			spawned_sorted == want_slots
+			and round_trip
+			and int(progress_api.call("journal_view", round_profile).get("completed", -1)) == slot_count,
+			"spawned=%s want=%s" % [str(spawned_slot_ids), str(want_slots)])
+		# Blank profile: every row undiscovered, nothing counted.
+		var blank_view: Dictionary = progress_api.call("journal_view", SaveStore.blank())
+		var blank_rows_ok := true
+		for row in blank_view.get("rows", []):
+			if not (row is Dictionary) or row.get("label") != "Undiscovered acorn" \
+					or bool(row.get("completed", true)):
+				blank_rows_ok = false
+		_check("an empty journal projects every slot as undiscovered",
+			int(blank_view.get("total", -1)) == slot_count
+			and int(blank_view.get("completed", -1)) == 0
+			and blank_view.get("rows", []).size() == slot_count
+			and blank_rows_ok,
+			"view=%s" % str(blank_view))
+		# Discovered rows carry 1-based names in numerical slot order, and a
+		# duplicate entry counts once.
+		var mixed_profile: Dictionary = SaveStore.blank()
+		mixed_profile["journal"] = ["acorn:5", "acorn:2", "acorn:0", "acorn:2"]
+		var mixed_view: Dictionary = progress_api.call("journal_view", mixed_profile)
+		var mixed_rows: Array = mixed_view.get("rows", [])
+		_check("the journal labels discovered slots 1-based in numerical order",
+			mixed_rows.size() == slot_count
+			and mixed_rows[0].get("label") == "Acorn 1" and bool(mixed_rows[0].get("completed", false))
+			and mixed_rows[1].get("label") == "Undiscovered acorn" and not bool(mixed_rows[1].get("completed", true))
+			and mixed_rows[2].get("label") == "Acorn 3" and bool(mixed_rows[2].get("completed", false))
+			and mixed_rows[5].get("label") == "Acorn 6" and bool(mixed_rows[5].get("completed", false))
+			and int(mixed_view.get("completed", -1)) == 3,
+			"view=%s" % str(mixed_view))
+		# Unknown, out-of-range and junk ids never add a row or a count: the
+		# read side filters, the writer's acceptance is untouched.
+		var junk_profile: Dictionary = SaveStore.blank()
+		junk_profile["journal"] = ["acorn:%d" % slot_count, "acorn:99", "acorn:-1",
+			"acorn:abc", "acorn:", "junk", 42]
+		var junk_view: Dictionary = progress_api.call("journal_view", junk_profile)
+		_check("unknown, out-of-range and junk journal ids are ignored on read",
+			int(junk_view.get("total", -1)) == slot_count
+			and int(junk_view.get("completed", -1)) == 0
+			and junk_view.get("rows", []).size() == slot_count,
+			"view=%s" % str(junk_view))
+		# The writer is not narrowed: any slot >= 0 still journals and counts.
+		var wide_profile: Dictionary = SaveStore.blank()
+		Progress.record_pickup(wide_profile, 99)
+		var wide_view: Dictionary = progress_api.call("journal_view", wide_profile)
+		_check("a wide slot still journals and counts but never matches a row",
+			wide_profile["journal"].has("acorn:99")
+			and Progress.lifetime_acorns(wide_profile) == 1
+			and int(wide_view.get("completed", -1)) == 0
+			and wide_view.get("rows", []).size() == slot_count,
+			"journal=%s view=%s" % [str(wide_profile["journal"]), str(wide_view)])
+		# Wrong-type or missing lists degrade to safely-empty views.
+		var wrong_profile: Dictionary = SaveStore.blank()
+		wrong_profile["journal"] = "not-an-array"
+		var wrong_view: Dictionary = progress_api.call("journal_view", wrong_profile)
+		var no_journal_profile: Dictionary = SaveStore.blank()
+		no_journal_profile.erase("journal")
+		var no_journal_view: Dictionary = progress_api.call("journal_view", no_journal_profile)
+		var degrade_ok := true
+		for degrade_view in [wrong_view, no_journal_view]:
+			if int(degrade_view.get("total", -1)) != slot_count \
+					or int(degrade_view.get("completed", -1)) != 0:
+				degrade_ok = false
+			for row in degrade_view.get("rows", []):
+				if row.get("label") != "Undiscovered acorn" or bool(row.get("completed", true)):
+					degrade_ok = false
+		_check("a wrong-type or missing journal degrades to undiscovered rows",
+			degrade_ok, "wrong=%s none=%s" % [str(wrong_view), str(no_journal_view)])
+		# Projections are pure and isolated: the profile is never mutated and
+		# every call hands back fresh, independently mutable results.
+		var iso_profile: Dictionary = SaveStore.blank()
+		iso_profile["journal"] = ["acorn:1"]
+		iso_profile["badges"] = ["first_pickup"]
+		var iso_before: Dictionary = iso_profile.duplicate(true)
+		var iso_j1: Dictionary = progress_api.call("journal_view", iso_profile)
+		var iso_j2: Dictionary = progress_api.call("journal_view", iso_profile)
+		var iso_b1: Dictionary = progress_api.call("badge_view", iso_profile)
+		var iso_b2: Dictionary = progress_api.call("badge_view", iso_profile)
+		var iso_j1_rows: Array = iso_j1.get("rows", [])
+		var iso_b1_rows: Array = iso_b1.get("rows", [])
+		iso_j1_rows.clear()
+		iso_b1_rows[0]["completed"] = false
+		var iso_j2_rows: Array = iso_j2.get("rows", [])
+		var iso_b2_rows: Array = iso_b2.get("rows", [])
+		_check("projections never mutate the profile and hand back fresh results",
+			iso_profile == iso_before
+			and iso_j2_rows.size() == slot_count
+			and iso_j2_rows[0].get("label") == "Undiscovered acorn"
+			and iso_j2_rows[1].get("label") == "Acorn 2"
+			and iso_b2_rows.size() == badge_total
+			and bool(iso_b2_rows[0].get("completed", false)),
+			"profile=%s j2=%s b2=%s" % [str(iso_profile), str(iso_j2), str(iso_b2)])
+		# Badge shelf: declaration order, earned names only for earned badges.
+		var locked_view: Dictionary = progress_api.call("badge_view", SaveStore.blank())
+		var locked_ok := int(locked_view.get("completed", -1)) == 0
+		for row in locked_view.get("rows", []):
+			if row.get("label") != "Locked badge" or bool(row.get("completed", true)):
+				locked_ok = false
+		_check("an empty badge shelf projects every badge as locked",
+			locked_view.get("rows", []).size() == badge_total and locked_ok,
+			"view=%s" % str(locked_view))
+		var earned_profile: Dictionary = SaveStore.blank()
+		earned_profile["badges"] = ["escape_artist", "first_pickup", "first_pickup"]
+		var earned_view: Dictionary = progress_api.call("badge_view", earned_profile)
+		var earned_rows: Array = earned_view.get("rows", [])
+		_check("the badge shelf keeps declaration order and counts a duplicate once",
+			earned_rows.size() == badge_total
+			and earned_rows[0].get("label") == "First acorn" and bool(earned_rows[0].get("completed", false))
+			and earned_rows[1].get("label") == "Locked badge" and not bool(earned_rows[1].get("completed", true))
+			and earned_rows[2].get("label") == "Escaped the park" and bool(earned_rows[2].get("completed", true))
+			and earned_rows[3].get("label") == "Locked badge"
+			and earned_rows[4].get("label") == "Locked badge"
+			and int(earned_view.get("completed", -1)) == 2,
+			"view=%s" % str(earned_view))
+		# Nonleakage: a locked row carries neither the real name nor the id.
+		var badge_names_map: Dictionary = progress_consts.get("BADGE_NAMES", {})
+		var leak_found := false
+		for row in earned_view.get("rows", []):
+			if bool(row.get("completed", false)):
+				continue
+			var row_label := row.get("label") as String
+			if row_label != "Locked badge":
+				leak_found = true
+			for badge_id in badge_names_map:
+				if row_label.contains(str(badge_names_map[badge_id])) or row_label.contains(str(badge_id)):
+					leak_found = true
+		_check("a locked badge row leaks neither its name nor its id", not leak_found,
+			"view=%s" % str(earned_view))
+		# An unknown badge id adds no row and no count.
+		var mystery_profile: Dictionary = SaveStore.blank()
+		mystery_profile["badges"] = ["first_pickup", "mystery_badge", "full_basket"]
+		var mystery_view: Dictionary = progress_api.call("badge_view", mystery_profile)
+		_check("an unknown badge id adds no row and no count",
+			mystery_view.get("rows", []).size() == badge_total
+			and int(mystery_view.get("completed", -1)) == 2,
+			"view=%s" % str(mystery_view))
+		# Wrong-type or missing badge lists degrade to an all-locked shelf.
+		var bad_profile: Dictionary = SaveStore.blank()
+		bad_profile["badges"] = 5
+		var bad_view: Dictionary = progress_api.call("badge_view", bad_profile)
+		var no_badges_profile: Dictionary = SaveStore.blank()
+		no_badges_profile.erase("badges")
+		var no_badges_view: Dictionary = progress_api.call("badge_view", no_badges_profile)
+		var shelf_degrade_ok := true
+		for shelf_view in [bad_view, no_badges_view]:
+			if int(shelf_view.get("completed", -1)) != 0 \
+					or int(shelf_view.get("total", -1)) != badge_total:
+				shelf_degrade_ok = false
+			for row in shelf_view.get("rows", []):
+				if row.get("label") != "Locked badge" or bool(row.get("completed", true)):
+					shelf_degrade_ok = false
+		_check("a wrong-type or missing badge list degrades to all-locked rows",
+			shelf_degrade_ok, "bad=%s none=%s" % [str(bad_view), str(no_badges_view)])
 	# The pickup path has to reach disk before the run ends, or a child who
 	# closes the app loses what they just found.
 	var live_tmp := "user://selftest_pickup.json"
@@ -2113,6 +2323,13 @@ func _run() -> void:
 			ev.global_position = click_at
 			ev.pressed = pressed
 			get_viewport().push_input(ev, true)
+		# R0-E1: the click routes the swap that destroys this park, so stop any
+		# live cue before the deferred swap frees the owner - a guard-driven
+		# alert landing in the park's final moments used to be freed
+		# mid-playback and leak an AudioStreamPlaybackWAV (with its alert.wav)
+		# at exit. No frame passes between the click and the stop, so nothing
+		# can re-arm inside the window.
+		game._sfx.stop_all()
 		# Bounded wait for the click to reach the button and be routed; the
 		# capture above already froze the disk contents and the scene identity
 		# at the routing instant, so this loop only confirms the click landed.
