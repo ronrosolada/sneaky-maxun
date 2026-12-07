@@ -587,12 +587,11 @@ func _notification(what: int) -> void:
 
 
 func _add_title_screen() -> void:
-	var args := OS.get_cmdline_user_args()
-	var dev := false
-	for arg in args:
-		if arg == "--selftest" or arg.begins_with("--capture="):
-			dev = true
-	if dev and not ("--show-title" in args):
+	# R0-B: the hub is the entry screen now, so the legacy title card is no
+	# longer part of a normal boot - it is reachable only when explicitly
+	# asked for with --show-title. PLAY and the debug boots land straight in
+	# the park with no card in between.
+	if not ("--show-title" in OS.get_cmdline_user_args()):
 		return
 	add_child(TitleScript.new())
 

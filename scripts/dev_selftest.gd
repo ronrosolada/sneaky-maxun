@@ -9,9 +9,13 @@ const HubScene := preload("res://scenes/hub.tscn")
 var _failures := 0
 var _checks := 0
 
-# Entry point per project.godot. Held as a constant so a test can assert it
-# resolves, instead of only discovering the drift if the fallback ever ran.
+## The park zone scene. Was the entry point per project.godot until R0-B made
+## the hub the entry; still held as a constant so tests assert it resolves and
+## the prop probe can instantiate it directly.
 const FALLBACK_SCENE := "res://scenes/main.tscn"
+## The R0-B entry scene: project.godot launches the hub, and PLAY routes into
+## the park through Globals.request_zone.
+const HUB_SCENE := "res://scenes/hub.tscn"
 
 
 func _ready() -> void:
@@ -79,10 +83,25 @@ func _z_index_of(path: String) -> float:
 	return 0.0
 
 
+## True when any node in the live tree runs the given script resource. Used to
+## prove the PLAY route lands in the park with no legacy title card in between.
+func _tree_has_script(script_path: String) -> bool:
+	var stack: Array = [get_tree().root]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		var node_script: Script = node.get_script()
+		if node_script != null and node_script.resource_path == script_path:
+			return true
+		for child in node.get_children():
+			stack.push_back(child)
+	return false
+
+
 func _run() -> void:
-	_check("entry scene resolves", ResourceLoader.exists(FALLBACK_SCENE))
+	_check("entry scene resolves", ResourceLoader.exists(HUB_SCENE))
 	_check("entry scene matches project setting",
-		ProjectSettings.get_setting("application/run/main_scene") == FALLBACK_SCENE)
+		ProjectSettings.get_setting("application/run/main_scene") == HUB_SCENE)
+	_check("the park scene still resolves behind the hub", ResourceLoader.exists(FALLBACK_SCENE))
 
 	# --- Hub scene probe (R0-A) --------------------------------------------
 	# The hub is the first screen a child sees, so its contract is verified
@@ -117,6 +136,11 @@ func _run() -> void:
 	_check("PLAY is a real button marked PLAY", hub_play != null and hub_play.text == "PLAY")
 	var hub_fires: Array = []
 	hub.play_requested.connect(func() -> void: hub_fires.append(1))
+	# R0-B: this probe instance must stay isolated. The routing section below
+	# proves the real route on the live launch hub, so the routing handler is
+	# disconnected before emitting - otherwise the probe would write the
+	# profile and swap the scene mid-measurement.
+	hub.play_requested.disconnect(Callable(hub, &"_on_play_requested"))
 	hub_play.emit_signal("pressed")
 	_check("pressing PLAY emits play_requested exactly once", hub_fires.size() == 1,
 		"fires=%d" % hub_fires.size())
@@ -162,6 +186,74 @@ func _run() -> void:
 	Globals.profile_path = hub_prev_path
 	_check("the hub probe restored the session profile and path untouched",
 		Globals.profile == hub_prev_snapshot and Globals.profile_path == hub_prev_path)
+
+	# --- Zone routing probe (R0-B) -------------------------------------------
+	# The launch scene is the hub; PLAY must save the profile BEFORE the scene
+	# swaps and land in the live park with no title screen in between. Every
+	# write here goes to the isolated selftest profile path set in _ready.
+	var routed: Node = get_tree().current_scene
+	_check("the launch scene is the hub",
+		routed != null and routed.scene_file_path == HUB_SCENE,
+		"current=%s" % str(routed.scene_file_path if routed != null else "null"))
+	_check("request_zone refuses an unknown zone", Globals.request_zone("nowhere") == false)
+
+	# Save-before-route: dirty a sentinel in the in-memory profile, press the
+	# LIVE hub's PLAY, then read the file back from disk while the current
+	# scene is still the hub - the swap is deferred, so the save must already
+	# be on disk at this exact moment. The sentinel is a bool because
+	# SaveStore._normalise only keeps boolean flag values.
+	Globals.profile["flags"]["route_sentinel"] = true
+	var live_hub: Control = get_tree().current_scene
+	var live_play: Button = live_hub.get_node("%PlayButton")
+	live_play.emit_signal("pressed")
+	var disk_parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(Globals.profile_path))
+	var disk_flags: Dictionary = disk_parsed.get("flags", {}) if disk_parsed is Dictionary else {}
+	var still_hub: Node = get_tree().current_scene
+	_check("PLAY saves the profile before the scene changes",
+		disk_flags.get("route_sentinel") == true and still_hub == live_hub,
+		"sentinel=%s scene=%s" % [str(disk_flags.get("route_sentinel")),
+			str(still_hub.scene_file_path if still_hub != null else "null")])
+
+	# The deferred swap must land in the park. Bounded waits so a failure
+	# reports a check name instead of hanging the suite.
+	var arrived := false
+	for i in 60:
+		await get_tree().process_frame
+		var cur: Node = get_tree().current_scene
+		if cur != null and cur.has_method("is_in_bush"):
+			arrived = true
+			break
+	_check("PLAY reaches the live park", arrived,
+		"current=%s" % str(get_tree().current_scene.scene_file_path
+			if get_tree().current_scene != null else "null"))
+	_check("the route lands in the park scene with no title screen in between",
+		arrived and get_tree().current_scene.scene_file_path == FALLBACK_SCENE
+		and not _tree_has_script("res://scripts/title_screen.gd"))
+	_check("the route guard released after the swap", Globals._routing == false)
+
+	# Failed write: an unwritable path must refuse the route, leave the scene
+	# untouched and release the guard. Restoring the path makes the next
+	# request succeed - a same-zone replay, which reloads the park.
+	var live_path: String = Globals.profile_path
+	Globals.profile_path = "user://selftest_missing_dir/profile.json"
+	var refused := Globals.request_zone("park")
+	var park_before: Node = get_tree().current_scene
+	_check("a failed profile write refuses the route and leaves the player put",
+		refused == false and get_tree().current_scene == park_before
+		and Globals._routing == false,
+		"refused=%s" % str(refused))
+	Globals.profile_path = live_path
+	var replay := Globals.request_zone("park")
+	var reloaded := false
+	for i in 60:
+		await get_tree().process_frame
+		var cur2: Node = get_tree().current_scene
+		if cur2 != null and cur2 != park_before and cur2.has_method("is_in_bush"):
+			reloaded = true
+			break
+	_check("a second request after restoring the path succeeds",
+		replay == true and reloaded and Globals._routing == false,
+		"replay=%s reloaded=%s" % [str(replay), str(reloaded)])
 
 	for i in 5:
 		await get_tree().process_frame

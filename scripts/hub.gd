@@ -5,25 +5,55 @@ extends Control
 ## %PlayButton marked PLAY whose `pressed` becomes this node's `play_requested`
 ## signal, and %BestTime / %TotalAcorns / %Badges labels rendered from
 ## Globals.profile. Everything is drawn from shapes and system fonts - no
-## textures, no navigation, no global pause. The hub shows totals and asks
-## permission to play; it never touches the world itself.
+## textures, no global pause. The hub shows totals and asks permission to
+## play; since R0-B the only thing it does with that ask is hand it to
+## Globals.request_zone("park"), which saves the profile before the scene
+## swap. The hub still never touches the world itself.
 
 const Progress := preload("res://scripts/progress.gd")
 
-## Emitted when the child presses PLAY. Later zone routing listens for this;
-## the hub deliberately does not navigate anywhere.
+## Emitted when the child presses PLAY. Since R0-B this node routes the ask
+## itself through Globals, so the durable save happens before any navigation.
 signal play_requested
+
+## Debug boot rule (R0-B): park-specific dev flags skip the trailhead and boot
+## the park directly. The swap deliberately bypasses request_zone so a capture
+## never writes the profile. --show-title keeps the legacy title card
+## reachable; bare --capture= still lands in the park for the screenshot
+## harness. That list is the whole debug rule.
+const PARK_BOOT_FLAGS := ["--freeze", "--conecheck", "--show-title"]
+const PARK_BOOT_PREFIXES := ["--capture=", "--phase=", "--daytime=", "--alert=", "--acorns=", "--player="]
 
 var _font: SystemFont
 
 
 func _ready() -> void:
+	if _wants_park_boot():
+		# Deferred so the swap happens after this node finishes entering the
+		# tree; one-shot, and no profile write on this path.
+		call_deferred("_boot_park")
+		return
 	_font = SystemFont.new()
 	_font.font_names = PackedStringArray(["Roboto", "Noto Sans", "DejaVu Sans"])
 	_font.font_weight = 800
 	_style()
 	%PlayButton.pressed.connect(_on_play_pressed)
+	play_requested.connect(_on_play_requested)
 	refresh_totals()
+
+
+func _wants_park_boot() -> bool:
+	for arg in OS.get_cmdline_user_args():
+		for prefix in PARK_BOOT_PREFIXES:
+			if arg.begins_with(prefix):
+				return true
+		if arg in PARK_BOOT_FLAGS:
+			return true
+	return false
+
+
+func _boot_park() -> void:
+	get_tree().change_scene_to_file(Globals.ZONE_SCENES["park"])
 
 
 ## Renders the durable profile into the three stat labels. Typed so the
@@ -37,6 +67,12 @@ func refresh_totals() -> void:
 
 func _on_play_pressed() -> void:
 	play_requested.emit()
+
+
+## R0-B routing: the hub's only navigation. Globals saves the profile first
+## and only then swaps the scene, so nothing durable is lost in the transition.
+func _on_play_requested() -> void:
+	Globals.request_zone("park")
 
 
 ## Procedural paint: a dark park-green field, cream lettering, one gold PLAY

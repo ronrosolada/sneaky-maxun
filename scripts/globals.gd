@@ -48,9 +48,60 @@ var debug_freeze := false
 var debug_conecheck := false
 
 
+# --- Zone routing (R0-B) -----------------------------------------------------
+## Scene paths keyed by zone id. The park keeps its legacy path so existing
+## --capture= commands and tooling keep working unchanged.
+const ZONE_SCENES := {"hub": "res://scenes/hub.tscn", "park": "res://scenes/main.tscn"}
+## Set while a route is in flight. Any request while it is up is re-entrancy
+## and is refused; the guard clears when the scene swap lands (scene_changed)
+## or immediately when the swap fails, so a failed route never leaves the
+## player stuck behind a stale guard.
+var _routing := false
+
+
 func _ready() -> void:
+	get_tree().scene_changed.connect(_on_scene_changed)
+	reload_profile()
+
+
+## (Re)reads the durable profile and the best time derived from it. Boot calls
+## this once; any zone may call it to pull a fresh copy from disk.
+func reload_profile() -> void:
 	profile = SaveStore.load_profile(profile_path)
 	best_time = float(profile.get("best_time", 0.0))
+
+
+## The one door between zones. The profile is saved FIRST, so a scene swap can
+## never strand durable state in memory: if the save fails the player stays
+## put, the guard was never raised, and the next press can retry. Unknown ids
+## and re-entrant calls are refused; a same-zone request is allowed (a
+## deliberate replay reloads the zone).
+func request_zone(zone: String) -> bool:
+	if not ZONE_SCENES.has(zone):
+		push_warning("Globals.request_zone: unknown zone '%s'" % zone)
+		return false
+	if _routing:
+		push_warning("Globals.request_zone: a route is already in flight; refusing '%s'" % zone)
+		return false
+	if not SaveStore.save_profile(profile, profile_path):
+		push_warning("Globals.request_zone: profile save failed; staying put")
+		return false
+	call_deferred("_route_to", zone)
+	return true
+
+
+func _route_to(zone: String) -> void:
+	_routing = true
+	var err := get_tree().change_scene_to_file(ZONE_SCENES[zone])
+	if err != OK:
+		push_warning("Globals.request_zone: cannot enter '%s' (%s)" % [zone, error_string(err)])
+		_routing = false
+
+
+func _on_scene_changed() -> void:
+	# The swap landed (or some other scene change happened): the route is over
+	# and the guard is released.
+	_routing = false
 
 
 ## Called once per finished run, from the real win path only. Captures and

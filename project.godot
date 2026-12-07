@@ -8,7 +8,7 @@ config_version=5
 config/name="Sneaky Maxun"
 config/quit_on_go_back=false
 config/description="A top-down stealth adventure. Sneak, collect acorns, escape the park."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/hub.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/icon="res://assets/pilot/keyart/app_icon_1024.png"
 
