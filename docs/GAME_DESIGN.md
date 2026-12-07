@@ -55,6 +55,10 @@ Short-term goal: 60–90 second runs, replayable for a better time.
 
 ## Content roadmap
 
+The roadmap below was written before the reference survey and implementation guide existed.
+`docs/PARITY.md` audits it against both, and the scope question (original arc vs category
+parity vs full parity) is open. Treat these milestones as provisional until that is decided.
+
 ### Milestone 2 — The picnic problem
 - Picnic baskets with food pickups (sandwich, apple, cake) that raise a "suspicion" score.
 - One ranger with a flashlight sweep at dusk.

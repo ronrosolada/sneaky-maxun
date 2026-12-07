@@ -1,0 +1,88 @@
+# Parity audit — Sneaky Sasquatch systems vs Sneaky Maxun
+
+Date: 2026-12-07. Reference build: iOS 2.2.2 (2026-11-05). Sources imported verbatim:
+
+- `docs/reference/sneaky-sasquatch-gameplay-research.md` (reference survey, 24.7 KB)
+- `docs/reference/sneaky-maxun-implementation-guide.md` (proposed arc + architecture, 28.5 KB)
+
+Both were produced 2026-12-06 and lived outside the repo until this import. This file is the
+honest answer to "have we incorporated that?"
+
+**Short answer: no.** Only the stealth loop of Milestone 1 is built. None of the reference's
+story structure, economy, jobs, licences, disguises, collections, clock or badges exist yet —
+and the imported guide deliberately proposes a smaller original arc instead of parity (§1, §47).
+
+## 1. What is actually built (verified in code, 215 self-test checks)
+
+| System | State | Evidence |
+|---|---|---|
+| Walk / sneak / eight-direction movement | BUILT | `player.gd`, speeds 235 / 110 px/s |
+| Bush concealment | BUILT | `player.gd`, 85% radius, hidden rules |
+| Ranger patrol, vision cone, shared detection meter | BUILT | `guard.gd`, 300 px / 72°, ramp + decay |
+| Caught → respawn with grace, acorns kept | BUILT | `game.gd` phase machine |
+| Six-acorn collect → glowing exit gate → win | BUILT | `game.gd`, `ACORN_TOTAL = 6` |
+| Title screen, HUD, touch stick + sneak button | BUILT | `title_screen.gd`, `hud.gd`, `touch_controls.gd` |
+| Time trial timer, best time | BUILT (session only) | `globals.gd` `best_time` — **no persistence**, dies with the process |
+| Park dressing: lawn, path, verge, benches, picnic clearing | BUILT | art commits through `f803111` |
+
+Everything else below is **not started**.
+
+## 2. Reference scope (from the survey)
+
+| Group | Count | What it is |
+|---|---|---|
+| Story chapters | 4 | Campground rescue → corporate spy → polluted lake → election/investigation/rescue |
+| Core loops | 5 | Sneak, pass as human (disguise), keep a day going (clock/hunger), make money, choose an outing |
+| Regions | 9 | Campground, lake/maze/caves/golf, highway/racetrack/sawmill, ski mountain, town/strip mall, sewer/port, marina/ocean/island, farm valley, bird sanctuary |
+| Activity families | 21 | Jobs (R Corp, police, scuba, port), transport work, hospital, fire, driving licences, racing, golf, skiing, water sports, arcade, two fishing logs, photo club, birdwatching, dog/museum, mushrooms, caches/tapes, fox mischief, friendships, home/vehicle ownership, businesses, holidays, club badges |
+| Progression tracks | ~15 | Licences, job ranks, badges, two fish logs, 33-species bird log, museum, tapes, caches, outfits, vehicles, bank, friendships, construction, stats book, platform achievements |
+
+## 3. Disposition per activity family
+
+The third column follows the imported guide's transfer matrix (§47) — it is the guide's
+judgement, not a claim about the reference game.
+
+| Reference family | Maxun disposition | Instance that would exist |
+|---|---|---|
+| Food and animal requests | ADOPT (smallest form) | One quest parcel + optional snack; no hunger tax |
+| Job ladder (R Corp / police / port) | ADOPT one ladder | Helper → badge → staff lane |
+| Transport work (taxi/ferry/bus) | DEFER | — |
+| Hospital / fire station | CUT | medical and fire roleplay are out of scope |
+| Driving licences and racing | DEFER | — |
+| Golf, skiing, running, snowballs | DEFER (at most one sport pack) | — |
+| Water sports | DEFER | — |
+| Arcade / VR | CUT | — |
+| Fishing | ADOPT one instance | Catch-and-release pond fish in a job |
+| Photo club / newspaper | DEFER (merge into wildlife journal) | — |
+| Birdwatching (33 species) | ADOPT the *category*, original list | Small sighting journal, 3 species first |
+| Dog and museum | CUT | — |
+| Mushrooms and demolition | CUT | — |
+| Secret caches, dig spots, tapes | ADOPT as journal collectibles | A handful of marked caches |
+| Fox mischief and heists | CUT | no heists |
+| Friendships (election threshold) | CUT at launch | — |
+| Home and vehicle ownership | DEFER | — |
+| Businesses and civic projects | DEFER | — |
+| Holidays / platform goals | DEFER to release | achievements only |
+| Raccoon Club badges | ADOPT the category | Journal badges, no club |
+
+## 4. What "same modes, rewards, progression" can mean
+
+Three readings, in increasing cost. Only one is recommended by the imported guide.
+
+| Option | What ships | Cost | Risk |
+|---|---|---|---|
+| **A. Original arc (guide's proposal)** | Lantern Night P0–P5: persistent profile, hub + 2 zones, picnic parcel, one job with three contributions, dusk finale, one optional journal track | Weeks, staged | Smallest; may feel thin next to the reference |
+| **B. Category parity (recommended reading of Ron's ask)** | Every *kind* of system present once: economy, permission/credential, one job ladder, one collection, one day phase, one repeat activity, journal badges — each with original content | ~2–3× option A | Content treadmill; needs the persistence seam first |
+| **C. Full parity** | All 21 activity families, 9 regions, 4 chapters | Months; multiple content packs | Direct conflict with the imported guide and with §7 of the research ("do not copy the nine-part hunt… exact economy"); also reads as a clone rather than an homage |
+
+## 5. Blocking prerequisite for any option
+
+Nothing durable exists yet: no `user://` file is written anywhere in the project. Every richer
+system (tokens, journal, badges, unlocks, checkpoints) requires the versioned progression store
+from the guide's P0 before it can be built honestly. That is the first task under every option.
+
+## 6. Decision log
+
+| Date | Decision | By |
+|---|---|---|
+| 2026-12-07 | Docs imported into the repo; parity audited; scope option not yet chosen | Irene |
