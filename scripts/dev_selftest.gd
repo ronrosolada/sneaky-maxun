@@ -480,18 +480,38 @@ func _run() -> void:
 	_check("production path segments stay connected", max_gap < 48.0, "max gap=%f" % max_gap)
 	_check("production path bends stay smooth", max_turn < deg_to_rad(5.0), "max degrees=%f" % rad_to_deg(max_turn))
 
+	# The clearing has to stay a clearing: two nested sward layers, both wider
+	# than the 280x140 soil patch they sit under, and the outer one larger than
+	# the inner. If the mown area ever shrinks inside the wear, the furniture is
+	# standing in a bald patch instead of on a maintained lawn.
+	var clearing: Array = game.picnic_clearing()
+	var c0: Vector2 = clearing[0]["size"]
+	var c1: Vector2 = clearing[1]["size"]
+	_check("picnic clearing stays a mown clearing",
+		clearing.size() == 2 and c0.x > c1.x and c1.x > 300.0 and c1.y > 180.0,
+		"layers=%d outer=%s inner=%s" % [clearing.size(), str(c0), str(c1)])
 	var patch: ArrayMesh = game.picnic_patch_mesh()
 	_check("picnic patch reuses cached mesh", patch == game.picnic_patch_mesh())
 	var arrays: Array = patch.surface_get_arrays(0)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var bounded := verts.size() == 65
-	var feathered := true
+	var feather_bad := -1
+	var feather_got := -1.0
 	for i in verts.size():
-		bounded = bounded and absf(verts[i].x) <= 128.01 and absf(verts[i].y) <= 55.01
-		feathered = feathered and is_equal_approx(colors[i].a, 0.2 if i < 33 else 0.0)
+		# 140 keeps the wear clear of the fence run at x=1500-1536; the basket
+		# sits on the far side of it and must not stand on bare dirt.
+		bounded = bounded and absf(verts[i].x) <= 140.01 and absf(verts[i].y) <= 70.01
+		# Vertex colours are packed to 8 bits, so 0.26 comes back as 66/255
+		# (0.2588). Compare within a quantisation step, not exactly — the old
+		# 0.20 only passed because it happens to land on 51/255.
+		var want_a := 0.26 if i < 33 else 0.0
+		if feather_bad < 0 and absf(colors[i].a - want_a) > 0.005:
+			feather_bad = i
+			feather_got = colors[i].a
 	_check("picnic patch stays inside planned footprint", bounded)
-	_check("picnic patch fades to transparent perimeter", feathered)
+	_check("picnic patch fades to transparent perimeter", feather_bad < 0,
+		"first bad vertex i=%d alpha=%f" % [feather_bad, feather_got])
 
 	var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	var topology_ok := idx.size() == 288

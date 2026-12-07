@@ -450,3 +450,24 @@ spaced at an even 14 px with near-equal length and depth, which reads as machine
 grooves. Real trampled ground clusters and skips, so the offsets, lengths and
 inks are now uneven. A pin keeps the apron at exactly 5 blobs + 7 marks, all
 within 140 px of spawn.
+
+## The picnic corner needed ground, not more props (2026-12-07)
+
+The table, basket and cooler were all there and still read as props scattered on
+lawn: no anchor. The clearing is ground treatment — two nested lighter-green
+sward layers (0.22 / 0.15) plus a wobbled cut line — and it groups the furniture
+without moving a single collider.
+
+Three rounds, each rejected at 1:1: at 0.10/0.09 ink the sward was "a lighter
+blob behind the furniture"; adding a cut edge at 0.12 alpha changed nothing
+visible on bright lawn; only at 0.22/0.15 with a 0.22 cut line did it read as
+"one maintained mown clearing… blends naturally". The cut edge is deliberately
+not an ellipse — two fixed harmonics (3rd and 5th) wobble it, because a true
+ellipse reads as something drawn rather than mowed.
+
+Two things caught by the guardrails rather than by eye: the first 152 px soil
+radius crossed the fence run at x=1500-1536 (the pin exists precisely to stop
+dirt reaching the basket), and the patch's vertex alpha came back as 66/255
+because mesh vertex colours are packed to 8 bits — the old 0.20 only ever passed
+because it lands exactly on 51/255. The pin now compares within one quantisation
+step and prints the offending index and alpha.

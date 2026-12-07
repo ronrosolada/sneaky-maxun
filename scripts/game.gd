@@ -584,19 +584,31 @@ func _add_title_screen() -> void:
 
 # --- ground and prop painting ------------------------------------------
 
+## The picnic corner needs one unmistakable anchor: the table, basket and cooler
+## read as scattered props on lawn until the ground says "someone maintains this
+## spot". A mown sward does that — short, even grass around the furniture, the
+## way a park keeps a picnic clearing cut — and it groups the props visually
+## without moving a single collider. Fixed numbers, never RNG.
+func picnic_clearing() -> Array:
+	return [
+		{"size": Vector2(560.0, 366.0), "ink": Color(0.64, 0.80, 0.38, 0.22)},
+		{"size": Vector2(380.0, 236.0), "ink": Color(0.68, 0.83, 0.42, 0.15)},
+	]
+
+
 # One deterministic, feathered patch; shared geometry is inspectable by tests.
 func picnic_patch_mesh() -> ArrayMesh:
 	if _picnic_patch != null:
 		return _picnic_patch
 	var vertices := PackedVector3Array([Vector3.ZERO])
-	var colors := PackedColorArray([Color("a28b56", 0.20)])
+	var colors := PackedColorArray([Color("a28b56", 0.26)])
 	var indices := PackedInt32Array()
 	for ring in [0.55, 1.0]:
 		for i in range(32):
 			var angle := TAU * float(i) / 32.0
 			var irregular := 0.97 + 0.03 * sin(angle * 3.0 + 0.4)
-			vertices.append(Vector3(cos(angle) * 128.0, sin(angle) * 55.0, 0.0) * ring * irregular)
-			colors.append(Color("a28b56", 0.20 if ring < 1.0 else 0.0))
+			vertices.append(Vector3(cos(angle) * 140.0, sin(angle) * 70.0, 0.0) * ring * irregular)
+			colors.append(Color("a28b56", 0.26 if ring < 1.0 else 0.0))
 	for i in range(32):
 		var a := 1 + i
 		var b := 1 + (i + 1) % 32
@@ -877,6 +889,28 @@ func _draw() -> void:
 	for pool in lawn_patches():
 		_draw_ground_glow(pool["pos"], pool["size"], pool["ink"], 4)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# Mown sward first, then the soil wear on top of it: short grass is the
+	# anchor, the bare patch is only what the furniture stands on.
+	var clearing := picnic_clearing()
+	for layer in clearing:
+		_draw_ground_glow(PICNIC_PATCH_POS, Vector2(layer["size"]), layer["ink"], 6)
+	# A mown sward is defined by its cut edge. Without the cut line the wash is
+	# just a lighter blob behind the furniture; one thin darker ring turns it into
+	# a maintained shape with a boundary you can point at.
+	# The boundary is deliberately not a perfect ellipse: a true ellipse reads as
+	# something drawn, a slightly wobbled one reads as something cut by a mower
+	# following the furniture. Two fixed harmonics, no RNG.
+	var outer_size: Vector2 = clearing[0]["size"]
+	var cut := PackedVector2Array()
+	for i in 44:
+		var a := TAU * float(i) / 44.0
+		var wobble := 1.0 + 0.055 * sin(3.0 * a + 0.7) + 0.035 * sin(5.0 * a + 2.1)
+		cut.append(PICNIC_PATCH_POS + Vector2(
+			cos(a) * outer_size.x * 0.5 * wobble,
+			sin(a) * outer_size.y * 0.5 * wobble))
+	cut.append(cut[0])
+	draw_polyline(cut, Color(0.36, 0.51, 0.21, 0.22), 2.5, true)
 
 	# Soft wear beneath the table and cooler, never across the fence to the basket.
 	draw_set_transform(PICNIC_PATCH_POS)
