@@ -475,3 +475,107 @@ dirt reaching the basket), and the patch's vertex alpha came back as 66/255
 because mesh vertex colours are packed to 8 bits — the old 0.20 only ever passed
 because it lands exactly on 51/255. The pin now compares within one quantisation
 step and prints the offending index and alpha.
+
+---
+
+# R0 verification — zone router (CURRENT, 2026-12-07)
+
+This section is the current R0 record for branch `r0/zone-router` (base
+`f47e77a`, R0-C). Everything above this line is historical Milestone 1 / art
+material and is not re-verified here.
+
+**Verification basis: numeric/OCR verification only; vision provider
+credit-blocked; no on-device verification.**
+
+Environment: AIWorkstationV2 (Ubuntu 24.04), Godot 4.7.2.stable.official.ed1daf0bf,
+Mesa llvmpipe under xvfb. Host `godot` = `/home/ron/.local/bin/godot`.
+
+## Commands and exact results
+
+1. **Editor import** — `godot --headless --path . --editor --import`
+   (with `XDG_DATA_HOME=$PWD/build/test-xdg`): **exit 0**, all 87 assets
+   re-imported, no errors.
+
+2. **Selftest** — `timeout 240 godot --headless --path . -- --selftest`
+   (same isolated `XDG_DATA_HOME`): **SELFTEST PASS (286 checks, 0 failures)**,
+   exit 0, wall time ~33 s. One non-fatal `String formatting error` log line at
+   `dev_selftest.gd:1933` predates this run and does not fail the suite.
+
+3. **Profile isolation** — the selftest profile was written to
+   `build/test-xdg/godot/app_userdata/Sneaky Maxun/`; its
+   `selftest_live_profile.json` was copied to `profile.json` under a *separate*
+   data home `build/resume-xdg/godot/app_userdata/Sneaky Maxun/`, and resume ran
+   against that directory only:
+   `XDG_DATA_HOME=$PWD/build/resume-xdg timeout 30 godot --headless --path . -- --selftest-resume`
+   → **SELFTEST-RESUME PASS: hub booted from disk in 0 frames: BEST TIME: 01:05 /
+   TOTAL ACORNS: 12 / BADGES: 2**, exit 0. The two data homes never mix: test
+   artifacts stay in `build/test-xdg`, the resume profile in `build/resume-xdg`.
+
+4. **Hub capture** — `scripts/dev_capture.gd` reused unchanged, with B's
+   `--zone=hub`:
+
+   ```bash
+   XDG_DATA_HOME="$PWD/build/resume-xdg" timeout 180 xvfb-run -a \
+     -s '-screen 0 1400x1000x24' godot --path . \
+     --rendering-driver opengl3 --resolution 1280x854 --fixed-fps 60 -- \
+     --zone=hub --capture="$PWD/docs/screenshots/desktop-hub.png" --freeze
+   ```
+
+   - Run 1: **CAPTURE_OK** `docs/screenshots/desktop-hub.png` (32,517 bytes).
+   - Run 2 (repeat, same args, path `build/offscreen/hub-repeat.png`):
+     **CAPTURE_OK**, and `cmp` reports the two files **byte-identical**.
+   - `file`: **PNG image data, 1280 x 854, 8-bit/color RGBA, non-interlaced**
+     (exact requested dimensions).
+
+5. **OCR** — `tesseract docs/screenshots/desktop-hub.png stdout --psm 11`:
+
+   ```
+   SNEAKY MAXUN
+
+   BEST TIME: 01:05
+
+   TOTAL ACORNS: 12
+
+   BADGES: 2
+   ```
+
+   Title, all three numbers and their values are present with no wrong numbers.
+   Sparse mode (`--psm 11`) does not segment the PLAY button's glyphs; full
+   page segmentation does — `--psm 3` returns `SNEAKY MAXUN / PLAY / BEST TIME:
+   01:05 / TOTAL ACORNS: 12 / BADGES: 2` (same under `--psm 6`), confirming the
+   PLAY button renders in the same frame.
+
+6. **Legacy park hook still reaches the park** — documented capture without
+   `--zone=hub`:
+
+   ```bash
+   XDG_DATA_HOME="$PWD/build/resume-xdg" timeout 180 xvfb-run -a \
+     -s '-screen 0 1400x1000x24' godot --path . \
+     --rendering-driver opengl3 --resolution 1280x854 --fixed-fps 60 -- \
+     --phase=won --capture="$PWD/build/offscreen/legacy-park-won.png" --freeze
+   ```
+
+   → **CAPTURE_OK**; OCR of the artifact shows the park HUD (acorn counter
+   `0/6`, run timer, `MORNING.` day label), i.e. the pre-R0 debug boot path
+   still lands in the park. Artifact kept out of the commit (build/ only).
+
+7. **Android debug export** —
+   `godot --headless --path . --export-debug "Android" build/sneaky-maxun-debug.apk`
+   (default `XDG_DATA_HOME`; templates at
+   `~/.local/share/godot/export_templates/4.7.2.stable/`): **exit 0**, APK
+   **93,617,347 bytes**, `unzip -tq` → **no errors detected**, SHA-256
+   `05c76d80fac28441669a54aac4fbe5fd8d0925caae2b7ccbe60b761a326c0140`.
+   The APK is git-ignored (`git check-ignore` confirms) and stays out of the
+   repo. Note: the export must run with the default data home — an exported
+   `XDG_DATA_HOME` pointing at a test profile makes Godot look for templates
+   there and fail.
+
+8. **Hygiene** — `git diff --check`: clean. Tracked changes limited to
+   `docs/QA.md` and `docs/screenshots/desktop-hub.png`.
+
+## Verdict
+
+R0-D **PASS**: hub renders deterministically at 1280x854 with the fixture
+totals (01:05 / 12 / 2) and PLAY, the resume profile boots the hub from disk in
+an isolated data home, the legacy park hook is intact, and the Android debug
+export builds and verifies clean. No merge performed; branch pushed as-is.
