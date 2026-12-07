@@ -149,49 +149,54 @@ static func _migrate(profile: Dictionary, from_version: int) -> Dictionary:
 	return out
 
 
-static func _replace(tmp: String, path: String) -> bool:
-	var dir := DirAccess.open(path.get_base_dir())
+## Rename through absolute paths first: a DirAccess opened on a freshly
+## materialised user:// can transiently report a file missing or refuse a
+## rename (seen only in cold headless gates). Retry once, then fall back to
+## the directory handle. Returns an Error code.
+static func _move(from_path: String, to_path: String) -> int:
+	var from_abs := ProjectSettings.globalize_path(from_path)
+	var to_abs := ProjectSettings.globalize_path(to_path)
+	var err := DirAccess.rename_absolute(from_abs, to_abs)
+	if err == OK:
+		return OK
+	OS.delay_msec(10)
+	err = DirAccess.rename_absolute(from_abs, to_abs)
+	if err == OK:
+		return OK
+	var dir := DirAccess.open(from_path.get_base_dir())
 	if dir == null:
-		push_warning("SaveStore: cannot open save dir %s" % path.get_base_dir())
+		return err
+	return dir.rename(from_path.get_file(), to_path.get_file())
+
+
+static func _remove_if_present(path: String) -> int:
+	if not FileAccess.file_exists(path):
+		return OK
+	return DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+
+
+static func _replace(tmp: String, path: String) -> bool:
+	var old_path := path + ".old"
+	var err_old := _remove_if_present(old_path)
+	if err_old != OK:
+		push_warning("SaveStore: cannot clear %s (%s)" % [old_path, error_string(err_old)])
 		return false
-	var leaf := path.get_file()
-	var old := leaf + ".old"
-	if dir.file_exists(old):
-		var err_old := dir.remove(old)
-		if err_old != OK:
-			push_warning("SaveStore: cannot clear %s (%s)" % [old, error_string(err_old)])
-			return false
-	if dir.file_exists(leaf):
-		var err_shift := dir.rename(leaf, old)
+	if FileAccess.file_exists(path):
+		var err_shift := _move(path, old_path)
 		if err_shift != OK:
-			push_warning("SaveStore: cannot rotate %s (%s)" % [leaf, error_string(err_shift)])
+			push_warning("SaveStore: cannot rotate %s (%s)" % [path, error_string(err_shift)])
 			return false
-	var err := dir.rename(tmp.get_file(), leaf)
-	if err != OK:
-		# A freshly materialised user:// can transiently refuse the final
-		# rename; observed once in a cold headless run, then gone. One short
-		# retry costs nothing, while a refused save costs the player the run.
-		OS.delay_msec(10)
-		err = dir.rename(tmp.get_file(), leaf)
-	if err != OK:
-		var abs_from := ProjectSettings.globalize_path(tmp)
-		var abs_to := ProjectSettings.globalize_path(path)
-		err = DirAccess.rename_absolute(abs_from, abs_to)
+	var err := _move(tmp, path)
 	if err != OK:
 		push_warning("SaveStore: cannot commit %s (%s)" % [path, error_string(err)])
 		# Put the previous save back rather than leaving the player with nothing.
-		if dir.file_exists(old):
-			dir.rename(old, leaf)
+		_move(old_path, path)
 		return false
 	return true
 
 
 ## Keep a corrupt profile for diagnosis instead of silently deleting evidence.
 static func _quarantine(path: String) -> void:
-	var dir := DirAccess.open(path.get_base_dir())
-	if dir == null:
-		return
-	var bad := path.get_file() + ".corrupt"
-	if dir.file_exists(bad):
-		dir.remove(bad)
-	dir.rename(path.get_file(), bad)
+	var bad_path := path + ".corrupt"
+	_remove_if_present(bad_path)
+	_move(path, bad_path)

@@ -2136,10 +2136,9 @@ func _run() -> void:
 
 	# Save store: the contract every durable system will lean on.
 	var test_path := "user://selftest_profile.json"
-	var test_dir := DirAccess.open("user://")
 	for suffix in ["", ".tmp", ".old", ".corrupt"]:
-		if test_dir.file_exists(test_path.get_file() + suffix):
-			test_dir.remove(test_path.get_file() + suffix)
+		if FileAccess.file_exists(test_path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path + suffix))
 	var missing: Dictionary = SaveStore.load_profile(test_path)
 	_check("save store starts blank when no profile exists",
 		int(missing.get("version", 0)) == SaveStore.VERSION and int(missing.get("tokens", -1)) == 0)
@@ -2154,9 +2153,9 @@ func _run() -> void:
 		and int(loaded["tokens"]) == 7 and is_equal_approx(float(loaded["best_time"]), 42.5)
 		and bool(loaded["flags"].get("gate_open", false)) and loaded["journal"].has("pond-fish"),
 		"tokens=%s best=%s flags=%s" % [loaded["tokens"], loaded["best_time"], str(loaded["flags"])])
-	_check("save store leaves no temp file behind", not test_dir.file_exists(test_path.get_file() + ".tmp"))
+	_check("save store leaves no temp file behind", not FileAccess.file_exists(test_path + ".tmp"))
 	SaveStore.save_profile(loaded, test_path)
-	_check("save store keeps a previous save as .old", test_dir.file_exists(test_path.get_file() + ".old"))
+	_check("save store keeps a previous save as .old", FileAccess.file_exists(test_path + ".old"))
 	# Hand-edited profile: every field coerces, nothing crashes the title screen.
 	var hostile := '{"version":1,"tokens":"12","best_time":-3,"flags":{"a":1},"journal":[1,"x","x"]}'
 	var hf := FileAccess.open(test_path, FileAccess.WRITE)
@@ -2168,15 +2167,15 @@ func _run() -> void:
 		and coerced["flags"].is_empty() and coerced["journal"] == ["x"],
 		"tokens=%s best=%s journal=%s" % [coerced["tokens"], coerced["best_time"], str(coerced["journal"])])
 	# Corrupt profile: quarantine, never delete the evidence.
-	var corrupt_path := test_path.get_file() + ".corrupt"
-	if test_dir.file_exists(corrupt_path):
-		test_dir.remove(corrupt_path)
+	var corrupt_path := test_path + ".corrupt"
+	if FileAccess.file_exists(corrupt_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(corrupt_path))
 	var cf := FileAccess.open(test_path, FileAccess.WRITE)
 	cf.store_string("not json{{")
 	cf.close()
 	var from_corrupt: Dictionary = SaveStore.load_profile(test_path)
 	_check("save store quarantines a corrupt profile",
-		int(from_corrupt["tokens"]) == 0 and test_dir.file_exists(corrupt_path))
+		int(from_corrupt["tokens"]) == 0 and FileAccess.file_exists(corrupt_path))
 	# Newer build wrote this: leave the file untouched and run blank.
 	var nf := FileAccess.open(test_path, FileAccess.WRITE)
 	nf.store_string('{"version":999,"tokens":5}')
@@ -2190,21 +2189,21 @@ func _run() -> void:
 	# Start from a clean slate: the round-trip above left a legitimate .old
 	# behind, and the guard must neither create nor touch sidecar files.
 	for sidecar in [".tmp", ".old"]:
-		if test_dir.file_exists(test_path.get_file() + sidecar):
-			test_dir.remove(test_path.get_file() + sidecar)
+		if FileAccess.file_exists(test_path + sidecar):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path + sidecar))
 	var future_bytes := FileAccess.get_file_as_string(test_path)
 	var future_save := SaveStore.save_profile(seeded, test_path)
 	_check("save store refuses a future-version overwrite",
 		future_save == false
 		and FileAccess.get_file_as_string(test_path) == future_bytes
 		and future_bytes.contains("999")
-		and not test_dir.file_exists(test_path.get_file() + ".tmp")
-		and not test_dir.file_exists(test_path.get_file() + ".old"),
+		and not FileAccess.file_exists(test_path + ".tmp")
+		and not FileAccess.file_exists(test_path + ".old"),
 		"save=%s" % str(future_save))
 	# A current-version file must still save normally right after the refusal.
 	var cur_path := "user://selftest_current_version.json"
-	if test_dir.file_exists(cur_path):
-		test_dir.remove(cur_path)
+	if FileAccess.file_exists(cur_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(cur_path))
 	var cur := SaveStore.blank()
 	cur["tokens"] = 3
 	var cur_saved := SaveStore.save_profile(cur, cur_path)
@@ -2219,8 +2218,8 @@ func _run() -> void:
 	var churn_ok := true
 	var churn_note := ""
 	for suffix in ["", ".tmp", ".old"]:
-		if test_dir.file_exists(churn_path.get_file() + suffix):
-			test_dir.remove(churn_path.get_file() + suffix)
+		if FileAccess.file_exists(churn_path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(churn_path + suffix))
 	for i in 10:
 		var churn := SaveStore.blank()
 		churn["tokens"] = i + 1
@@ -2231,15 +2230,14 @@ func _run() -> void:
 	var churn_back: Dictionary = SaveStore.load_profile(churn_path)
 	_check("ten rapid saves commit with no temp left",
 		churn_ok and int(churn_back.get("tokens", -1)) == 10
-		and not test_dir.file_exists(churn_path.get_file() + ".tmp"),
+		and not FileAccess.file_exists(churn_path + ".tmp"),
 		"%s tokens=%s" % [churn_note, str(churn_back.get("tokens"))])
 	for suffix in ["", ".tmp", ".old"]:
-		if test_dir.file_exists(churn_path.get_file() + suffix):
-			test_dir.remove(churn_path.get_file() + suffix)
-	test_dir.remove(cur_path)
+		if FileAccess.file_exists(churn_path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(churn_path + suffix))
 	for suffix in ["", ".tmp", ".old", ".corrupt"]:
-		if test_dir.file_exists(test_path.get_file() + suffix):
-			test_dir.remove(test_path.get_file() + suffix)
+		if FileAccess.file_exists(test_path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path + suffix))
 
 	# Day clock: boundaries are the contract guards, HUD and tint all share.
 	_check("day clock splits morning/day/dusk at 30% and 72%",
