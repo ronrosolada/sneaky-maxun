@@ -103,12 +103,9 @@ text = "JOURNAL"
 unique_name_in_owner = true
 text = "0 / 0"
 
-[node name="RowScroll" type="ScrollContainer" parent="RegistryPanel/PanelBox"]
-size_flags_vertical = 3
-horizontal_scroll_mode = 0
-
-[node name="RowList" type="VBoxContainer" parent="RegistryPanel/RowScroll"]
+[node name="RowList" type="VBoxContainer" parent="RegistryPanel/PanelBox"]
 unique_name_in_owner = true
+size_flags_vertical = 3
 size_flags_horizontal = 3
 
 [node name="RegistryBackButton" type="Button" parent="RegistryPanel/PanelBox"]
