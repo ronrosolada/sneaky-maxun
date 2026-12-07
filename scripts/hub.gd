@@ -16,21 +16,33 @@ const Progress := preload("res://scripts/progress.gd")
 ## itself through Globals, so the durable save happens before any navigation.
 signal play_requested
 
-## Debug boot rule (R0-B): park-specific dev flags skip the trailhead and boot
-## the park directly. The swap deliberately bypasses request_zone so a capture
-## never writes the profile. --show-title keeps the legacy title card
-## reachable; bare --capture= still lands in the park for the screenshot
-## harness. That list is the whole debug rule.
+## Debug boot matrix (R0-B2): the debug-arg compatibility table, made
+## explicit instead of accidental. resolve_boot_zone() is the single source
+## of truth and a pure function of the argument list, so the selftest can
+## verify every row without relaunching the game:
+##   - an exact --zone=hub always boots the hub, even alongside a bare
+##     --capture=; --zone=park is the explicit opt-in to a debug boot;
+##   - otherwise any park-specific debug arg (or a bare --capture=) implies
+##     park;
+##   - an unknown --zone= id warns and falls back to the normal entry (hub),
+##     never crashes, and never boots the park even when park flags are also
+##     present - a typo must be visible, not silently absorbed.
+## The debug bypass boots the park directly and deliberately bypasses
+## request_zone: no profile write on this path, one swap per launch, and the
+## routing guard is left untouched so normal PLAY routing keeps working
+## afterwards. --show-title keeps the legacy title card reachable from the
+## park; bare --capture= still lands in the park for the screenshot harness.
 const PARK_BOOT_FLAGS := ["--freeze", "--conecheck", "--show-title"]
 const PARK_BOOT_PREFIXES := ["--capture=", "--phase=", "--daytime=", "--alert=", "--acorns=", "--player="]
+const ZONE_ARG_PREFIX := "--zone="
 
 var _font: SystemFont
 
 
 func _ready() -> void:
-	if _wants_park_boot():
+	if resolve_boot_zone(OS.get_cmdline_user_args()) == "park":
 		# Deferred so the swap happens after this node finishes entering the
-		# tree; one-shot, and no profile write on this path.
+		# tree; one-shot per launch, and no profile write on this path.
 		call_deferred("_boot_park")
 		return
 	_font = SystemFont.new()
@@ -42,14 +54,31 @@ func _ready() -> void:
 	refresh_totals()
 
 
-func _wants_park_boot() -> bool:
-	for arg in OS.get_cmdline_user_args():
+## The debug boot matrix (R0-B2), resolved from a bare argument list so the
+## selftest can verify every row without relaunching the game. Returns
+## "park" for a debug boot, "hub" for an explicit --zone=hub, and "" for no
+## intent - the normal entry (the hub) runs. A later valid --zone= wins over
+## an earlier one; an unknown id warns and ends the lookup at the normal
+## entry, so a typo can never silently boot the park.
+static func resolve_boot_zone(args: PackedStringArray) -> String:
+	var zone := ""
+	for arg in args:
+		if arg.begins_with(ZONE_ARG_PREFIX):
+			var id := arg.substr(ZONE_ARG_PREFIX.length())
+			if id == "hub" or id == "park":
+				zone = id
+			else:
+				push_warning("hub: unknown --zone id '%s'; falling back to the normal entry (hub)" % id)
+				return ""
+	if zone != "":
+		return zone
+	for arg in args:
 		for prefix in PARK_BOOT_PREFIXES:
 			if arg.begins_with(prefix):
-				return true
+				return "park"
 		if arg in PARK_BOOT_FLAGS:
-			return true
-	return false
+			return "park"
+	return ""
 
 
 func _boot_park() -> void:

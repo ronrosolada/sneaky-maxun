@@ -3,6 +3,9 @@ extends Node
 const SaveStore := preload("res://scripts/save_store.gd")
 const Progress := preload("res://scripts/progress.gd")
 const HubScene := preload("res://scenes/hub.tscn")
+## The hub script, preloaded so the R0-B2 debug-boot matrix probe can call
+## resolve_boot_zone() as a pure function without relaunching the game.
+const HubScript := preload("res://scripts/hub.gd")
 ## Headless gameplay self-test, active only with `-- --selftest`.
 ## Exercises pickups, the escape gate, bush cover and the caught/respawn loop.
 
@@ -254,6 +257,59 @@ func _run() -> void:
 	_check("a second request after restoring the path succeeds",
 		replay == true and reloaded and Globals._routing == false,
 		"replay=%s reloaded=%s" % [str(replay), str(reloaded)])
+
+	# --- Debug boot matrix probe (R0-B2) -----------------------------------
+	# The debug-arg compatibility table, verified row by row against the
+	# pure resolver the hub boots through. No scene changes here: the
+	# resolver is a function of the argument list, so every row can be
+	# checked in-process. The structural guarantees (no profile write,
+	# one-shot, routing untouched) are pinned against the hub source.
+	for arg in ["--capture=", "--phase=noon", "--daytime=0.5", "--alert=ranger",
+			"--acorns=3", "--player=1", "--freeze", "--conecheck", "--show-title"]:
+		_check("debug arg %s implies a park boot" % arg,
+			HubScript.resolve_boot_zone(PackedStringArray([arg])) == "park")
+	_check("a bare --capture= alone debug-boots the park",
+		HubScript.resolve_boot_zone(PackedStringArray(["--capture="])) == "park")
+	_check("an exact --zone=park opts in to the debug boot",
+		HubScript.resolve_boot_zone(PackedStringArray(["--zone=park"])) == "park")
+	_check("an exact --zone=hub always boots the hub",
+		HubScript.resolve_boot_zone(PackedStringArray(["--zone=hub"])) == "hub")
+	_check("--zone=hub wins even alongside a bare --capture= (both orders)",
+		HubScript.resolve_boot_zone(PackedStringArray(["--zone=hub", "--capture="])) == "hub"
+		and HubScript.resolve_boot_zone(PackedStringArray(["--capture=", "--zone=hub"])) == "hub")
+	_check("--zone=hub wins even alongside other park args",
+		HubScript.resolve_boot_zone(PackedStringArray(["--zone=hub", "--freeze"])) == "hub")
+	# Unknown ids warn (push_warning) and fall back to the normal entry -
+	# never a crash, never a silent park boot, even with park flags present.
+	var unknown := HubScript.resolve_boot_zone(PackedStringArray(["--zone=nowhere"]))
+	_check("an unknown --zone= id falls back to the normal entry (hub)",
+		unknown == "" or unknown == "hub", "resolved=%s" % unknown)
+	_check("an unknown --zone= id cannot smuggle in a park boot",
+		HubScript.resolve_boot_zone(PackedStringArray(["--zone=nowhere", "--capture="])) != "park")
+	_check("no debug args leave the normal hub entry",
+		HubScript.resolve_boot_zone(PackedStringArray([])) == "")
+	# Structural pins on the bypass itself: the swap goes straight to the
+	# scene file, so request_zone (and its save) is never on this path, and
+	# the routing guard is not referenced anywhere in the hub.
+	var hub_src := FileAccess.get_file_as_string("res://scripts/hub.gd")
+	var boot_fn := hub_src.substr(hub_src.find("func _boot_park()"))
+	# Cut at the first doc comment or next function, so the pinned body is
+	# only _boot_park's own lines.
+	var cut := boot_fn.length()
+	for marker in ["\n## ", "\nfunc "]:
+		var at := boot_fn.find(marker, 1)
+		if at != -1:
+			cut = mini(cut, at)
+	boot_fn = boot_fn.substr(0, cut)
+	_check("the debug bypass swaps scenes directly and never writes the profile",
+		boot_fn.contains("change_scene_to_file") and not boot_fn.contains("request_zone")
+		and not boot_fn.contains("SaveStore") and not boot_fn.contains("save")
+		and not boot_fn.contains("profile"),
+		"body=%s" % boot_fn.strip_edges())
+	_check("the debug bypass never touches the routing guard",
+		not hub_src.contains("_routing"))
+	_check("the debug bypass is scheduled exactly once per launch",
+		hub_src.count("call_deferred(\"_boot_park\")") == 1)
 
 	for i in 5:
 		await get_tree().process_frame
@@ -1689,6 +1745,36 @@ func _run() -> void:
 	var from_future: Dictionary = SaveStore.load_profile(test_path)
 	_check("save store refuses to clobber a newer profile",
 		int(from_future["tokens"]) == 0 and FileAccess.get_file_as_string(test_path).contains("999"))
+	# Future-version save guard (R0-B2): the file above was hand-written by
+	# a "newer build" (version 999). save_profile must refuse it: false, a
+	# warning, and every byte untouched - including no .tmp and no .old.
+	# Start from a clean slate: the round-trip above left a legitimate .old
+	# behind, and the guard must neither create nor touch sidecar files.
+	for sidecar in [".tmp", ".old"]:
+		if test_dir.file_exists(test_path.get_file() + sidecar):
+			test_dir.remove(test_path.get_file() + sidecar)
+	var future_bytes := FileAccess.get_file_as_string(test_path)
+	var future_save := SaveStore.save_profile(seeded, test_path)
+	_check("save store refuses a future-version overwrite",
+		future_save == false
+		and FileAccess.get_file_as_string(test_path) == future_bytes
+		and future_bytes.contains("999")
+		and not test_dir.file_exists(test_path.get_file() + ".tmp")
+		and not test_dir.file_exists(test_path.get_file() + ".old"),
+		"save=%s" % str(future_save))
+	# A current-version file must still save normally right after the refusal.
+	var cur_path := "user://selftest_current_version.json"
+	if test_dir.file_exists(cur_path):
+		test_dir.remove(cur_path)
+	var cur := SaveStore.blank()
+	cur["tokens"] = 3
+	var cur_saved := SaveStore.save_profile(cur, cur_path)
+	var cur_back: Dictionary = SaveStore.load_profile(cur_path)
+	_check("a normal save still works on a current-version file",
+		cur_saved == true and int(cur_back.get("version", -1)) == SaveStore.VERSION
+		and int(cur_back.get("tokens", -1)) == 3,
+		"saved=%s version=%s tokens=%s" % [str(cur_saved), str(cur_back.get("version")), str(cur_back.get("tokens"))])
+	test_dir.remove(cur_path)
 	for suffix in ["", ".tmp", ".old", ".corrupt"]:
 		if test_dir.file_exists(test_path.get_file() + suffix):
 			test_dir.remove(test_path.get_file() + suffix)

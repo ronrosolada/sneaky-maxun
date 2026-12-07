@@ -63,6 +63,14 @@ static func load_profile(path: String = DEFAULT_PATH) -> Dictionary:
 
 
 static func save_profile(profile: Dictionary, path: String = DEFAULT_PATH) -> bool:
+	# R0-B2 future-version guard: a profile written by a newer build must
+	# survive this build's saves. Refuse before touching any byte - not the
+	# file, not .tmp, not .old - warn, and report failure. Corrupt or absent
+	# files are not future files: they read as -1 and save normally.
+	var stored := _stored_version(path)
+	if stored > VERSION:
+		push_warning("SaveStore: refusing to overwrite %s (stored version %d > schema %d)" % [path, stored, VERSION])
+		return false
 	var data := _normalise(profile)
 	data["version"] = VERSION
 	var tmp := path + ".tmp"
@@ -74,6 +82,27 @@ static func save_profile(profile: Dictionary, path: String = DEFAULT_PATH) -> bo
 	f.flush()
 	f.close()
 	return _replace(tmp, path)
+
+
+## Read only the stored `version` of an existing profile file. Returns -1
+## when the file is absent, unreadable, corrupt or not a dictionary - none
+## of those is a newer-build save, so the guard leaves them to the normal
+## save path (a corrupt file gets overwritten, exactly as before).
+static func _stored_version(path: String) -> int:
+	if not FileAccess.file_exists(path):
+		return -1
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return -1
+	var text := f.get_as_text()
+	f.close()
+	var json := JSON.new()
+	if json.parse(text) != OK:
+		return -1
+	var parsed: Variant = json.data
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return -1
+	return int((parsed as Dictionary).get("version", 0))
 
 
 ## Coerce every field to its expected type. A profile that has been hand-edited
