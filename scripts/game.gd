@@ -13,6 +13,11 @@ const TREE_VARIANTS: Array[String] = ["tree_large", "tree_large_b", "tree_large_
 ## Width and alpha of the ramp strokes that carry the path edge out into the
 ## grass. The widest band is the faintest, so the track reads as worn in.
 const PATH_EDGE_RAMP := [[58.0, 0.30], [56.0, 0.52], [54.0, 0.74], [52.0, 0.90]]
+## The path tile is 64px: transparent rows 0-12, a 5px rim at 13-17 and 46-50,
+## and the 28px sand body at rows 18-45. Stamps paint only the body.
+const PATH_BAND_H := 38.0
+const PATH_TILE_BODY_Y := 18.0
+const PATH_TILE_BODY_H := 28.0
 ## Length of one ragged verge run, and how much of a run may fall away to lawn.
 const VERGE_RUN := 26.0
 
@@ -94,6 +99,9 @@ func _ready() -> void:
 	_ambient.name = "Ambient"
 	add_child(_ambient)
 	# Light from one side, or the whole park reads as an evenly lit diagram.
+	# The path quads run u with distance, so the tile has to wrap rather than
+	# clamp at the right edge of its cell.
+	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_sun = SunGrade.new()
 	_sun.name = "SunGrade"
 	add_child(_sun)
@@ -599,6 +607,9 @@ func path_spine() -> PackedVector2Array:
 
 
 func path_geometry() -> PackedVector2Array:
+		# 7 passes, not more: Chaikin doubles the point count each time, so 10 passes
+	# lands ~8k points with sub-pixel segments whose direction is float noise —
+	# the bend check reads that as a 72-degree corner.
 	return _smooth(path_spine(), 7)
 
 
@@ -823,10 +834,12 @@ func _draw() -> void:
 			run += VERGE_RUN
 	for band in PATH_EDGE_RAMP.slice(2):
 		draw_polyline(path, Color(0.43, 0.34, 0.22, band[1]), band[0], true)
-	draw_polyline(path, Color(0.43, 0.34, 0.22), 50.0, true)
-	draw_polyline(path, Color(0.62, 0.50, 0.33), 48.0, true)
-	# The smoothed polyline already joins continuously. Per-point disks would
-	# widen the track and stack translucent wash over its texture.
+	draw_colored_polygon(_path_strip(path, 25.0), Color(0.43, 0.34, 0.22))
+	draw_colored_polygon(_path_strip(path, 24.0), Color(0.62, 0.50, 0.33))
+	# Filled strips, not wide strokes: a wide polyline joints at every vertex,
+	# and on a bend that joint is a notch no amount of stamping can cover - the
+	# "blunt wedge" an art review read as a bridge. An offset polygon turns with
+	# the spine instead, so the walkable width is smooth by construction.
 
 	# The pack ships seamless path tiles; laying them along the same spine
 	# gives the track texture instead of a flat brown stroke.
@@ -844,31 +857,29 @@ func _draw() -> void:
 		if tile:
 			path_hs.append(tile)
 	if not path_hs.is_empty():
-		var stamp := 0
-		var step := 48.0
-		var total := 0.0
-		for i in range(path.size() - 1):
-			total += path[i].distance_to(path[i + 1])
+		# Textured quads laid on the SAME offset points as the strip, not free
+		# stamps: a 64px stamp on a 48px track sticks out past the outline at
+		# every bend, and those straight ends are what cut an angular step into
+		# the lawn. Sharing the outline means the texture cannot cross it, while
+		# u runs with distance along the spine so the tile repeats every 64px
+		# instead of being squeezed per segment.
+		var sides := _path_offsets(path, PATH_BAND_H * 0.5)
+		var lside: PackedVector2Array = sides[0]
+		var rside: PackedVector2Array = sides[1]
+		var v0 := PATH_TILE_BODY_Y / 64.0
+		var v1 := (PATH_TILE_BODY_Y + PATH_TILE_BODY_H) / 64.0
 		var travelled := 0.0
-		while travelled < total:
-			var at := _point_along(path, travelled)
-			# Take the heading from the segment containing this stamp. Sampling a
-			# point `step` ahead crosses the bend, so the last tile before every
-			# corner used to be rotated onto the chord and cut across it.
-			var ang := 0.0
-			var run := 0.0
-			for i in range(path.size() - 1):
-				var seg := path[i].distance_to(path[i + 1])
-				if travelled <= run + seg:
-					ang = (path[i + 1] - path[i]).angle()
-					break
-				run += seg
-			var sw := 64.0
-			draw_set_transform(at, ang, Vector2.ONE)
-			draw_texture_rect(path_hs[stamp % path_hs.size()], Rect2(Vector2(-sw, -sw) * 0.5, Vector2(sw, sw)), false)
-			stamp += 1
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			travelled += step
+		for i in range(path.size() - 1):
+			var seg := path[i].distance_to(path[i + 1])
+			if seg <= 0.001:
+				continue
+			var tex := path_hs[int(travelled / 34.0) % path_hs.size()]
+			var u0 := travelled / 64.0
+			var u1 := (travelled + seg) / 64.0
+			var quad := PackedVector2Array([lside[i], rside[i], rside[i + 1], lside[i + 1]])
+			var uvs := PackedVector2Array([Vector2(u0, v0), Vector2(u0, v1), Vector2(u1, v1), Vector2(u1, v0)])
+			draw_polygon(quad, PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE]), uvs, tex)
+			travelled += seg
 	# The track's outline used to run unbroken, which Planie read as a ribbon
 	# laid over the lawn. Tufts straddle that edge so grass bites in.
 	_draw_path_fringe(path)
@@ -1056,6 +1067,36 @@ func _draw() -> void:
 
 
 ## Returns the point `dist` pixels along a polyline.
+## Offset points down both sides of the spine, sharing one averaged-tangent
+## normal so a bend carries the outline round with it instead of cutting the
+## corner. Returns [left, right].
+func _path_offsets(path: PackedVector2Array, half: float) -> Array:
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	for i in path.size():
+		var t: Vector2
+		if i == 0:
+			t = path[1] - path[0]
+		elif i == path.size() - 1:
+			t = path[i] - path[i - 1]
+		else:
+			t = path[i + 1] - path[i - 1]
+		t = t.normalized()
+		var n := Vector2(-t.y, t.x) * half
+		left.append(path[i] + n)
+		right.append(path[i] - n)
+	return [left, right]
+
+
+func _path_strip(path: PackedVector2Array, half: float) -> PackedVector2Array:
+	var sides := _path_offsets(path, half)
+	var poly: PackedVector2Array = sides[0]
+	var right: PackedVector2Array = sides[1]
+	right.reverse()
+	poly.append_array(right)
+	return poly
+
+
 func _smooth(pts: PackedVector2Array, passes: int) -> PackedVector2Array:
 	# Chaikin: repeatedly cut each corner at a quarter and a three-quarter, which
 	# converges on a curve while keeping the endpoints pinned.

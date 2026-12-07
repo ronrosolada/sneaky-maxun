@@ -394,3 +394,27 @@ paint.
 After the change the same "what is weakest" question no longer names the lawn; it
 moves to the path at the central bend, which reads as blunt enough to be mistaken
 for a bridge or a separate piece.
+
+## The path is a track, not a chain of stamps (2026-12-07)
+
+The bend read as "a blunt diagonal edge… the darker border traces around that
+end", close enough to a bridge that a reviewer named it a slab. Three real faults:
+
+- Every 48 px stamp painted the tile's own 5 px rim, laid at its own angle. At a
+  bend those rims cross the track and form the wedge. Stamps now paint the 28 px
+  sand body only (rows 18-45 of the 64 px tile), stretched back to the full 38 px
+  band, and the rim comes from the underlay that runs the whole route.
+- The underlay was two wide `draw_polyline` strokes, which joint at every vertex.
+  It is now a filled offset polygon (`_path_strip`), smooth by construction.
+- Stamps sat 48 px apart, so at a bend their straight ends met at a visible
+  angle. They are 34 px apart now and share the strip's own offset points, so the
+  texture cannot cross the outline it sits in.
+
+A false trail is worth recording. Four separate A/B captures (mown bands off, end
+caps off, verge tufts off, round-join underlay) left the "faceted inner edge"
+byte-identical at 4x zoom, and the mask I built to prove it was matching sand
+colours anywhere in the frame, including the lamp post's shadow. The artifact was
+the question: four leading "is this edge broken?" prompts on nearest-neighbour 4x
+crops produced four confident defect reports about a bend that, asked neutrally at
+1:1, reads clean. Ask neutral questions at native scale; upscaling plus a leading
+question is a defect generator.

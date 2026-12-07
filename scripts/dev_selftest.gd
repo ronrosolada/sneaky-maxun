@@ -1167,7 +1167,15 @@ func _run() -> void:
 		and head_open.dot(Vector2.RIGHT) > 0.99 and tail_open.dot(Vector2.LEFT) > 0.99,
 		"head=%s tail=%s" % [str(head_open), str(tail_open)])
 	_check("path generator emits every scatter", build_src.contains("for v in range(3 if kind == 'straight_h' else 1):"))
-	_check("path stamps cycle through the scatters", game_src.contains("path_hs[stamp % path_hs.size()]") and game_src.contains("stamp += 1"))
+	_check("path textures cycle through the scatters",
+		game_src.contains("path_hs[int(travelled / 34.0) % path_hs.size()]"),
+		"texture bucket moved")
+	# The quads must be built from the same offsets as the strip polygon: free
+	# stamps wider than the track are what cut an angular step into the lawn at
+	# every bend.
+	_check("path texture shares the outline that clips it",
+		game_src.contains("var sides := _path_offsets(path, PATH_BAND_H * 0.5)"),
+		"quads no longer share the strip offsets")
 	# Threat clarity is gameplay, not decoration: the edge ray must actually
 	# strengthen as exposure rises, or a hunting ranger's cone reads as calm.
 	var calm_ink: Vector2 = guard.cone_edge_ink(0.0)
