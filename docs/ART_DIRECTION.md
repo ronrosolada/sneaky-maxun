@@ -85,6 +85,24 @@ Reference screenshots use a brighter, more saturated green than the earlier proc
 - Icons: solid fills, no outline-only icons. Acorn, eye/detection, clock, hand/interact, exclamation, check, lock, arrow.
 - HUD: minimal. Top-left objective, top-right timer, centre detection meter only when alert is rising. Do not cover the play field with permanent panels.
 
+### Illustrated trailhead (V1)
+
+The hub is an exception to the cream-panel treatment. Use the original title-free
+park key art, scaled to cover with a center crop: at 1280×720 it shows the full
+composition; at 1280×854 it trims the sides rather than stretching the art.
+Keep Maxun and the acorn in the bright clearing on the left. The right-side
+forest-green shade reduces competition from scenery without darkening Maxun.
+
+The cream-and-gold **SNEAKY MAXUN** mark is original hand-drawn vector lettering
+from `assets/source/promotional.py`, not an embedded font. The graphic carries
+the accessible title. Opaque evergreen holds the three live cream stat labels;
+the existing clock and acorn sit alongside an original ribbon-and-rosette badge.
+PLAY is a real gold button with a darker inset press and cream focus outline.
+The art and shade don't take pointer input. No reference artwork is included.
+
+Seeded desktop captures: [1280×720](screenshots/desktop-hub-720.png) and
+[1280×854](screenshots/desktop-hub.png). Capture recipes are in [QA](QA.md).
+
 ## 9. Animation and effects
 
 - Walk cycles are the main motion. Add a small dust puff on sprint/step, a leaf rustle when entering a bush, and a ripple when crossing water.

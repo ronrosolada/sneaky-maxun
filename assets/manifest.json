@@ -1850,6 +1850,64 @@
       "provenance": "programmatic vector"
     },
     {
+      "path": "assets/pilot/ui/icon_badge.png",
+      "pixel_size": [
+        64,
+        64
+      ],
+      "anchor": [
+        32,
+        32
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          64,
+          64
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "icon",
+        "hub"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
+      "path": "assets/pilot/ui/hub_wordmark.png",
+      "pixel_size": [
+        720,
+        354
+      ],
+      "anchor": [
+        360,
+        177
+      ],
+      "frame_grid": {
+        "columns": 1,
+        "rows": 1,
+        "cell_size": [
+          720,
+          354
+        ]
+      },
+      "row_order": [
+        "static"
+      ],
+      "fps": 0,
+      "tags": [
+        "ui",
+        "lettering",
+        "hub"
+      ],
+      "provenance": "programmatic vector"
+    },
+    {
       "path": "assets/pilot/ui/panel_9slice.png",
       "pixel_size": [
         96,
@@ -2078,6 +2136,8 @@
           "assets/pilot/ui/icon_clock.png",
           "assets/pilot/ui/icon_hand.png",
           "assets/pilot/ui/icon_alert.png",
+          "assets/pilot/ui/icon_badge.png",
+          "assets/pilot/ui/hub_wordmark.png",
           "assets/pilot/ui/panel_9slice.png",
           "assets/pilot/ui/button_9slice.png",
           "assets/pilot/keyart/app_icon_1024.png",

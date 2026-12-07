@@ -1,11 +1,11 @@
 extends Control
-## The procedural hub: the trailhead screen a child lands on before any zone.
+## The illustrated trailhead screen a child lands on before any zone.
 ##
 ## Frozen UI contract (R0-A): a full-rect Control root named Hub, a real
 ## %PlayButton marked PLAY whose `pressed` becomes this node's `play_requested`
 ## signal, and %BestTime / %TotalAcorns / %Badges labels rendered from
-## Globals.profile. Everything is drawn from shapes and system fonts - no
-## textures, no global pause. The hub shows totals and asks permission to
+## Globals.profile. The artwork is decorative; the hub never pauses the tree.
+## The hub shows totals and asks permission to
 ## play; since R0-B the only thing it does with that ask is hand it to
 ## Globals.request_zone("park"), which saves the profile before the scene
 ## swap. The hub still never touches the world itself.
@@ -48,6 +48,11 @@ func _ready() -> void:
 	_font = SystemFont.new()
 	_font.font_names = PackedStringArray(["Roboto", "Noto Sans", "DejaVu Sans"])
 	_font.font_weight = 800
+	$Backdrop.texture = Art.tex("keyart/key_art_1920x1080.png")
+	%TitleArt.texture = Art.tex("ui/hub_wordmark.png")
+	%ClockIcon.texture = Art.tex("ui/icon_clock.png")
+	%AcornIcon.texture = Art.tex("ui/icon_acorn.png")
+	%BadgeIcon.texture = Art.tex("ui/icon_badge.png")
 	_style()
 	%PlayButton.pressed.connect(_on_play_pressed)
 	play_requested.connect(_on_play_requested)
@@ -104,23 +109,27 @@ func _on_play_requested() -> void:
 	Globals.request_zone("park")
 
 
-## Procedural paint: a dark park-green field, cream lettering, one gold PLAY
-## slab. High contrast by construction - the hub is read at arm's length on a
-## tablet, and the PLAY target must win every argument with the stats.
+## Trail-sign styling. The stats plate is opaque so contrast doesn't depend on
+## the scene behind it; PLAY uses the same hit rect in every visual state.
 func _style() -> void:
-	var ink := Color(0.96, 0.94, 0.86)
-	var dim := Color(0.80, 0.84, 0.76)
-	var bg := get_node_or_null("Backdrop") as ColorRect
-	if bg:
-		bg.color = Color(0.09, 0.12, 0.10)
-	%Title.add_theme_font_override("font", _font)
-	%Title.add_theme_font_size_override("font_size", 64)
-	%Title.add_theme_color_override("font_color", ink)
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("162d25")
+	plate.border_color = Color("748455")
+	plate.set_border_width_all(2)
+	plate.set_corner_radius_all(22)
+	plate.content_margin_left = 32.0
+	plate.content_margin_right = 32.0
+	plate.content_margin_top = 14.0
+	plate.content_margin_bottom = 14.0
+	plate.shadow_color = Color(0.02, 0.07, 0.05, 0.55)
+	plate.shadow_size = 8
+	plate.shadow_offset = Vector2(0, 4)
+	%StatsPlate.add_theme_stylebox_override("panel", plate)
 	for label_node in [%BestTime, %TotalAcorns, %Badges]:
 		var label := label_node as Label
 		label.add_theme_font_override("font", _font)
-		label.add_theme_font_size_override("font_size", 30)
-		label.add_theme_color_override("font_color", dim)
+		label.add_theme_font_size_override("font_size", 26)
+		label.add_theme_color_override("font_color", Color("fff4d6"))
 	var play := %PlayButton
 	play.add_theme_font_override("font", _font)
 	play.add_theme_font_size_override("font_size", 52)
@@ -129,18 +138,35 @@ func _style() -> void:
 	play.add_theme_color_override("font_pressed_color", Color(0.23, 0.14, 0.05))
 	play.add_theme_color_override("font_focus_color", Color(0.23, 0.14, 0.05))
 	var face := StyleBoxFlat.new()
-	face.bg_color = Color(0.95, 0.78, 0.30)
-	face.border_color = Color(0.42, 0.28, 0.10)
-	face.set_border_width_all(4)
-	face.set_corner_radius_all(18)
+	face.bg_color = Color("f8c959")
+	face.border_color = Color("895429")
+	face.set_border_width_all(3)
+	face.border_width_bottom = 8
+	face.set_corner_radius_all(25)
+	face.shadow_color = Color(0.04, 0.09, 0.06, 0.67)
+	face.shadow_size = 8
+	face.shadow_offset = Vector2(0, 5)
 	face.content_margin_left = 48.0
 	face.content_margin_right = 48.0
-	face.content_margin_top = 24.0
-	face.content_margin_bottom = 24.0
-	var hover := face.duplicate()
-	hover.bg_color = Color(0.98, 0.83, 0.38)
-	var pressed := face.duplicate()
-	pressed.bg_color = Color(0.88, 0.70, 0.24)
+	face.content_margin_top = 18.0
+	face.content_margin_bottom = 20.0
+	var hover := face.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("ffdc77")
+	var pressed := face.duplicate() as StyleBoxFlat
+	pressed.bg_color = Color("e6a643")
+	pressed.border_width_top = 8
+	pressed.border_width_bottom = 3
+	pressed.content_margin_top = 20.0
+	pressed.content_margin_bottom = 18.0
+	pressed.shadow_size = 3
+	pressed.shadow_offset = Vector2(0, 2)
+	var focus := StyleBoxFlat.new()
+	focus.draw_center = false
+	focus.border_color = Color("fff4d6")
+	focus.set_border_width_all(3)
+	focus.set_corner_radius_all(29)
+	focus.set_expand_margin_all(5)
 	play.add_theme_stylebox_override("normal", face)
 	play.add_theme_stylebox_override("hover", hover)
 	play.add_theme_stylebox_override("pressed", pressed)
+	play.add_theme_stylebox_override("focus", focus)

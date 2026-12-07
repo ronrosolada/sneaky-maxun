@@ -123,7 +123,9 @@ func _run() -> void:
 	var hub_prev_path: String = Globals.profile_path
 	Globals.profile = SaveStore.blank()
 	var hub: Control = HubScene.instantiate()
-	add_child(hub)
+	# Put this copy above the live controls in GUI hit-test order; the
+	# autoload's own children sit behind the launch scene.
+	get_tree().current_scene.add_child(hub, true)
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var hub_rect: Rect2 = hub.get_global_rect()
@@ -180,6 +182,7 @@ func _run() -> void:
 				hub_fits = false
 				hub_note += "%s=%s beyond %s; " % [n.name, str(r), str(hub_fit_view)]
 	_check("nothing clips at 1280x720 or 1280x854", hub_fits, hub_note)
+	await _probe_illustrated_hub(hub, hub_seeded)
 	hub_win.size = hub_orig
 	await get_tree().process_frame
 	var hub_play_rect: Rect2 = hub_play.get_global_rect()
@@ -214,14 +217,26 @@ func _run() -> void:
 	Globals.profile["flags"]["route_sentinel"] = true
 	var live_hub: Control = get_tree().current_scene
 	var live_play: Button = live_hub.get_node("%PlayButton")
-	live_play.emit_signal("pressed")
-	var disk_parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(Globals.profile_path))
+	var live_window := live_hub.get_window()
+	var live_size := live_window.size
+	live_window.size = Vector2i(1280, 720)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var press_count := [0]
+	live_play.pressed.connect(func() -> void: press_count[0] += 1)
+	_click_hub_play(live_play)
+	var disk_json := JSON.new()
+	var disk_parsed: Variant = null
+	if disk_json.parse(FileAccess.get_file_as_string(Globals.profile_path)) == OK:
+		disk_parsed = disk_json.data
 	var disk_flags: Dictionary = disk_parsed.get("flags", {}) if disk_parsed is Dictionary else {}
 	var still_hub: Node = get_tree().current_scene
+	_check("GUI pointer press activates the live PLAY once", press_count[0] == 1)
 	_check("PLAY saves the profile before the scene changes",
 		disk_flags.get("route_sentinel") == true and still_hub == live_hub,
 		"sentinel=%s scene=%s" % [str(disk_flags.get("route_sentinel")),
 			str(still_hub.scene_file_path if still_hub != null else "null")])
+	live_window.size = live_size
 
 	# The deferred swap must land in the park. Bounded waits so a failure
 	# reports a check name instead of hanging the suite.
@@ -2179,6 +2194,135 @@ func _run() -> void:
 func _rects_overlap(a: Rect2, b: Rect2) -> bool:
 	return a.end.x > b.position.x and b.end.x > a.position.x \
 		and a.end.y > b.position.y and b.end.y > a.position.y
+
+
+func _click_hub_play(button: Button) -> void:
+	var center := button.get_global_rect().get_center()
+	for down in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = center
+		event.global_position = center
+		event.pressed = down
+		button.get_viewport().push_input(event, true)
+
+
+## V1 illustrated-hub probe contract. Stable scene-node hooks the illustrated
+## hub must keep, with the texture bindings asserted here. Every binding is a
+## resource_path under Art.ROOT (res://assets/pilot/):
+##   Backdrop     TextureRect, full-viewport key art: keyart/key_art_1920x1080.png
+##   %TitleArt    TextureRect wordmark: ui/hub_wordmark.png, carrying
+##                accessibility_name == "SNEAKY MAXUN" as its text equivalent
+##   %ClockIcon   TextureRect stat icon: ui/icon_clock.png
+##   %AcornIcon   TextureRect stat icon: ui/icon_acorn.png
+##   %BadgeIcon   TextureRect stat icon: ui/icon_badge.png
+##   %StatsPlate  Container enclosing the three icon+label rows
+##   %PlayButton  Button (frozen R0-A hook), at least 48 px per axis, with its
+##                own focus and pressed stylebox overrides distinct from normal
+##   %BestTime / %TotalAcorns / %Badges  Labels (frozen R0-A hooks)
+## Every decorative layer must be MOUSE_FILTER_IGNORE, so a real pointer press
+## falls through the art and only %PlayButton consumes it. The probe copy's
+## play_requested routing handler is already disconnected by the legacy probe,
+## so these clicks never save or route; the live-hub press below is the one
+## that exercises the real save-before-route contract.
+func _probe_illustrated_hub(hub: Control, seeded: Dictionary) -> void:
+	var bindings := {
+		"Backdrop": "keyart/key_art_1920x1080.png", "%TitleArt": "ui/hub_wordmark.png",
+		"%ClockIcon": "ui/icon_clock.png", "%AcornIcon": "ui/icon_acorn.png",
+		"%BadgeIcon": "ui/icon_badge.png",
+	}
+	var bindings_ok := true
+	for path: String in bindings:
+		var art := hub.get_node_or_null(path) as TextureRect
+		bindings_ok = art != null and art.texture != null and art.visible \
+			and art.texture.resource_path == Art.ROOT + bindings[path] \
+			and art.mouse_filter == Control.MOUSE_FILTER_IGNORE and bindings_ok
+	_check("hub binds the five visible, input-transparent art textures", bindings_ok)
+	var play := hub.get_node("%PlayButton") as Button
+	var title := hub.get_node_or_null("%TitleArt") as TextureRect
+	_check("illustrated title has an accessible text equivalent",
+		title != null and title.accessibility_name == "SNEAKY MAXUN")
+	_check("PLAY is focusable, with separate focus and pressed styles",
+		play.focus_mode == Control.FOCUS_ALL and not play.disabled
+		and play.has_theme_stylebox_override("focus")
+		and play.has_theme_stylebox_override("pressed")
+		and play.get_theme_stylebox("normal") != play.get_theme_stylebox("pressed"))
+	for size in [Vector2i(1280, 720), Vector2i(1280, 854)]:
+		hub.get_window().size = size
+		for profile_name in ["empty", "seeded"]:
+			Globals.profile = SaveStore.blank() if profile_name == "empty" else seeded
+			hub.refresh_totals()
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var view := hub.get_viewport().get_visible_rect()
+			var play_rect := play.get_global_rect()
+			var backdrop := hub.get_node("Backdrop") as Control
+			var plate := hub.get_node_or_null("%StatsPlate") as Control
+			var reasons: PackedStringArray = []
+			if not view.size.is_equal_approx(Vector2(size)):
+				reasons.append("viewport %s is not %s" % [str(view.size), str(Vector2(size))])
+			if not view.encloses(play_rect):
+				reasons.append("PLAY is clipped: %s" % str(play_rect))
+			if not backdrop.get_global_rect().encloses(view):
+				reasons.append("backdrop does not cover the viewport")
+			if play_rect.size.x < 48.0 or play_rect.size.y < 48.0:
+				reasons.append("PLAY is below 48 px per axis: %s" % str(play_rect.size))
+			if title == null:
+				reasons.append("missing the %TitleArt hook")
+			if plate == null:
+				reasons.append("missing the %StatsPlate hook")
+			if title != null and plate != null:
+				var title_rect := title.get_global_rect()
+				var plate_rect := plate.get_global_rect()
+				if not view.encloses(title_rect):
+					reasons.append("title is clipped: %s" % str(title_rect))
+				if not view.encloses(plate_rect):
+					reasons.append("stats plate is clipped: %s" % str(plate_rect))
+				if title_rect.end.y > play_rect.position.y:
+					reasons.append("title is not above PLAY")
+				if play_rect.end.y > plate_rect.position.y:
+					reasons.append("PLAY is not above the stats plate")
+				for layer in [["%TitleArt", "%PlayButton"], ["%TitleArt", "%StatsPlate"],
+						["%PlayButton", "%StatsPlate"]]:
+					var layer_a := hub.get_node_or_null(layer[0]) as Control
+					var layer_b := hub.get_node_or_null(layer[1]) as Control
+					if layer_a != null and layer_b != null \
+							and _rects_overlap(layer_a.get_global_rect(), layer_b.get_global_rect()):
+						reasons.append("%s overlaps %s" % [layer[0], layer[1]])
+				var last_bottom := plate_rect.position.y
+				for pair in [["%ClockIcon", "%BestTime"], ["%AcornIcon", "%TotalAcorns"],
+						["%BadgeIcon", "%Badges"]]:
+					var icon := hub.get_node_or_null(pair[0]) as TextureRect
+					var label := hub.get_node(pair[1]) as Label
+					var label_rect := label.get_global_rect()
+					var icon_rect := icon.get_global_rect() if icon != null else Rect2()
+					if icon == null:
+						reasons.append("missing the %s hook" % pair[0])
+					elif not icon_rect.has_area():
+						reasons.append("%s has no laid-out area" % pair[0])
+					if not label_rect.has_area():
+						reasons.append("%s has no laid-out area" % pair[1])
+					if icon != null:
+						if not plate_rect.encloses(icon_rect.merge(label_rect)):
+							reasons.append("the %s row escapes the stats plate" % pair[0])
+						if icon_rect.end.x > label_rect.position.x:
+							reasons.append("%s is not left of %s" % [pair[0], pair[1]])
+						if minf(icon_rect.position.y, label_rect.position.y) < last_bottom:
+							reasons.append("the %s row overlaps the row above" % pair[0])
+						if _rects_overlap(icon_rect, label_rect):
+							reasons.append("%s overlaps its own %s label" % [pair[0], pair[1]])
+						if label_rect.size.x < label.get_minimum_size().x:
+							reasons.append("%s is narrower than its minimum width" % pair[1])
+					last_bottom = maxf(icon_rect.end.y, label_rect.end.y)
+			_check("illustrated hub fits %s at %s with a usable PLAY target" % [profile_name, size],
+				reasons.is_empty(), "viewport=%s play=%s%s" % [view, play_rect,
+					"" if reasons.is_empty() else "; " + "; ".join(reasons)])
+		var presses := [0]
+		var count_press := func() -> void: presses[0] += 1
+		play.pressed.connect(count_press)
+		_click_hub_play(play)
+		play.pressed.disconnect(count_press)
+		_check("the illustrated hub receives a PLAY click at %s" % str(size), presses[0] == 1)
 
 
 ## Opt-in, read-only second-launch proof (--selftest-resume): boots the real
