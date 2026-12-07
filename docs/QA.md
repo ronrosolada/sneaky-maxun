@@ -318,3 +318,22 @@ Shipped as `CONE_FILL_CALM = 0.45` with `CONE_FILL_ALERT = 0.58` so urgency stil
 buys contrast. The `y` component of `vision_opacity()` is not read by any draw
 call (only the selftest), and a 0.45/0.24 capture is byte-identical to
 0.45/0.36 — confirmed before shipping.
+
+## Characters are planted, not hovering (2026-12-07)
+
+Trees, props, benches and walls all drew a contact shadow; the player and the
+ranger did not, which is why they read as hovering in the same frame. Both now
+carry `scripts/contact_shadow.gd`, which reuses the park's own recipe (a
+`SHADOW_CORE_A` core plus two `SHADOW_PASS_A` passes of
+`characters/contact_shadow.png`) rather than one sprite of that texture — a
+single pass measured as a pale smudge at 86 changed pixels, the stacked recipe
+lands 224 px with a peak of 25/255 under Maxun.
+
+The ranger's shadow is `top_level`, because his node rotates to face his patrol
+and a child shadow would orbit his feet. It stays flat on the lawn (rotation 0)
+and tracks him, both pinned in the selftest along with the z-order and a check
+that the recipe's constants match `game.gd`'s. On the dark trail the shadow is
+nearly invisible, which is correct — dark on dark.
+
+First pass was 0.62 x 0.20 of the body, which read "somewhat heavy and diffuse,
+a little muddy"; 0.54 x 0.16 at 0.85 strength sits clean under the feet.

@@ -53,6 +53,20 @@ func _ready() -> void:
 	_sprite.z_index = 1
 	add_child(_sprite)
 
+	# The lawn had nothing dark under him, so he floated over the grass while
+	# every tree and prop was planted. Feet sit at y 38.5 in his own space.
+	var feet := Vector2(0, 38.5)
+	var frame_tex := _sprite.sprite_frames.get_frame_texture("idle_down", 0)
+	var body := frame_tex.get_size() * SPRITE_BASE_SCALE if frame_tex != null else Vector2(64, 64)
+	var foot_size: Vector2 = preload("res://scripts/contact_shadow.gd").size_for(body)
+	var shadow: Node2D = preload("res://scripts/contact_shadow.gd").make(foot_size.x, foot_size.y, 0.85)
+	if shadow != null:
+		# Relative to Maxun (z 6), so -1 sits under his sprite and still over
+		# the world layer where the props live.
+		shadow.z_index = -1
+		shadow.position = feet + Vector2(0, -4)
+		add_child(shadow)
+
 	# Above the scenery overlay (z 8): cover must not hide the stance cue.
 	_ring = preload("res://scripts/status_ring.gd").new()
 	_ring.z_index = 9

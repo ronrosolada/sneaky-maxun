@@ -991,6 +991,33 @@ func _run() -> void:
 	_check("capture freeze parks the ranger on his mark", parked_drift < 0.5 and home_drift < 0.5,
 		"drift=%.2fpx from_mark=%.2fpx" % [parked_drift, home_drift])
 
+	# Characters are the only objects in the park without a contact shadow, so
+	# they read as hovering while every tree and prop is planted.
+	var player_shadow: Node = game.player.get_node_or_null("ContactShadow")
+	_check("Maxun is planted on the grass by a contact shadow", player_shadow != null, "no ContactShadow child")
+	if player_shadow != null:
+		_check("his shadow sits under the sprite, not over it",
+			(player_shadow as Node2D).z_index < game.player._sprite.z_index,
+			"shadow z=%d sprite z=%d" % [(player_shadow as Node2D).z_index, game.player._sprite.z_index])
+
+	var ranger_shadow: Node = guard.get_node_or_null("ContactShadow")
+	_check("the ranger is planted too", ranger_shadow != null, "no ContactShadow child")
+	if ranger_shadow != null:
+		var shadow_before: Vector2 = (ranger_shadow as Node2D).global_position
+		guard.global_position += Vector2(120, 0)
+		guard._update_sprite()
+		var shadow_after: Vector2 = (ranger_shadow as Node2D).global_position
+		_check("his shadow follows him across the lawn", absf((shadow_after - shadow_before).x - 120.0) < 0.5,
+			"moved %.1f for a 120px walk" % (shadow_after - shadow_before).x)
+		_check("his shadow never tips with his facing", (ranger_shadow as Node2D).rotation == 0.0,
+			"rotation=%.3f" % (ranger_shadow as Node2D).rotation)
+		_check("the character shadow uses the park's own recipe",
+			is_equal_approx(load("res://scripts/contact_shadow.gd").CORE_A, game.SHADOW_CORE_A)
+			and is_equal_approx(load("res://scripts/contact_shadow.gd").PASS_A, game.SHADOW_PASS_A),
+			"core=%.2f pass=%.2f" % [load("res://scripts/contact_shadow.gd").CORE_A, load("res://scripts/contact_shadow.gd").PASS_A])
+		guard.global_position -= Vector2(120, 0)
+		guard._update_sprite()
+
 	# The cone-check stance is the only way the wedge gets judged, so pin its
 	# geometry: a hook that silently parks Maxun at the map origin (as it did
 	# when it ran before the rangers existed) makes every capture meaningless.

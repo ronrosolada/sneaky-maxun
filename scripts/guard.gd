@@ -22,6 +22,7 @@ var seen := false
 var _last_distance := 9999.0
 var _trail := PackedVector2Array()
 var _trail_half := 56.0
+var _shadow: Node2D = null
 var _sprite: AnimatedSprite2D
 
 
@@ -49,6 +50,20 @@ func _ready() -> void:
 	add_child(_sprite)
 	_sprite.global_position = global_position + Vector2(-66, -93)
 	_sprite.play("walk_down")
+
+	# Same grounding as the player: the lawn must not have a floating ranger.
+	# top_level, because this node rotates to face his patrol and a child shadow
+	# would orbit his feet instead of staying flat on the ground.
+	var frame_tex := _sprite.sprite_frames.get_frame_texture("walk_down", 0)
+	var body := frame_tex.get_size() * _sprite.scale if frame_tex != null else Vector2(64, 64)
+	var foot_size: Vector2 = preload("res://scripts/contact_shadow.gd").size_for(body)
+	var shadow: Node2D = preload("res://scripts/contact_shadow.gd").make(foot_size.x, foot_size.y, 0.5)
+	if shadow != null:
+		shadow.top_level = true
+		shadow.z_as_relative = false
+		shadow.z_index = 4
+		add_child(shadow)
+		_shadow = shadow
 	_spawn_pos = global_position
 
 
@@ -111,6 +126,9 @@ func _update_sprite() -> void:
 		return
 	_sprite.global_position = global_position + Vector2(-66, -93)
 	_sprite.rotation = 0.0
+	if _shadow != null:
+		# Stays flat on the lawn while the node rotates to face his patrol.
+		_shadow.global_position = global_position + Vector2(0, 38)
 	var dir := Art.dir_from(facing)
 	var state := "alert" if (seen or Globals.alert > 0.3) else "walk"
 	var anim := "%s_%s" % [state, dir]
