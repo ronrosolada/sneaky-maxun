@@ -78,6 +78,11 @@ var _sfx: Sfx
 var _alert_announced := false
 var _back_busy := false
 var _phase_seen := ""
+var _back_layer: CanvasLayer = null
+var _back_button: Button = null
+## True only for the dev-only --show-title boot. While the legacy card is up
+## and unstarted, the park's own exit button stays hidden: the card owns the screen.
+var _legacy_title := false
 
 
 func _ready() -> void:
@@ -117,6 +122,9 @@ func _ready() -> void:
 	_add_touch_controls()
 	_add_hud()
 	_add_title_screen()
+	# Added after the title screen so _legacy_title is known when the button
+	# is created: the dev-only card stays the only thing on screen until play.
+	_add_back_button()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture="):
 			_capture_mode = true
@@ -168,6 +176,12 @@ func _strike_conecheck_pose() -> void:
 
 
 func _process(delta: float) -> void:
+	# R0-C: the legacy card pauses the tree, so while it owns the screen this
+	# never runs; the moment play starts (card tapped, or the card never
+	# shown) the park's own exit button appears.
+	if _legacy_title and _back_button != null:
+		var card = get_tree().get_first_node_in_group("title")
+		_back_button.visible = card == null or card.is_started()
 	_strike_conecheck_pose()
 	# The day moves only while the run is live. A capture or a test that pinned
 	# the clock must render the same light on every run.
@@ -202,9 +216,13 @@ func _process(delta: float) -> void:
 		"caught":
 			_tick_caught(delta)
 		"won":
+			# Replay is a fresh attempt, not a completion: route it through
+			# the same router as every other navigation (save first, deferred
+			# swap), and keep record_run() out of it - a replayed run never
+			# counts as a win.
 			if Globals.touch_interact or Input.is_key_pressed(KEY_R) or Input.is_key_pressed(KEY_ENTER):
 				Globals.touch_interact = false
-				get_tree().reload_current_scene()
+				Globals.request_zone("park")
 
 	Globals.touch_interact = false
 
@@ -542,31 +560,92 @@ func _add_hud() -> void:
 	canvas.add_child(HudScript.new())
 
 
-## What back means right now: quitting from the title card is correct, but
-## killing the app mid-run loses a child's progress, so back in play returns to
-## the title instead.
+## The park's one visible exit. It rides its own CanvasLayer ABOVE the touch
+## controls (layer 20, full-screen STOP), so the button stays tappable over
+## the joystick/sneak layer; layer 25 keeps it under the legacy title card
+## (30) as well. Top-right, below the clock column: clear of the HUD widgets,
+## the end card and both touch zones, with a 16 px safe margin and a 52 px
+## target - >= 48 logical px at 1280x720 and 1280x854.
+func _add_back_button() -> void:
+	_back_layer = CanvasLayer.new()
+	_back_layer.name = "BackToHubLayer"
+	_back_layer.layer = 25
+	add_child(_back_layer)
+	_back_button = Button.new()
+	_back_button.name = "BackToHubButton"
+	_back_button.text = "BACK TO HUB"
+	_back_button.focus_mode = Control.FOCUS_NONE
+	_back_button.mouse_filter = Control.MOUSE_FILTER_STOP
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.97, 0.93, 0.80, 0.93)
+	style.set_corner_radius_all(7)
+	style.border_color = Color(0.31, 0.23, 0.15, 0.85)
+	style.set_border_width_all(2)
+	style.shadow_color = Color(0.10, 0.08, 0.05, 0.22)
+	style.shadow_size = 3
+	_back_button.add_theme_stylebox_override("normal", style)
+	var hot: StyleBoxFlat = style.duplicate()
+	hot.bg_color = Color(1.0, 0.96, 0.84, 1.0)
+	_back_button.add_theme_stylebox_override("hover", hot)
+	_back_button.add_theme_stylebox_override("pressed", hot)
+	_back_button.add_theme_font_size_override("font_size", 20)
+	_back_button.add_theme_color_override("font_color", Color(0.24, 0.18, 0.11, 1.0))
+	_back_button.anchor_left = 1.0
+	_back_button.anchor_right = 1.0
+	_back_button.offset_left = -216.0
+	_back_button.offset_right = -16.0
+	_back_button.offset_top = 70.0
+	_back_button.offset_bottom = 122.0
+	_back_button.pressed.connect(_on_back_to_hub_pressed)
+	_back_layer.add_child(_back_button)
+	# While the legacy card (dev-only) is up and unstarted it owns the whole
+	# screen; the park button only appears once play has actually started.
+	_back_button.visible = not _legacy_title
+
+
+## What back means now: the park is a zone you can leave, so back routes home
+## through the router. The one exception is the legacy title card (dev-only
+## --show-title): an UNSTARTED card still quits, exactly as it always did. A
+## started card is no longer special - the run simply ends by routing home,
+## and the next park _ready() resets attempt state. This replaces the old
+## "mid-run back reloads the park behind the title card" behaviour: the card
+## is a dev-only relic now, so back in a live park simply leaves.
 func back_action() -> String:
 	var card := get_tree().get_first_node_in_group("title")
-	if card == null or not card.is_started():
+	if card != null and not card.is_started():
 		return "quit"
-	return "title"
+	return "hub"
 
 
+## One handler for all three back inputs: the BACK TO HUB button, Esc /
+## ui_cancel, and the Android go-back notification. Every live park phase
+## leaves through the router (save first, then the deferred swap); back never
+## quits or reloads the park outside the legacy unstarted overlay.
 func _handle_back() -> void:
-	# Android can deliver both the button and the key for one press; reloading
-	# the scene twice in a frame would restart the run twice.
+	# Android can deliver both the button and the key for one press; the
+	# guard makes the second delivery a no-op.
 	if _back_busy:
 		return
-	_back_busy = true
 	if back_action() == "quit":
+		_back_busy = true
 		get_tree().quit()
 		return
-	reset_run_state()
-	get_tree().reload_current_scene()
+	# A refused route (e.g. the save failed) must not clear run state or
+	# advance the ledger: stay in the park, keep the button pressable, and
+	# let the next press retry. The next park _ready() resets attempt state.
+	if Globals.request_zone("hub"):
+		_back_busy = true
 
 
-## Clear everything a fresh run owns. Scene reload rebuilds the acorns; this is
-## only the global state that would otherwise leak into the next run.
+func _on_back_to_hub_pressed() -> void:
+	# The button joins Esc and the Android go-back in the single handler, so
+	# all three exits behave identically in every live phase.
+	_handle_back()
+
+
+## Clear everything a fresh run owns. The suite's walk helpers call it
+## directly; the back path never does - a refused route keeps every bit of
+## state, and the next park _ready() runs the Globals reset for a fresh attempt.
 func reset_run_state() -> void:
 	Globals.acorns = 0
 	Globals.alert = 0.0
@@ -594,6 +673,10 @@ func _add_title_screen() -> void:
 	if not ("--show-title" in OS.get_cmdline_user_args()):
 		return
 	add_child(TitleScript.new())
+	# R0-C: flag the dev-only card so _add_back_button() starts the park exit
+	# hidden; the _process() gate reveals it only once play has begun (the card
+	# pauses the tree while it is up, so the gate cannot run until then anyway).
+	_legacy_title = true
 
 
 # --- ground and prop painting ------------------------------------------

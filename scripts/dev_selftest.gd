@@ -22,7 +22,13 @@ const HUB_SCENE := "res://scenes/hub.tscn"
 
 
 func _ready() -> void:
-	if not "--selftest" in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	if "--selftest-resume" in args:
+		# Opt-in, read-only second-launch proof: boots the real scene with
+		# the real XDG profile and only asserts what disk already holds.
+		_run_resume.call_deferred()
+		return
+	if not "--selftest" in args:
 		return
 	# Saves are part of the system under test, so the suite must not touch the
 	# player's real profile. The gate test below drives a genuine win, which
@@ -522,9 +528,13 @@ func _run() -> void:
 	_check("bush cover active", game.is_in_bush(acorns[0].global_position))
 	_check("open ground is not cover", not game.is_in_bush(Vector2(720, 1160)))
 
-	# Back must not kill a run in progress, and must quit while the card is up.
-	# The suite has no card of its own, so build one: null card and a live card
-	# that has not been tapped are both "quit".
+	# R0-C: back in a live park leaves for the hub through the router; only
+	# the legacy UNSTARTED title overlay (dev-only --show-title) still quits.
+	# This replaces the old check, which expected mid-run back to return to
+	# the card: the card is a dev-only relic now, so a live park returns
+	# "hub" and only an unstarted card quits. The suite has no card of its
+	# own, so build one: no card is "hub", an unstarted card is "quit", and
+	# a started card is "hub" again.
 	var back_no_card: String = game.back_action()
 	var title_script := load("res://scripts/title_screen.gd")
 	var card = title_script.new()
@@ -532,8 +542,8 @@ func _run() -> void:
 	var back_on_card: String = game.back_action()
 	card._start()
 	var back_midrun: String = game.back_action()
-	_check("back quits from the card and returns to it mid-run",
-		back_no_card == "quit" and back_on_card == "quit" and back_midrun == "title",
+	_check("back in a live park returns to the hub; the legacy unstarted overlay quits",
+		back_no_card == "hub" and back_on_card == "quit" and back_midrun == "hub",
 		"none=%s card=%s midrun=%s" % [back_no_card, back_on_card, back_midrun])
 	card.queue_free()
 	# Source-level on purpose: actually pressing Esc would quit or reload the
@@ -543,6 +553,26 @@ func _run() -> void:
 	_check("back is wired to the key and the Android button",
 		back_src.contains("is_action_pressed(\"ui_cancel\")") and back_src.contains("NOTIFICATION_WM_GO_BACK_REQUEST"),
 		"key=%s android=%s" % [back_src.contains("ui_cancel"), back_src.contains("GO_BACK_REQUEST")])
+	# R0-C: all three back inputs share ONE handler that routes home; inside
+	# that handler the park is never reloaded and run state is never cleared -
+	# a refused route keeps every bit of state, and the next park _ready()
+	# runs Globals.reset() for a fresh attempt.
+	var handler_at := back_src.find("func _handle_back()")
+	var button_at := back_src.find("func _on_back_to_hub_pressed()")
+	var handler_src := ""
+	if handler_at >= 0 and button_at > handler_at:
+		handler_src = back_src.substr(handler_at, button_at - handler_at)
+	_check("button, Esc and Android back share one hub-return handler",
+		back_src.contains("_back_button.pressed.connect(_on_back_to_hub_pressed)")
+		and back_src.contains("func _on_back_to_hub_pressed()")
+		and back_src.count("_handle_back()") == 4
+		and handler_src.contains("Globals.request_zone(\"hub\")")
+		and not handler_src.contains("reload_current_scene")
+		and not handler_src.contains("reset_run_state")
+		and not back_src.contains("reload_current_scene"),
+		"handler=%s count=%d reload=%s reset_in_handler=%s" % [
+			back_src.contains("_on_back_to_hub_pressed"), back_src.count("_handle_back()"),
+			back_src.contains("reload_current_scene"), handler_src.contains("reset_run_state")])
 
 	# A fresh run must not inherit the last one's acorns or message.
 	Globals.acorns = 4
@@ -1584,6 +1614,10 @@ func _run() -> void:
 	win.size = orig_size
 	await get_tree().process_frame
 	title_node.queue_free()
+	# The card's _ready() pauses the tree; freeing it without tapping through
+	# would leak that pause into every later check (GUI input stops reaching
+	# paused controls), so restore the unpaused state the suite started in.
+	get_tree().paused = false
 	_check("title sits on the paper card", shade_a <= 0.20 and on_paper and slice_card,
 		"shade=%.2f on_paper=%s slice=%s" % [shade_a, on_paper, slice_card])
 	_check("the whole title card stays on screen in a 720-px window", card_fits,
@@ -1885,5 +1919,191 @@ func _run() -> void:
 		and Globals.run_summary(["first_pickup"]).contains("NEW: First acorn"),
 		Globals.run_summary(["first_pickup"]))
 
+	# --- R0-C: the park return, driven through the real GUI -----------------
+	# A live park must be able to leave. The BACK TO HUB button joins Esc and
+	# the Android go-back in one router-routed handler; drive it with a
+	# synthetic click through the real input pipeline - a behaviour probe, not
+	# a signal emit - and prove save-before-route plus the hub totals beyond.
+	var back_btn: Button = game.get_node_or_null("BackToHubLayer/BackToHubButton")
+	if back_btn == null:
+		_check("the park carries a visible BACK TO HUB button above the touch layer",
+			false, "no BackToHubButton node under the park")
+	else:
+		var back_layer: CanvasLayer = back_btn.get_parent() as CanvasLayer
+		_check("the park carries a visible BACK TO HUB button above the touch layer",
+			back_btn.text == "BACK TO HUB" and back_btn.visible
+			and back_layer != null and back_layer.layer > 20,
+			"text=%r visible=%s layer=%s" % [back_btn.text, back_btn.visible,
+				str(back_layer.layer) if back_layer != null else "none"])
+		# Placement: >= 48 px tall with safe edge margins, clear of every HUD
+		# widget, the end card and both touch zones at 1280x720 AND 1280x854.
+		var hud_ref: Node = get_tree().get_first_node_in_group("hud")
+		var touch_node: Control = null
+		for child in game.get_children():
+			if child is CanvasLayer and (child as CanvasLayer).layer == 20:
+				touch_node = (child as CanvasLayer).get_child(0) as Control
+		var suite_win := get_window()
+		var saved_size := suite_win.size
+		var placement_ok := true
+		var placement_detail := ""
+		for target in [Vector2i(1280, 720), Vector2i(1280, 854)]:
+			suite_win.size = target
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var suite_view := Vector2(get_viewport().get_visible_rect().size)
+			var rect: Rect2 = back_btn.get_global_rect()
+			var ok := rect.size.y >= 48.0
+			ok = ok and rect.position.x >= 8.0 and rect.position.y >= 8.0
+			ok = ok and rect.end.x <= suite_view.x - 8.0 and rect.end.y <= suite_view.y - 8.0
+			if hud_ref != null:
+				for widget in [hud_ref._acorn_group, hud_ref._clock_icon, hud_ref._timer,
+						hud_ref._day_label, hud_ref._alert_pill, hud_ref._status,
+						hud_ref._message_panel, hud_ref._hint_panel]:
+					if widget is Control and _rects_overlap(rect, (widget as Control).get_global_rect()):
+						ok = false
+						placement_detail += "overlaps a HUD widget at %s; " % str(target)
+			if touch_node != null:
+				var ts: Vector2 = touch_node.size
+				var joy := Rect2(Vector2(150.0, ts.y - 150.0) - Vector2(112.0, 112.0), Vector2(224.0, 224.0))
+				var sneak := Rect2(Vector2(ts.x - 118.0, ts.y - 118.0) - Vector2(74.0, 74.0), Vector2(148.0, 148.0))
+				if _rects_overlap(rect, joy) or _rects_overlap(rect, sneak):
+					ok = false
+					placement_detail += "overlaps a touch zone at %s; " % str(target)
+			if not ok:
+				placement_ok = false
+				placement_detail += "rect=%s suite_view=%s at %s; " % [str(rect), str(suite_view), str(target)]
+		suite_win.size = saved_size
+		await get_tree().process_frame
+		_check("BACK TO HUB stays >=48 px tall and clear of HUD, end card and touch zones at 720 and 854",
+			placement_ok,
+			placement_detail if placement_detail != "" else "both resolutions clear")
+		# Deterministic fixture: best 65 s, 12 lifetime acorns, two distinct
+		# real badges; every other field keeps whatever the live run wrote.
+		Globals.profile_path = "user://selftest_live_profile.json"
+		var fixture: Dictionary = Globals.profile.duplicate(true)
+		fixture["best_time"] = 65.0
+		var f_counters: Dictionary = (fixture.get("counters") as Dictionary).duplicate(true)
+		f_counters["acorns"] = 12
+		fixture["counters"] = f_counters
+		fixture["badges"] = ["first_pickup", "escape_artist"]
+		Globals.profile = fixture
+		# Drive the return from a normal live phase; the won phase would turn
+		# a stray touch into a replay instead of the hub route.
+		Globals.touch_interact = false
+		Globals.phase = "collect"
+		# Drive the visible park return with a synthetic click through the
+		# real input pipeline: press + release at the button's centre, pushed
+		# straight into the viewport's GUI pipeline. Headless windows boot
+		# tiny; give the window the suite's reference size and let the layout
+		# settle so the GUI hit-test area covers the button before the click.
+		suite_win.size = Vector2i(1280, 720)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var click_at: Vector2 = back_btn.get_global_rect().get_center()
+		# Capture the routing instant synchronously. The game's pressed handler
+		# (connected first, inside _add_back_button) runs request_zone, which
+		# saves the profile before it defers the scene swap; this capture is
+		# connected after, so by the time it runs the fixture is already on
+		# disk while current_scene is still the park.
+		var snap := {}
+		var capture := func() -> void:
+			snap["disk"] = SaveStore.load_profile(Globals.profile_path)
+			snap["park"] = get_tree().current_scene == game
+		back_btn.pressed.connect(capture)
+		for pressed in [true, false]:
+			var ev := InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT
+			ev.position = click_at
+			ev.global_position = click_at
+			ev.pressed = pressed
+			get_viewport().push_input(ev, true)
+		# Bounded wait for the click to reach the button and be routed; the
+		# capture above already froze the disk contents and the scene identity
+		# at the routing instant, so this loop only confirms the click landed.
+		var click_frames := 0
+		while click_frames < 10 and snap.is_empty():
+			await get_tree().process_frame
+			click_frames += 1
+		var disk: Dictionary = snap.get("disk", {})
+		var still_park: bool = snap.get("park", false)
+		var disk_counters: Dictionary = {}
+		if disk.get("counters") is Dictionary:
+			disk_counters = disk.get("counters")
+		var disk_badges: Array = []
+		if disk.get("badges") is Array:
+			disk_badges = disk.get("badges")
+		var disk_ok := float(disk.get("best_time", -1.0)) == 65.0 \
+			and int(disk_counters.get("acorns", -1)) == 12 \
+			and disk_badges == ["first_pickup", "escape_artist"]
+		_check("the park return saves before it routes: fixture on disk while still in park",
+			still_park and disk_ok,
+			"park=%s frames=%d best=%s acorns=%s badges=%s" % [
+				str(still_park), click_frames,
+				str(disk.get("best_time")), str(disk_counters.get("acorns")), str(disk_badges)])
+		# Await the actual hub with a bounded frame wait - never an unbounded
+		# spin - and assert the three rendered totals come from the fixture.
+		var hub_frames := 0
+		while hub_frames < 240 and (get_tree().current_scene == null
+				or (get_tree().current_scene as Node).scene_file_path != HUB_SCENE):
+			await get_tree().process_frame
+			hub_frames += 1
+		var hub2: Node = get_tree().current_scene
+		var hub_ok := hub2 != null and hub2.scene_file_path == HUB_SCENE
+		_check("the tapped park return routes to a real hub scene", hub_ok,
+			"scene=%s hub_frames=%d" % [str(hub2), hub_frames])
+		var hub_best_txt := ""
+		var hub_total_txt := ""
+		var hub_badge_txt := ""
+		if hub_ok:
+			hub_best_txt = hub2.get_node("%BestTime").text
+			hub_total_txt = hub2.get_node("%TotalAcorns").text
+			hub_badge_txt = hub2.get_node("%Badges").text
+		_check("the hub renders the fixture totals 01:05 / 12 / 2",
+			hub_ok and hub_best_txt == "BEST TIME: 01:05" and hub_total_txt == "TOTAL ACORNS: 12"
+			and hub_badge_txt == "BADGES: 2",
+			"best='%s' total='%s' badges='%s'" % [hub_best_txt, hub_total_txt, hub_badge_txt])
+		# No extra title card on the way home: the return lands on a bare hub.
+		_check("the park return lands on a bare hub - no title card",
+			hub_ok and get_tree().get_first_node_in_group("title") == null,
+			"title=%s" % str(get_tree().get_first_node_in_group("title")))
 	print("SELFTEST %s  (%d checks, %d failures)" % ["PASS" if _failures == 0 else "FAIL", _checks, _failures])
 	get_tree().quit(0 if _failures == 0 else 1)
+
+
+## Rect overlap helper for the placement probe: strict overlap - touching
+## edges do not count.
+func _rects_overlap(a: Rect2, b: Rect2) -> bool:
+	return a.end.x > b.position.x and b.end.x > a.position.x \
+		and a.end.y > b.position.y and b.end.y > a.position.y
+
+
+## Opt-in, read-only second-launch proof (--selftest-resume): boots the real
+## scene with the real XDG data home and asserts the hub renders what the
+## copied fixture already holds on disk. No profile swap, no routing, no
+## writes - exit nonzero on any failure.
+func _run_resume() -> void:
+	var frames := 0
+	while frames < 240 and (get_tree().current_scene == null
+			or (get_tree().current_scene as Node).scene_file_path != HUB_SCENE):
+		await get_tree().process_frame
+		frames += 1
+	var hub: Node = get_tree().current_scene
+	var failures := 0
+	if hub == null or hub.scene_file_path != HUB_SCENE:
+		print("SELFTEST-RESUME FAIL: no hub scene after %d frames (got %s)" % [frames, str(hub)])
+		failures += 1
+	else:
+		var best_txt: String = hub.get_node("%BestTime").text
+		var total_txt: String = hub.get_node("%TotalAcorns").text
+		var badge_txt: String = hub.get_node("%Badges").text
+		if best_txt != "BEST TIME: 01:05" or total_txt != "TOTAL ACORNS: 12" or badge_txt != "BADGES: 2":
+			print("SELFTEST-RESUME FAIL: hub shows best='%s' total='%s' badges='%s', expected 01:05 / 12 / 2"
+				% [best_txt, total_txt, badge_txt])
+			failures += 1
+		else:
+			print("SELFTEST-RESUME PASS: hub booted from disk in %d frames: %s / %s / %s"
+				% [frames, best_txt, total_txt, badge_txt])
+		if get_tree().get_first_node_in_group("title") != null:
+			print("SELFTEST-RESUME FAIL: a title card appeared on boot")
+			failures += 1
+	get_tree().quit(0 if failures == 0 else 1)

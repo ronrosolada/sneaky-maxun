@@ -459,6 +459,9 @@ func _format_time(seconds: float) -> String:
 
 
 ## Restart straight from the button; the tap-anywhere path still works for
-## players who never touch it.
+## players who never touch it. R0-C: a deliberate replay is navigation, so it
+## routes through the same router as every other zone change (save first,
+## then the deferred swap) instead of reloading the scene behind the scenes.
+## The ledger stays untouched: replaying a run is not completing it.
 func _on_play_again() -> void:
-	get_tree().reload_current_scene()
+	Globals.request_zone("park")
