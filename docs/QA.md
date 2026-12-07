@@ -4,6 +4,22 @@ Date: 2026-12-06
 Engine: Godot 4.7.2.stable.official.ed1daf0bf
 Host: AIWorkstationV2 (Ubuntu 24.04)
 
+## QA scope (decided 2026-12-07)
+
+On-device Android testing is **out of scope**. Maxine's tablet sits on the
+Zero Trust VLAN, wireless ADB from the build host is blocked by design, and the
+call is to leave the firewall alone rather than open a hole for convenience.
+
+So the QA surface is:
+
+- `--selftest` (210 checks) for behaviour and regressions
+- offscreen captures at device resolution through `xvfb-run` for anything visual,
+  reviewed as images
+
+The tablet notes later in this file are kept as history, including how the
+earlier on-device runs were made; they are not a standing requirement.
+
+
 ## Automated gameplay checks
 
 Command:
