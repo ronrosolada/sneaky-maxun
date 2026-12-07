@@ -6,7 +6,7 @@ extends CanvasLayer
 ## the pack's own icons and short numerals so the top bar costs ~slivers of
 ## screen instead of a full band.
 
-const BAR_W := 236.0
+const BAR_W := 260.0
 ## Outcome cards speak in two tones: a coloured headline, warm body copy.
 const HEADLINE_INK := Color(0.227, 0.184, 0.141)
 # Planie: forest green was the only surface off the warm-ink recipe.
@@ -14,7 +14,7 @@ const ESCAPED_INK := Color(0.27, 0.21, 0.10)
 const SPOTTED_INK := Color(0.545, 0.220, 0.180)
 const BODY_INK := Color(0.267, 0.220, 0.169)
 
-const BAR_H := 8.0
+const BAR_H := 14.0
 
 var _acorn_group: Control
 var _acorn_icon: TextureRect
@@ -102,8 +102,10 @@ func _ready() -> void:
 	_status.anchor_right = 0.5
 	_status.offset_left = -110
 	_status.offset_right = 110
-	_status.offset_top = 62
-	_status.offset_bottom = 84
+	# The 14 px bar makes the capsule 38 px tall (bottom at y=60), so the state
+	# word starts at 72 to keep the required 8 px clearance with room to spare.
+	_status.offset_top = 72
+	_status.offset_bottom = 94
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	# --- detection meter ---------------------------------------------------
@@ -134,9 +136,11 @@ func _ready() -> void:
 	_alert_pill.offset_bottom = 22 + BAR_H + 24
 	root.add_child(_alert_pill)
 
-	_alert_icon = _icon(_alert_pill, "ui/icon_eye.png", Vector2(9, 12), 20.0)
+	# Bigger eye (26 px, vertically centred in the 38 px pill) so the meter's
+	# meaning reads before the label does; the label moves right to clear it.
+	_alert_icon = _icon(_alert_pill, "ui/icon_eye.png", Vector2(9, 6), 26.0)
 
-	_alert_label = _label(_alert_pill, Vector2(34, 0), 13, Color(0.24, 0.18, 0.11, 0.95), false)
+	_alert_label = _label(_alert_pill, Vector2(41, 0), 15, Color(0.24, 0.18, 0.11, 0.95), false)
 	_alert_label.text = "DETECTION"
 	_alert_label.size = Vector2(112, BAR_H + 24)
 	_alert_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -144,8 +148,10 @@ func _ready() -> void:
 	_alert_bg = Panel.new()
 	var track_style := StyleBoxFlat.new()
 	# A near-black track read as an inactive slot; give the empty channel enough
-	# contrast to look like a meter waiting to fill.
-	track_style.bg_color = Color(0.32, 0.25, 0.17, 0.55)
+	# contrast to look like a meter waiting to fill. The V2 review asked for a
+	# high-contrast backing: near-opaque dark umber against the pale pill and
+	# the warm fill, so the meter reads on busy terrain independent of colour.
+	track_style.bg_color = Color(0.22, 0.16, 0.10, 0.92)
 	track_style.set_corner_radius_all(3)
 	_alert_bg.add_theme_stylebox_override("panel", track_style)
 	_alert_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE

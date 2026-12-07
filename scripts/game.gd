@@ -321,7 +321,13 @@ func _make_ground_detail() -> void:
 	for i in 34:
 		_flowers.append(Vector2(_rng.randf_range(70.0, WORLD.size.x - 70.0),
 			_rng.randf_range(70.0, WORLD.size.y - 70.0)))
-	# Grass variants are full tiles; scatter them on the 64 px texture grid.
+	# Soft-edged grass variant stamps scattered off the tile grid in two size
+	# tiers. The old single 0.7-1.7 tier plus the rotated magnified overlay
+	# passes in _draw() is what read as tile-aligned rectangles; the stamps
+	# themselves were never the problem, the fixed-size repetition was. One
+	# stamp in three now lands in a 1.9-2.8 tier so the mid-scale mottling
+	# breaks the 64 px rhythm, and every stamp is a feathered *_soft variant
+	# with no outline. Deterministic: same seed, same frames.
 	_grass_tiles.clear()
 	var trng := RandomNumberGenerator.new()
 	trng.seed = 7719
@@ -329,12 +335,19 @@ func _make_ground_detail() -> void:
 	# 64px base tile's facet joins clearly visible between them.
 	var area := WORLD.size.x * WORLD.size.y
 	for i in int(area / 12000.0):
+		# One stamp in three gets the large soft tier; the rest keep the
+		# original size so the field holds its fine grain.
+		var lo := 0.7
+		var hi := 1.7
+		if i % 3 == 2:
+			lo = 1.9
+			hi = 2.8
 		_grass_tiles.append({
 			"pos": Vector2(
 				trng.randf_range(60.0, WORLD.size.x - 60.0),
 				trng.randf_range(60.0, WORLD.size.y - 60.0)),
 			"which": trng.randi_range(0, 1),
-			"size": trng.randf_range(0.7, 1.7),
+			"size": trng.randf_range(lo, hi),
 			"rot": trng.randf_range(-PI, PI),
 		})
 
@@ -934,20 +947,14 @@ func _draw() -> void:
 	var grass := Art.tex("environment/grass_01.png")
 	if grass:
 		draw_texture_rect(grass, Rect2(Vector2.ZERO, WORLD.size), true)
-		# Overlay passes break up the 64px tile rhythm. A single 2.7x pass just
-		# magnified the tile's own polygon facets into big flat patches, so use a
-		# few incommensurate scales at low alpha instead: the eye reads organic
-		# mottling rather than enlargened artwork.
-		var wide := Rect2(-Vector2(260, 260), WORLD.size + Vector2(520, 520))
-		for layer in [
-			{"rot": 0.11, "scale": 1.7, "alpha": 0.26},
-			{"rot": -0.23, "scale": 2.3, "alpha": 0.20},
-			{"rot": 0.41, "scale": 3.1, "alpha": 0.14},
-		]:
-			draw_set_transform(Vector2.ZERO, float(layer["rot"]),
-				Vector2.ONE * float(layer["scale"]))
-			draw_texture_rect(grass, wide, true, Color(1, 1, 1, float(layer["alpha"])))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# The three rotated, magnified overlay passes that used to run here were
+		# the tile-aligned rectangular patches the V2 review flagged: each pass
+		# re-drew this same 64px artwork rotated and scaled 1.7/2.3/3.1x, so its
+		# magnified facets read as tilted rectangles over the field. They are
+		# gone. Mid-scale mottling now comes from the off-grid soft variant
+		# stamps in _grass_tiles (two size tiers, feathered edges, no outlines),
+		# the soft lawn pools and the speckle/flower noise below: continuous
+		# tone, deterministic, nothing blurred and no tile-aligned structure.
 		# Slight darkening keeps the bright park green from fighting the path.
 		draw_rect(Rect2(Vector2.ZERO, WORLD.size), Color(0.08, 0.16, 0.06, 0.10))
 		# A kept lawn is cut in stripes. Wide, very faint bands give the empty
