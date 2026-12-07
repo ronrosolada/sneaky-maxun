@@ -42,10 +42,14 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	# The acorn itself is the Planie sprite; keep its contact shadow and a warm pickup glow.
-	draw_circle(Vector2(0, 22), 20.0, Color(1.0, 0.95, 0.55, 0.10))
-	draw_circle(Vector2(0, 22), 14.0, Color(1.0, 0.88, 0.35, 0.26))
-	draw_circle(Vector2(0, 26), 6.0, Color(0.06, 0.10, 0.06, 0.28))
+	# The acorn itself is the Planie sprite; keep its contact shadow and a warm
+	# pickup glow. Additive art only: the 26 px pickup collision never moves, so
+	# a brighter acorn cannot change what the thumb can reach. The warm rings are
+	# the salience lever - stronger than the faint baseline so the pickup reads on
+	# bright lawn, but still soft so it never reads as a hard outline.
+	draw_circle(Vector2(0, 22), 20.0, Color(1.0, 0.93, 0.50, 0.15))  # warm wash
+	draw_circle(Vector2(0, 22), 14.0, Color(1.0, 0.88, 0.35, 0.34))  # warm core
+	draw_circle(Vector2(0, 26), 6.0, Color(0.06, 0.10, 0.06, 0.28))  # contact shadow
 
 
 func _on_body_entered(body: Node2D) -> void:

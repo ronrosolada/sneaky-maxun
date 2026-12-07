@@ -573,6 +573,62 @@ func _run() -> void:
 	var acorns = get_tree().get_nodes_in_group("acorns")
 	_check("six acorns placed", acorns.size() == 6, "found %d" % acorns.size())
 
+	# --- V2 park polish: contract probes --------------------------------
+	# Negatives against regressions. Each fails if a later change lets the
+	# draw drift from the logic, moves a pickup, or shimmers the park between
+	# identical frames, locking in the visible contracts the V2 pass relies on.
+
+	# #2 Cone - the drawn wedge must never imply detection outside the logical
+	# FOV. drawn_half_angle() is the analytic detection half-angle, so it has
+	# to equal FOV scaled by the same sneak factor _can_see() applies.
+	var cone_probe := guards[0] as ParkGuard
+	var logical_half := ParkGuard.FOV * (0.75 if player.sneak else 1.0) * 0.5
+	_check("cone draw envelope matches the logical detection arc",
+		is_equal_approx(cone_probe.drawn_half_angle(), logical_half),
+		"drawn=%.4f logical=%.4f sneak=%s" % [
+			cone_probe.drawn_half_angle(), logical_half, str(player.sneak)])
+
+	# #7 Acorn - the warm halo is additive art; the pickup under it must not
+	# move. The collision radius is the contract the halo has to preserve.
+	var acorn_radius_ok := true
+	for a in acorns:
+		var shape: CollisionShape2D = null
+		for c in a.get_children():
+			if c is CollisionShape2D:
+				shape = c
+		if shape == null or not (shape.shape is CircleShape2D) \
+				or not is_equal_approx((shape.shape as CircleShape2D).radius, 26.0):
+			acorn_radius_ok = false
+	_check("acorn pickup radius is pinned at 26 px", acorn_radius_ok,
+		"halo must never move the pickup")
+
+	# #6 Foliage - cover silhouettes are a pure function of position, so two
+	# identical frames pick the same tree. An RNG here would shimmer. (Count
+	# 3 mirrors TREE_VARIANTS.size(); the contract is the purity, not the N.)
+	var foliage_samples: Array[Vector2] = [
+		Vector2(120, 240), Vector2(560, 720), Vector2(980, 380),
+		Vector2(1420, 1120), Vector2(1880, 1360)]
+	var foliage_ok := true
+	for p in foliage_samples:
+		var tv_a = game._tree_variant(p, 3)
+		var tv_b = game._tree_variant(p, 3)
+		if tv_a != tv_b or tv_a < 0 or tv_a >= 3:
+			foliage_ok = false
+	_check("tree silhouettes are deterministic from position", foliage_ok,
+		"stable cover across identical frames")
+
+	# #4 Depth - props draw nearest-last by foot depth (sort_y ascending), so
+	# a bench in front occludes one behind. A stable order is the contract.
+	var depth_ok := true
+	var prev_depth := -1.0
+	for d in game._props:
+		var sy := float(d["sort_y"])
+		if sy < prev_depth:
+			depth_ok = false
+		prev_depth = sy
+	_check("props draw in stable foot-depth order", depth_ok,
+		"sort_y ascending; nearer props occlude farther ones")
+
 	# Walkability first: no teleports. If a fence, hedge or invisible collider
 	# seals an acorn off, a thumb can never reach it and the run is unwinnable.
 	Globals.phase = "collect"
