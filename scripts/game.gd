@@ -37,6 +37,7 @@ const MOWN_ALPHA := 0.115
 const PICNIC_PATCH_POS := Vector2(1680, 1200)
 const PlayerScript := preload("res://scripts/player.gd")
 const GuardScript := preload("res://scripts/guard.gd")
+const BenchLayerScript := preload("res://scripts/bench_layer.gd")
 
 ## Where the first ranger stands; the --conecheck pose is measured from here.
 var _guard_a_mark := Vector2.ZERO
@@ -59,6 +60,13 @@ const ACORN_TOTAL := ProgressScript.PARK_ACORN_SLOT_COUNT
 
 var player
 var _canopy
+var _bench_layer
+## Foreground-bench mask as of the last base-canvas draw. A change is the only
+## thing that makes the park's cached `_draw()` output stale; ordinary movement
+## within one side of a foot line must not repaint the whole park.
+var _bench_mask := -1
+## Diagnostic counter: how many times a crossing invalidated the base canvas.
+var bench_base_redraws := 0
 var _ambient: Ambient
 var _sun: SunGrade
 var _canopy_y := -1.0
@@ -233,6 +241,7 @@ func _process(delta: float) -> void:
 		if absf(player.global_position.y - _canopy_y) > 0.5:
 			_canopy_y = player.global_position.y
 			_canopy.refresh(trees, bushes, player.global_position + Vector2(0, player.FEET_OFFSET))
+	sync_bench_layer()
 
 	if Globals.phase != _phase_seen:
 		_phase_seen = Globals.phase
@@ -321,7 +330,13 @@ func _make_ground_detail() -> void:
 	for i in 34:
 		_flowers.append(Vector2(_rng.randf_range(70.0, WORLD.size.x - 70.0),
 			_rng.randf_range(70.0, WORLD.size.y - 70.0)))
-	# Grass variants are full tiles; scatter them on the 64 px texture grid.
+	# Soft-edged grass variant stamps scattered off the tile grid in two size
+	# tiers. The old single 0.7-1.7 tier plus the rotated magnified overlay
+	# passes in _draw() is what read as tile-aligned rectangles; the stamps
+	# themselves were never the problem, the fixed-size repetition was. One
+	# stamp in three now lands in a 1.9-2.8 tier so the mid-scale mottling
+	# breaks the 64 px rhythm, and every stamp is a feathered *_soft variant
+	# with no outline. Deterministic: same seed, same frames.
 	_grass_tiles.clear()
 	var trng := RandomNumberGenerator.new()
 	trng.seed = 7719
@@ -329,12 +344,19 @@ func _make_ground_detail() -> void:
 	# 64px base tile's facet joins clearly visible between them.
 	var area := WORLD.size.x * WORLD.size.y
 	for i in int(area / 12000.0):
+		# One stamp in three gets the large soft tier; the rest keep the
+		# original size so the field holds its fine grain.
+		var lo := 0.7
+		var hi := 1.7
+		if i % 3 == 2:
+			lo = 1.9
+			hi = 2.8
 		_grass_tiles.append({
 			"pos": Vector2(
 				trng.randf_range(60.0, WORLD.size.x - 60.0),
 				trng.randf_range(60.0, WORLD.size.y - 60.0)),
 			"which": trng.randi_range(0, 1),
-			"size": trng.randf_range(0.7, 1.7),
+			"size": trng.randf_range(lo, hi),
 			"rot": trng.randf_range(-PI, PI),
 		})
 
@@ -433,7 +455,12 @@ func _build_props() -> void:
 		{"name": "radio", "pos": Vector2(1650, 1116), "anchor": Vector2(32, 57), "scale": 0.5, "sort_y": 1180.1},
 		{"name": "basket", "pos": Vector2(1492, 1210), "anchor": Vector2(32, 60), "scale": 0.9, "sort_y": 1210.0},
 		{"name": "cooler", "pos": Vector2(1762, 1200), "anchor": Vector2(32, 59), "scale": 0.9, "sort_y": 1200.0},
-		{"name": "rock_01", "pos": Vector2(280, 1330), "anchor": Vector2(32, 56), "scale": 1.0, "sort_y": 1330.0},
+		# V2b #10: the standalone rock used to sit at (280,1330), directly under
+		# the touch joystick's default-capture halo (screen 150,H-150 r93 -> world
+		# (230,1350) with the camera bottom-clamped at spawn, both 720 and 854).
+		# Shifted right onto open grass: decorative art only, no collider, still
+		# off the path spine and clear of the bottom fence run.
+		{"name": "rock_01", "pos": Vector2(420, 1330), "anchor": Vector2(32, 56), "scale": 1.0, "sort_y": 1330.0},
 		{"name": "stump", "pos": Vector2(1140, 1290), "anchor": Vector2(36, 58), "scale": 1.0, "sort_y": 1290.0},
 		{"name": "log", "pos": Vector2(1870, 1300), "anchor": Vector2(64, 61), "scale": 0.9, "sort_y": 1300.0},
 	]
@@ -518,6 +545,42 @@ func _spawn_player() -> void:
 	add_child(_canopy)
 	_canopy_y = player.global_position.y
 	_canopy.refresh(trees, bushes, player.global_position + Vector2(0, player.FEET_OFFSET))
+
+	# Benches repaint above Maxun when his feet are behind theirs, so a bench
+	# occludes him instead of him standing on the seat. Sits between the player
+	# (6) and the canopy (8); the shadow stays in the base pass.
+	_bench_layer = BenchLayerScript.new()
+	_bench_layer.z_index = 7
+	add_child(_bench_layer)
+	_bench_layer.set_benches(_bench_props())
+	_bench_layer.refresh(player.global_position.y + player.FEET_OFFSET)
+	_bench_mask = _bench_layer.foreground_mask()
+
+
+## Bench entries from the static prop list, shared by the base pass (which
+## keeps their shadows) and the foreground pass (which repaints their bodies).
+func _bench_props() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for d in _props:
+		if String(d["name"]) == "bench":
+			out.append(d)
+	return out
+
+
+func sync_bench_layer() -> void:
+	if _bench_layer == null or player == null:
+		return
+	_bench_layer.refresh(player.global_position.y + player.FEET_OFFSET)
+	var mask: int = _bench_layer.foreground_mask()
+	if mask != _bench_mask:
+		# The base pass conditionally omits foreground bench bodies. Godot
+		# caches this node's _draw() commands, so when the actor crosses a
+		# bench foot line the cached canvas is stale: a bench that just left
+		# the foreground pass would vanish, and one that just entered could
+		# double-composite. Invalidate once per classification change only.
+		_bench_mask = mask
+		bench_base_redraws += 1
+		queue_redraw()
 
 
 func _spawn_guards() -> void:
@@ -934,20 +997,14 @@ func _draw() -> void:
 	var grass := Art.tex("environment/grass_01.png")
 	if grass:
 		draw_texture_rect(grass, Rect2(Vector2.ZERO, WORLD.size), true)
-		# Overlay passes break up the 64px tile rhythm. A single 2.7x pass just
-		# magnified the tile's own polygon facets into big flat patches, so use a
-		# few incommensurate scales at low alpha instead: the eye reads organic
-		# mottling rather than enlargened artwork.
-		var wide := Rect2(-Vector2(260, 260), WORLD.size + Vector2(520, 520))
-		for layer in [
-			{"rot": 0.11, "scale": 1.7, "alpha": 0.26},
-			{"rot": -0.23, "scale": 2.3, "alpha": 0.20},
-			{"rot": 0.41, "scale": 3.1, "alpha": 0.14},
-		]:
-			draw_set_transform(Vector2.ZERO, float(layer["rot"]),
-				Vector2.ONE * float(layer["scale"]))
-			draw_texture_rect(grass, wide, true, Color(1, 1, 1, float(layer["alpha"])))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# The three rotated, magnified overlay passes that used to run here were
+		# the tile-aligned rectangular patches the V2 review flagged: each pass
+		# re-drew this same 64px artwork rotated and scaled 1.7/2.3/3.1x, so its
+		# magnified facets read as tilted rectangles over the field. They are
+		# gone. Mid-scale mottling now comes from the off-grid soft variant
+		# stamps in _grass_tiles (two size tiers, feathered edges, no outlines),
+		# the soft lawn pools and the speckle/flower noise below: continuous
+		# tone, deterministic, nothing blurred and no tile-aligned structure.
 		# Slight darkening keeps the bright park green from fighting the path.
 		draw_rect(Rect2(Vector2.ZERO, WORLD.size), Color(0.08, 0.16, 0.06, 0.10))
 		# A kept lawn is cut in stripes. Wide, very faint bands give the empty
@@ -1219,7 +1276,13 @@ func _draw() -> void:
 
 	# Static park dressing.
 	for d in _props:
-		_draw_prop(String(d["name"]), d["pos"], Vector2(d["anchor"]), float(d["scale"]))
+		var dname := String(d["name"])
+		if dname == "bench" and _bench_layer != null and _bench_layer.is_foreground(float(d["sort_y"])):
+			# The body repaints in front of the player (BenchLayer); the contact
+			# shadow belongs to the lawn and stays in this pass.
+			_draw_prop_shadow(dname, d["pos"], d["anchor"], float(d["scale"]))
+			continue
+		_draw_prop(dname, d["pos"], Vector2(d["anchor"]), float(d["scale"]))
 
 	# Trees.
 	# One crown for every tree made the park look stamped. Variants share trunk,
@@ -1521,6 +1584,17 @@ func _draw_prop(name: String, pos: Vector2, anchor: Vector2, scale: float) -> vo
 	var tex := Art.tex("environment/%s.png" % name)
 	if tex == null:
 		return
+	_draw_prop_shadow(name, pos, anchor, scale)
+	var size := Vector2(tex.get_width(), tex.get_height()) * scale
+	draw_texture_rect(tex, Rect2(pos - anchor * scale, size), false)
+
+
+## The contact/ground half of a prop, split out from its body so a bench that
+## repaints above the player (BenchLayer) can keep its shadow on the lawn.
+func _draw_prop_shadow(name: String, pos: Vector2, anchor: Vector2, scale: float) -> void:
+	var tex := Art.tex("environment/%s.png" % name)
+	if tex == null:
+		return
 	var shadow := Art.tex("characters/contact_shadow.png")
 	if shadow:
 		var sw := tex.get_width() * scale * 0.72
@@ -1528,5 +1602,3 @@ func _draw_prop(name: String, pos: Vector2, anchor: Vector2, scale: float) -> vo
 		# _draw_shadow already lays the texture down `passes` times over the core;
 		# a third pass here read as a dark halo around every prop.
 		_draw_shadow(shadow, pos + prop_shadow_offset(name, anchor, scale), sw, sh, 2, name in ["picnic_table", "bench"])
-	var size := Vector2(tex.get_width(), tex.get_height()) * scale
-	draw_texture_rect(tex, Rect2(pos - anchor * scale, size), false)

@@ -44,7 +44,7 @@ The park itself is dressed from the same pack: `fence_h.png` and `fence_v.png` r
 - Acorns were rescaled to sit believably against the 107×125 px player content.
 - HUD detection track uses the same rounded-pill language as the other HUD panels.
 - SNEAK caption sits on the button's lower rim; holding SNEAK adds a bright green outer ring.
-- Desktop captures: `docs/screenshots/desktop-title.png`, `desktop-spawn.png`, `desktop-picnic.png`, `desktop-sign.png`, `desktop-ranger.png`.
+- Desktop captures: `docs/screenshots/desktop-title.png`, `desktop-spawn.png`, `desktop-picnic.png`, `desktop-sign.png`, `desktop-ranger.png`, plus the bench-depth pairs `desktop-bench-behind-720/854.png`, `desktop-bench-front-720/854.png`, `desktop-bench-tie-720/854.png` and the live-play threat capture `desktop-threat-live-720/854.png`.
 
 ## Desktop render
 
@@ -78,6 +78,10 @@ Captured with `xvfb-run` at 1280×720:
 - `docs/screenshots/desktop-picnic.png` — picnic table, radio, basket, cooler and lamp post grounded in the north-east corner.
 - `docs/screenshots/desktop-sign.png` — park sign, bench and lamp post near the spawn clearing.
 - `docs/screenshots/desktop-ranger.png` — ranger cone visible, player distinct.
+- `docs/screenshots/desktop-bench-behind-720.png` / `-854.png` — Maxun behind the spawn-clearing bench: bench planks cover his legs and torso edge; his head and shoulders stay visible above the backrest.
+- `docs/screenshots/desktop-bench-front-720.png` / `-854.png` — Maxun in front of the same bench: his silhouette draws over the bench planks (matched opposite side of the depth rule).
+- `docs/screenshots/desktop-bench-tie-720.png` / `-854.png` — exact foot-line tie: the player stays on top, proving the strict `>` rule is deterministic.
+- `docs/screenshots/desktop-threat-live-720.png` / `-854.png` — unfrozen live play with the player inside a moving ranger's cone: cone visible, detection capsule visible and reading SPOTTED partway up the bar; no debug overlays.
 
 ## Android emulator
 
@@ -291,6 +295,48 @@ time; `--freeze` parks the ranger on his mark with a calm cone. Two runs of the
 same commit are byte-identical (verified by pixel diff), so a before/after pair
 differs only where the change is. Without both, every capture is a different
 moment and comparisons are meaningless.
+
+### Placement captures (bench depth) and live evidence
+
+Static refs above stay frozen and byte-identical. Depth evidence needs the
+player somewhere specific, so the capture driver takes `--player=x,y` (world
+coordinates) and prints a `CAPTURE_DEPTH ...` line with the player foot, each
+bench foot, its screen position and its foreground flag. Crop the PNG at those
+screen pixels instead of guessing from the camera.
+
+```bash
+XDG_DATA_HOME="$CAPTURE_DATA_HOME" timeout 180 xvfb-run -a \
+  -s "-screen 0 1400x1000x24" godot --path . \
+  --rendering-driver opengl3 --resolution 1280x854 --fixed-fps 60 \
+  -- --capture="$PWD/build/offscreen/bench-behind.png" --player=350,770
+# CAPTURE_DEPTH player_foot=808.5 ... benches=[bench pos=(350,860) screen=(350,448) foot=860.0 foreground=true; ...]
+```
+
+Use `--player=350,900` for the front capture and `--player=350,821.5` for the
+tie (foot line exactly 860). Those three runs are byte-identical too.
+
+Static poses cannot prove the cached base canvas updates when the actor crosses
+the foot line. Add `--capture-move=x,y` to teleport the live player after the
+initial draw; the driver waits 40 frames so the camera settles and then saves
+through the shipping sync path.
+
+```bash
+# behind -> front: the bench must still be visible (old bug: it vanished)
+... -- --capture=build/offscreen/cross-front.png --player=350,770 --capture-move=350,900
+# front -> behind: the bench must occlude Maxun (old bug: stale base could double-compose)
+... -- --capture=build/offscreen/cross-behind.png --player=350,900 --capture-move=350,770
+# behind -> exact tie: player stays on top, bench stays whole
+... -- --capture=build/offscreen/cross-tie.png --player=350,770 --capture-move=350,821.5
+```
+
+Compare each crossed frame against a direct-placement control at the same final
+position; `CAPTURE_DEPTH` confirms the final foot and foreground flags.
+
+The live threat capture deliberately omits `--freeze` and adds `--acorns=3
+--player=800,900`: the ranger keeps walking, spots the player and the meter
+rises (SPOTTED around three-quarters fill in the checked frame). Do not diff it
+pixel-for-pixel against another moment; it exists to prove the cone and the
+detection capsule appear in unforced play, not as a static art ref.
 
 ## Comparing two captures
 

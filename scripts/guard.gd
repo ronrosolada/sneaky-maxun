@@ -93,11 +93,22 @@ func _physics_process(delta: float) -> void:
 			# The freeze returns before the movement pass rotates the node, so
 			# set the rotation here or the wedge keeps pointing his patrol way.
 			rotation = facing.angle()
-			# The freeze returns before the awareness pass, so _last_distance
-			# would stay 9999 and the fill would sit at its 15% floor. Pin it to
-			# the pose's real distance so the wedge is judged at full strength.
-			_last_distance = 150.0
 		global_position = _spawn_pos
+		# The freeze returns before the awareness pass, so _last_distance would
+		# stay at its 9999 default and every frozen wedge would sit at the 15%
+		# floor: the regular park captures read as an empty lawn because the
+		# cone was drawn at a sixth of its true strength. Pin the fill to the
+		# real player distance in BOTH freeze modes - conecheck judges the pose
+		# at its 150 px reference, the regular capture at the honest distance
+		# from the spawn pose. Patrol, spawn, pose and collision are untouched;
+		# only the drawn fill follows the number the awareness pass would give.
+		if Globals.debug_conecheck:
+			_last_distance = 150.0
+		else:
+			var freeze_player = get_tree().get_first_node_in_group("player")
+			if freeze_player != null:
+				_last_distance = global_position.distance_to(
+					freeze_player.global_position)
 		velocity = Vector2.ZERO
 		seen = false
 		_update_sprite()

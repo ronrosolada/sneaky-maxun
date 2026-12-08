@@ -43,10 +43,20 @@ def fence(kind):
         extent = 84 if kind=='h' else 32
         for y in (29,44):
             art += r(-20,y,extent+20,8,1,'#644531')+r(-20,y,extent+20,3,0,'#BB8956')
+            # V2b #12: a 2px underside shadow gives each rail depth so the run stops
+            # reading as a flat placeholder strip. Uniform across the width, so the
+            # EW tile ports stay continuous.
+            art += r(-20,y+6,extent+20,2,0,'#4E392A')
     if kind in ('v','corner'):
         top = -20 if kind=='v' else 35
         art += r(24,top,15,86-top,0,'#694832')+r(25,top,4,86-top,0,'#AC7851')
         art += r(35,top,3,86-top,0,'#855838')
+    # V2b #12: 'h' segments carried the post cap with nothing below it, so the post
+    # floated over the rails. A short stub grounds it; it stops at row 62 so the
+    # blank-S-edge tile contract (row 63 fully transparent) still holds, and the
+    # interior x26-38 span keeps the EW ports clear for seamless horizontal tiling.
+    if kind=='h':
+        art += r(26,56,12,7,0,'#634631')
     art += p('M25 22 L31 18 L39 21 L39 54 L32 58 L25 55Z','#634631')
     art += p('M25 22 L31 24 L31 55 L25 54Z','#A8784A')+p('M25 22 L31 18 L39 21 L32 25Z','#D5A66D')
     art += p('M34 32 v12','none','#956441',1.5)+e(34,34,1.1,1.1,'#4E392A')
@@ -117,7 +127,9 @@ def flowers():
 
 
 def wood_ring():
-    return e(34,24,23,11,'#D6A86A')+e(34,24,17,7,'#BE8955','none')+e(34,24,14,5,'#D9AD73')+e(34,24,7,2.8,'#BA8852')+p('M22 30 l7 -6','none','#9B6947',1.7)
+    # V2b #12: a dark pith anchors the growth rings so the cut end reads as clear
+    # end grain instead of a pale bullseye (shared by the log and the stump).
+    return e(34,24,23,11,'#D6A86A')+e(34,24,17,7,'#BE8955','none')+e(34,24,14,5,'#D9AD73')+e(34,24,7,2.8,'#BA8852')+e(34,24,3.2,1.5,'#4E392A')+p('M22 30 l7 -6','none','#9B6947',1.7)
 
 
 def stump():
@@ -126,9 +138,12 @@ def stump():
 
 
 def log():
+    # V2b #12: thin secondary grain breaks up the flat bark fill so the log reads
+    # as bark rather than a plain plank; the wood_ring pith sharpens the cut end.
     return (p('M23 48 Q10 35 24 20 L97 13 Q111 12 126 23 L126 46 L74 58 L38 55Z','bark')+
             p('M21 28 L98 17 Q112 15 120 23 L111 27 L33 37Z','#B78455')+
             p('M38 41 Q75 39 104 30 M49 48 l43 -10','none','#614934',3)+
+            p('M28 31 Q56 25 85 20 M35 45 Q67 41 99 33 M60 51 l30 -7','none','#614934',1.5)+
             g('translate(110 34) rotate(12) scale(.67 1.29) translate(-34 -24)',wood_ring())+leaf(62,32,-18,1.3))
 
 

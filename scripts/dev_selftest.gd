@@ -2,6 +2,8 @@ extends Node
 
 const SaveStore := preload("res://scripts/save_store.gd")
 const Progress := preload("res://scripts/progress.gd")
+const PlayerMeta := preload("res://scripts/player.gd")
+const BenchFront := preload("res://scripts/bench_layer.gd")
 const HubScene := preload("res://scenes/hub.tscn")
 ## The hub script, preloaded so the R0-B2 debug-boot matrix probe can call
 ## resolve_boot_zone() as a pure function without relaunching the game.
@@ -573,6 +575,186 @@ func _run() -> void:
 	var acorns = get_tree().get_nodes_in_group("acorns")
 	_check("six acorns placed", acorns.size() == 6, "found %d" % acorns.size())
 
+	# --- V2 park polish: contract probes --------------------------------
+	# Negatives against regressions. Each fails if a later change lets the
+	# draw drift from the logic, moves a pickup, or shimmers the park between
+	# identical frames, locking in the visible contracts the V2 pass relies on.
+
+	# #2 Cone - the drawn wedge must never imply detection outside the logical
+	# FOV. drawn_half_angle() is the analytic detection half-angle, so it has
+	# to equal FOV scaled by the same sneak factor _can_see() applies.
+	var cone_probe := guards[0] as ParkGuard
+	var logical_half := ParkGuard.FOV * (0.75 if player.sneak else 1.0) * 0.5
+	_check("cone draw envelope matches the logical detection arc",
+		is_equal_approx(cone_probe.drawn_half_angle(), logical_half),
+		"drawn=%.4f logical=%.4f sneak=%s" % [
+			cone_probe.drawn_half_angle(), logical_half, str(player.sneak)])
+
+	# #7 Acorn - the warm halo is additive art; the pickup under it must not
+	# move. The collision radius is the contract the halo has to preserve.
+	var acorn_radius_ok := true
+	for a in acorns:
+		var shape: CollisionShape2D = null
+		for c in a.get_children():
+			if c is CollisionShape2D:
+				shape = c
+		if shape == null or not (shape.shape is CircleShape2D) \
+				or not is_equal_approx((shape.shape as CircleShape2D).radius, 26.0):
+			acorn_radius_ok = false
+	_check("acorn pickup radius is pinned at 26 px", acorn_radius_ok,
+		"halo must never move the pickup")
+
+	# #6 Foliage - cover silhouettes are a pure function of position, so two
+	# identical frames pick the same tree. An RNG here would shimmer. (Count
+	# 3 mirrors TREE_VARIANTS.size(); the contract is the purity, not the N.)
+	var foliage_samples: Array[Vector2] = [
+		Vector2(120, 240), Vector2(560, 720), Vector2(980, 380),
+		Vector2(1420, 1120), Vector2(1880, 1360)]
+	var foliage_ok := true
+	for p in foliage_samples:
+		var tv_a = game._tree_variant(p, 3)
+		var tv_b = game._tree_variant(p, 3)
+		if tv_a != tv_b or tv_a < 0 or tv_a >= 3:
+			foliage_ok = false
+	_check("tree silhouettes are deterministic from position", foliage_ok,
+		"stable cover across identical frames")
+
+	# #4 Depth - props draw nearest-last by foot depth (sort_y ascending), so
+	# a bench in front occludes one behind. A stable order is the contract.
+	var depth_ok := true
+	var prev_depth := -1.0
+	for d in game._props:
+		var sy := float(d["sort_y"])
+		if sy < prev_depth:
+			depth_ok = false
+		prev_depth = sy
+	_check("props draw in stable foot-depth order", depth_ok,
+		"sort_y ascending; nearer props occlude farther ones")
+
+	# #4b Actor/bench depth - the review rejected sorted prop metadata as proof.
+	# The bench must leave the base canvas and repaint in the foreground pass
+	# exactly when Maxun's feet are behind its foot line, with a deterministic
+	# tie, and the pass has to live between the player and the canopy.
+	var bench_props: Array = []
+	for d in game._props:
+		if String(d["name"]) == "bench":
+			bench_props.append(d)
+	_check("two benches carry actor-depth metadata", bench_props.size() == 2,
+		"benches=%d" % bench_props.size())
+	var bench_a: Dictionary = bench_props[0]
+	var bench_y := float(bench_a["sort_y"])
+	var bench_x := (bench_a["pos"] as Vector2).x
+	var feet_off: float = PlayerMeta.FEET_OFFSET
+	_check("bench depth rule: a nearer foot line occludes a farther actor",
+		BenchFront.in_front(bench_y, bench_y - 40.0) and not BenchFront.in_front(bench_y, bench_y + 40.0),
+		"strict bench_y > foot_y")
+	_check("bench depth tie is deterministic and keeps the actor on top",
+		not BenchFront.in_front(bench_y, bench_y),
+		"equal foot lines are not foreground")
+	var bench_saved: Vector2 = game.player.global_position
+	game.player.global_position = Vector2(bench_x, bench_y - feet_off - 40.0)
+	game.sync_bench_layer()
+	_check("player behind the bench puts the bench in the foreground pass",
+		game._bench_layer.is_foreground(bench_y) and game._bench_layer.foreground_count() == 2,
+		"bench_a=%s count=%d" % [str(game._bench_layer.is_foreground(bench_y)),
+			game._bench_layer.foreground_count()])
+	var redraws_behind: int = game.bench_base_redraws
+	game.player.global_position = Vector2(bench_x, bench_y - feet_off + 40.0)
+	game.sync_bench_layer()
+	_check("player in front of the bench leaves it in the base pass",
+		not game._bench_layer.is_foreground(bench_y) and game._bench_layer.foreground_count() == 0,
+		"count=%d" % game._bench_layer.foreground_count())
+	_check("crossing behind->front invalidates the cached base canvas exactly once",
+		game.bench_base_redraws == redraws_behind + 1,
+		"redraws=%d expected=%d" % [game.bench_base_redraws, redraws_behind + 1])
+	var redraws_front: int = game.bench_base_redraws
+	game.player.global_position = Vector2(bench_x, bench_y - feet_off - 40.0)
+	game.sync_bench_layer()
+	_check("crossing front->behind restores the foreground pass and invalidates the base canvas",
+		game._bench_layer.is_foreground(bench_y) and game.bench_base_redraws == redraws_front + 1,
+		"foreground=%s redraws=%d expected=%d" % [str(game._bench_layer.is_foreground(bench_y)),
+			game.bench_base_redraws, redraws_front + 1])
+	var redraws_reset: int = game.bench_base_redraws
+	game.player.global_position = Vector2(bench_x, bench_y - feet_off)
+	game.sync_bench_layer()
+	_check("exact foot tie keeps the player in front of the bench",
+		not game._bench_layer.is_foreground(bench_y),
+		"count=%d (the farther bench may still be foreground)" % game._bench_layer.foreground_count())
+	_check("crossing behind->tie invalidates the base canvas",
+		game.bench_base_redraws == redraws_reset + 1,
+		"redraws=%d expected=%d" % [game.bench_base_redraws, redraws_reset + 1])
+	var redraws_tie: int = game.bench_base_redraws
+	game.player.global_position = Vector2(bench_x, bench_y - feet_off + 10.0)
+	game.sync_bench_layer()
+	_check("moving within one side of the foot line does not repaint the park",
+		game.bench_base_redraws == redraws_tie,
+		"redraws=%d expected=%d" % [game.bench_base_redraws, redraws_tie])
+	_check("bench foreground layer sits between the player and the canopy",
+		game._bench_layer.z_index > game.player.z_index
+			and game._canopy != null and game._bench_layer.z_index < game._canopy.z_index,
+		"player=%d bench=%d canopy=%d" % [game.player.z_index, game._bench_layer.z_index,
+			0 if game._canopy == null else game._canopy.z_index])
+	game.player.global_position = bench_saved
+	game.sync_bench_layer()
+
+	# #1 Ground cover - the tile-aligned read came from fixed-size repetition on
+	# a 64 px grid, not from the stamp art. The scatter is now density-driven,
+	# two-tier and off-grid; pin the contract so a future tweak cannot quietly
+	# re-tile the lawn or shimmer between builds.
+	game._make_ground_detail()
+	var gt_scatter_a: Array = game._grass_tiles.duplicate(true)
+	game._make_ground_detail()
+	var gt_scatter_b: Array = game._grass_tiles.duplicate(true)
+	var gt_tiles: Array = game._grass_tiles
+	_check("grass scatter is density-driven, not a fixed stamp count",
+		gt_tiles.size() > 40, "stamps=%d" % gt_tiles.size())
+	var gt_tiers_ok := true
+	var gt_big := 0
+	for gt_t in gt_scatter_a:
+		var gt_s: float = gt_t["size"]
+		if gt_s >= 1.9:
+			gt_big += 1
+			if gt_s > 2.8:
+				gt_tiers_ok = false
+		elif gt_s < 0.7 or gt_s > 1.7:
+			gt_tiers_ok = false
+	_check("grass scatter carries two size tiers that break the 64 px rhythm",
+		gt_tiers_ok and gt_big >= 1, "big tier stamps=%d" % gt_big)
+	var gt_soft_ok := true
+	var gt_soft_why := ""
+	for gt_path in ["res://assets/pilot/environment/grass_02_soft.png",
+			"res://assets/pilot/environment/grass_03_soft.png"]:
+		var gt_f := FileAccess.open(gt_path, FileAccess.READ)
+		if gt_f == null:
+			gt_soft_ok = false
+			gt_soft_why = "missing %s" % gt_path
+			break
+		var gt_img := Image.new()
+		if gt_img.load_png_from_buffer(gt_f.get_buffer(gt_f.get_length())) != OK:
+			gt_soft_ok = false
+			gt_soft_why = "undecodable %s" % gt_path
+			break
+		var gt_w := gt_img.get_width()
+		var gt_h := gt_img.get_height()
+		for gt_i in range(gt_w):
+			if gt_img.get_pixel(gt_i, 0).a > 16.0 / 255.0:
+				gt_soft_ok = false
+				gt_soft_why = "hard top edge on %s" % gt_path
+			if gt_img.get_pixel(gt_i, gt_h - 1).a > 16.0 / 255.0:
+				gt_soft_ok = false
+				gt_soft_why = "hard bottom edge on %s" % gt_path
+		for gt_j in range(gt_h):
+			if gt_img.get_pixel(0, gt_j).a > 16.0 / 255.0:
+				gt_soft_ok = false
+				gt_soft_why = "hard left edge on %s" % gt_path
+			if gt_img.get_pixel(gt_w - 1, gt_j).a > 16.0 / 255.0:
+				gt_soft_ok = false
+				gt_soft_why = "hard right edge on %s" % gt_path
+	_check("grass stamps are feathered at the edges, no outlines",
+		gt_soft_ok, gt_soft_why)
+	_check("grass scatter is deterministic across identical builds",
+		gt_scatter_a == gt_scatter_b, "seed 7719; no shimmer between builds")
+
 	# Walkability first: no teleports. If a fence, hedge or invisible collider
 	# seals an acorn off, a thumb can never reach it and the run is unwinnable.
 	Globals.phase = "collect"
@@ -836,6 +1018,37 @@ func _run() -> void:
 		"half=%.1f full=%.1f" % [guard.drawn_half_angle(), guard.FOV * 0.5])
 	Globals.touch_sneak = false
 
+	# #13 Threat - a frozen capture is what a reviewer sees, and the old freeze
+	# left _last_distance at its 9999 default, so the cone filled to a fraction
+	# of its real reach and the parked ranger read as harmless. Pin the fill to
+	# the true player distance; patrol, spawn, AI and collision stay untouched.
+	var fz_pos_keep: Vector2 = guard.global_position
+	var fz_dist_keep: float = guard._last_distance
+	var fz_seen_keep: bool = guard.seen
+	var fz_facing_keep: Vector2 = guard.facing
+	var fz_rot_keep: float = guard.rotation
+	Globals.debug_freeze = true
+	Globals.debug_conecheck = false
+	guard._physics_process(0.016)
+	var fz_expected: float = guard.global_position.distance_to(player.global_position)
+	var fz_normal: float = guard._last_distance
+	var fz_pinned: bool = is_equal_approx(fz_normal, fz_expected)
+	Globals.debug_conecheck = true
+	guard._physics_process(0.016)
+	var fz_cone_pinned: bool = is_equal_approx(guard._last_distance, 150.0)
+	Globals.debug_conecheck = false
+	Globals.debug_freeze = false
+	guard.global_position = fz_pos_keep
+	guard._last_distance = fz_dist_keep
+	guard.seen = fz_seen_keep
+	guard.facing = fz_facing_keep
+	guard.rotation = fz_rot_keep
+	_check("frozen ranger cone fill tells the truth about distance",
+		fz_pinned and fz_expected < 9000.0,
+		"pinned=%.1f expected=%.1f; stale default would read 9999" % [fz_normal, fz_expected])
+	_check("conecheck freeze pins the fill to its 150 px reference pose",
+		fz_cone_pinned, "last_distance=%.1f" % guard._last_distance)
+
 	# The HUD must keep clear of display cutouts, so it tracks a safe inset.
 	var hud: Node = get_tree().get_first_node_in_group("hud")
 	_check("hud tracks a safe-area inset", hud != null and hud._inset.y >= 4.0, "inset=%s" % (hud._inset if hud else "no hud"))
@@ -858,6 +1071,68 @@ func _run() -> void:
 			"first=%s now=%s" % [first, now])
 		_check("hud widget stays on screen", now.y > -8.0 and now.x > -8.0,
 			"offset=%s" % now)
+
+	# #8 Detection meter - the old 8 px hairline with a 13 px label was the one
+	# HUD element a child could not read at a glance. Bigger bar, darker backing,
+	# and a state word that carries the meaning without relying on colour.
+	if hud != null:
+		var mt_consts = load("res://scripts/hud.gd")
+		_check("detection meter is a readable bar, not a hairline",
+			mt_consts.BAR_H >= 14.0 and mt_consts.BAR_W >= 260.0,
+			"BAR_W=%.0f BAR_H=%.0f" % [mt_consts.BAR_W, mt_consts.BAR_H])
+		var mt_win := hud.get_window()
+		var mt_orig: Vector2i = mt_win.size
+		var mt_alert_keep: float = Globals.alert
+		var mt_touch_keep: bool = Globals.touch_sneak
+		# Sneak flag on so no ranger can bump alert mid-measurement.
+		Globals.touch_sneak = true
+		var mt_bounds_ok := true
+		var mt_words_ok := true
+		var mt_why := ""
+		for mt_size in [Vector2i(1280, 720), Vector2i(1280, 854)]:
+			mt_win.size = mt_size
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var mt_view: Vector2 = hud.get_viewport().get_visible_rect().size
+			for mt_alert in [0.0, 0.15, 0.4, 0.8]:
+				Globals.alert = mt_alert
+				hud._process(0.016)
+				var mt_pill: Rect2 = hud._alert_pill.get_global_rect()
+				var mt_off_x: bool = mt_pill.position.x < 0.0 or mt_pill.end.x > mt_view.x
+				var mt_off_y: bool = mt_pill.position.y < 0.0 or mt_pill.end.y > mt_view.y
+				if mt_off_x or mt_off_y:
+					mt_bounds_ok = false
+					mt_why += "pill out of bounds at %s alert %.2f; " % [mt_size, mt_alert]
+				if mt_pill.intersects(hud._acorn_group.get_global_rect()):
+					mt_bounds_ok = false
+					mt_why += "pill overlaps acorn group at %s alert %.2f; " % [mt_size, mt_alert]
+				if mt_pill.intersects(hud._clock_icon.get_global_rect()):
+					mt_bounds_ok = false
+					mt_why += "pill overlaps clock at %s alert %.2f; " % [mt_size, mt_alert]
+				var mt_expect := ""
+				if mt_alert > 0.66:
+					mt_expect = "SPOTTED"
+				elif mt_alert > 0.30:
+					mt_expect = "SEEN"
+				elif mt_alert > 0.05:
+					mt_expect = "WARY"
+				var mt_label = hud._alert_label
+				var mt_text := str(mt_label.text)
+				var mt_shown: bool = mt_alert > 0.055 and bool(mt_label.visible)
+				var mt_word_bad: bool = mt_shown != (mt_expect != "")
+				if mt_expect != "" and not mt_word_bad:
+					mt_word_bad = mt_text != mt_expect
+				if mt_word_bad:
+					mt_words_ok = false
+					mt_why += "state '%s' expected at %.2f, got '%s' visible=%s; " % [mt_expect, mt_alert, mt_text, mt_shown]
+		mt_win.size = mt_orig
+		Globals.alert = mt_alert_keep
+		Globals.touch_sneak = mt_touch_keep
+		await get_tree().process_frame
+		_check("detection meter stays inside the safe view at both park sizes",
+			mt_bounds_ok, mt_why)
+		_check("detection meter names its state independently of colour",
+			mt_words_ok, mt_why)
 
 	# Guard the production draw block, not a copy of its old corner solver.
 	var source := FileAccess.get_file_as_string("res://scripts/game.gd")
@@ -1190,6 +1465,29 @@ func _run() -> void:
 		if off.y > -1.0 * float(spec[2]):
 			hovering.append(spec[0])
 	_check("prop shadows hug the art base", hovering.is_empty())
+	# V2b #10: the standalone rock_01 dressing must stay clear of the touch
+	# joystick's default-capture zone. The joystick sits at screen (150, H-150);
+	# with the camera bottom-clamped at spawn that is world (230, 1350) at both
+	# 1280x720 and 1280x854. Decorative art only - the rock carries no collider.
+	# NOTE: bed scatter shares the rock_01 name and sorts earlier (smaller
+	# sort_y), so first-match would probe a bed rock instead of the standalone
+	# dressing. Check EVERY rock_01 against the halo; the moved standalone is
+	# the only one anywhere near the anchor, so a regression there goes red.
+	var v2b_joy_world := Vector2(230.0, 1350.0)
+	var v2b_rock_found := false
+	var v2b_rock_clear := true
+	var v2b_rock_detail := "rock_01 not found in _props"
+	for v2b_prop in game_node._props:
+		if v2b_prop.get("name") == "rock_01":
+			v2b_rock_found = true
+			var v2b_dist: float = (v2b_prop["pos"] as Vector2).distance_to(v2b_joy_world)
+			# touch hit radius 112 + rock art half-width 32 + 16 px of breathing room
+			if v2b_dist < 160.0:
+				v2b_rock_clear = false
+				v2b_rock_detail = "rock_01 at %s is %.0f px from the joystick anchor (need >=160)" % [str(v2b_prop["pos"]), v2b_dist]
+	if v2b_rock_found and v2b_rock_clear:
+		v2b_rock_detail = "every rock_01 dressing clears the joystick halo"
+	_check("rock_01 dressing stays clear of the touch joystick at spawn", v2b_rock_found and v2b_rock_clear, v2b_rock_detail)
 	var tree_contact: Vector3 = game_node.tree_shadow_geometry(0.5)
 	var measured_roots: float = game_node._art_base_width("environment/tree_large.png")
 	_check("tree root spread is measured from art", measured_roots >= 30.0 and measured_roots <= 90.0)
@@ -1859,10 +2157,9 @@ func _run() -> void:
 
 	# Save store: the contract every durable system will lean on.
 	var test_path := "user://selftest_profile.json"
-	var test_dir := DirAccess.open("user://")
 	for suffix in ["", ".tmp", ".old", ".corrupt"]:
-		if test_dir.file_exists(test_path.get_file() + suffix):
-			test_dir.remove(test_path.get_file() + suffix)
+		if FileAccess.file_exists(test_path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path + suffix))
 	var missing: Dictionary = SaveStore.load_profile(test_path)
 	_check("save store starts blank when no profile exists",
 		int(missing.get("version", 0)) == SaveStore.VERSION and int(missing.get("tokens", -1)) == 0)
@@ -1877,9 +2174,9 @@ func _run() -> void:
 		and int(loaded["tokens"]) == 7 and is_equal_approx(float(loaded["best_time"]), 42.5)
 		and bool(loaded["flags"].get("gate_open", false)) and loaded["journal"].has("pond-fish"),
 		"tokens=%s best=%s flags=%s" % [loaded["tokens"], loaded["best_time"], str(loaded["flags"])])
-	_check("save store leaves no temp file behind", not test_dir.file_exists(test_path.get_file() + ".tmp"))
+	_check("save store leaves no temp file behind", not FileAccess.file_exists(test_path + ".tmp"))
 	SaveStore.save_profile(loaded, test_path)
-	_check("save store keeps a previous save as .old", test_dir.file_exists(test_path.get_file() + ".old"))
+	_check("save store keeps a previous save as .old", FileAccess.file_exists(test_path + ".old"))
 	# Hand-edited profile: every field coerces, nothing crashes the title screen.
 	var hostile := '{"version":1,"tokens":"12","best_time":-3,"flags":{"a":1},"journal":[1,"x","x"]}'
 	var hf := FileAccess.open(test_path, FileAccess.WRITE)
@@ -1891,15 +2188,15 @@ func _run() -> void:
 		and coerced["flags"].is_empty() and coerced["journal"] == ["x"],
 		"tokens=%s best=%s journal=%s" % [coerced["tokens"], coerced["best_time"], str(coerced["journal"])])
 	# Corrupt profile: quarantine, never delete the evidence.
-	var corrupt_path := test_path.get_file() + ".corrupt"
-	if test_dir.file_exists(corrupt_path):
-		test_dir.remove(corrupt_path)
+	var corrupt_path := test_path + ".corrupt"
+	if FileAccess.file_exists(corrupt_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(corrupt_path))
 	var cf := FileAccess.open(test_path, FileAccess.WRITE)
 	cf.store_string("not json{{")
 	cf.close()
 	var from_corrupt: Dictionary = SaveStore.load_profile(test_path)
 	_check("save store quarantines a corrupt profile",
-		int(from_corrupt["tokens"]) == 0 and test_dir.file_exists(corrupt_path))
+		int(from_corrupt["tokens"]) == 0 and FileAccess.file_exists(corrupt_path))
 	# Newer build wrote this: leave the file untouched and run blank.
 	var nf := FileAccess.open(test_path, FileAccess.WRITE)
 	nf.store_string('{"version":999,"tokens":5}')
@@ -1913,21 +2210,21 @@ func _run() -> void:
 	# Start from a clean slate: the round-trip above left a legitimate .old
 	# behind, and the guard must neither create nor touch sidecar files.
 	for sidecar in [".tmp", ".old"]:
-		if test_dir.file_exists(test_path.get_file() + sidecar):
-			test_dir.remove(test_path.get_file() + sidecar)
+		if FileAccess.file_exists(test_path + sidecar):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path + sidecar))
 	var future_bytes := FileAccess.get_file_as_string(test_path)
 	var future_save := SaveStore.save_profile(seeded, test_path)
 	_check("save store refuses a future-version overwrite",
 		future_save == false
 		and FileAccess.get_file_as_string(test_path) == future_bytes
 		and future_bytes.contains("999")
-		and not test_dir.file_exists(test_path.get_file() + ".tmp")
-		and not test_dir.file_exists(test_path.get_file() + ".old"),
+		and not FileAccess.file_exists(test_path + ".tmp")
+		and not FileAccess.file_exists(test_path + ".old"),
 		"save=%s" % str(future_save))
 	# A current-version file must still save normally right after the refusal.
 	var cur_path := "user://selftest_current_version.json"
-	if test_dir.file_exists(cur_path):
-		test_dir.remove(cur_path)
+	if FileAccess.file_exists(cur_path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(cur_path))
 	var cur := SaveStore.blank()
 	cur["tokens"] = 3
 	var cur_saved := SaveStore.save_profile(cur, cur_path)
@@ -1936,10 +2233,32 @@ func _run() -> void:
 		cur_saved == true and int(cur_back.get("version", -1)) == SaveStore.VERSION
 		and int(cur_back.get("tokens", -1)) == 3,
 		"saved=%s version=%s tokens=%s" % [str(cur_saved), str(cur_back.get("version")), str(cur_back.get("tokens"))])
-	test_dir.remove(cur_path)
+	# Rapid churn: ten commits in one frame must all land through the .old
+	# rotation and leave a readable profile with no .tmp behind.
+	var churn_path := "user://selftest_churn.json"
+	var churn_ok := true
+	var churn_note := ""
+	for suffix in ["", ".tmp", ".old"]:
+		if FileAccess.file_exists(churn_path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(churn_path + suffix))
+	for i in 10:
+		var churn := SaveStore.blank()
+		churn["tokens"] = i + 1
+		if not SaveStore.save_profile(churn, churn_path):
+			churn_ok = false
+			churn_note = "refused at %d" % i
+			break
+	var churn_back: Dictionary = SaveStore.load_profile(churn_path)
+	_check("ten rapid saves commit with no temp left",
+		churn_ok and int(churn_back.get("tokens", -1)) == 10
+		and not FileAccess.file_exists(churn_path + ".tmp"),
+		"%s tokens=%s" % [churn_note, str(churn_back.get("tokens"))])
+	for suffix in ["", ".tmp", ".old"]:
+		if FileAccess.file_exists(churn_path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(churn_path + suffix))
 	for suffix in ["", ".tmp", ".old", ".corrupt"]:
-		if test_dir.file_exists(test_path.get_file() + suffix):
-			test_dir.remove(test_path.get_file() + suffix)
+		if FileAccess.file_exists(test_path + suffix):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path + suffix))
 
 	# Day clock: boundaries are the contract guards, HUD and tint all share.
 	_check("day clock splits morning/day/dusk at 30% and 72%",
@@ -2298,6 +2617,40 @@ func _run() -> void:
 		_check("BACK TO HUB stays >=48 px tall and clear of HUD, end card and touch zones at 720 and 854",
 			placement_ok,
 			placement_detail if placement_detail != "" else "both resolutions clear")
+		# V2b #11: the bottom hint and the detection meter must stay clear of both
+		# touch zones, and the hint must sit inside the safe view, at both park
+		# sizes. The joystick is the filled disc at screen (150, H-150) with a 112 px
+		# touch hit; the sneak button is the disc at (W-118, H-118) with a 74 px hit.
+		var v2b_chrome_ok := true
+		var v2b_chrome_detail := ""
+		for v2b_target in [Vector2i(1280, 720), Vector2i(1280, 854)]:
+			suite_win.size = v2b_target
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var v2b_view := Vector2(get_viewport().get_visible_rect().size)
+			var v2b_ts: Vector2 = touch_node.size if touch_node != null else v2b_view
+			var v2b_joy := Rect2(Vector2(150.0, v2b_ts.y - 150.0) - Vector2(112.0, 112.0), Vector2(224.0, 224.0))
+			var v2b_sneak := Rect2(Vector2(v2b_ts.x - 118.0, v2b_ts.y - 118.0) - Vector2(74.0, 74.0), Vector2(148.0, 148.0))
+			if hud_ref != null:
+				for v2b_widget in [hud_ref._hint_panel, hud_ref._alert_pill, hud_ref._message_panel]:
+					if v2b_widget is Control:
+						var v2b_wr: Rect2 = (v2b_widget as Control).get_global_rect()
+						if _rects_overlap(v2b_wr, v2b_joy):
+							v2b_chrome_ok = false
+							v2b_chrome_detail += "%s overlaps the joystick at %s; " % [v2b_widget.name, str(v2b_target)]
+						if _rects_overlap(v2b_wr, v2b_sneak):
+							v2b_chrome_ok = false
+							v2b_chrome_detail += "%s overlaps the sneak zone at %s; " % [v2b_widget.name, str(v2b_target)]
+				var v2b_hint_rect: Rect2 = hud_ref._hint_panel.get_global_rect()
+				if v2b_hint_rect.position.x < 8.0 or v2b_hint_rect.end.x > v2b_view.x - 8.0 \
+						or v2b_hint_rect.position.y < 8.0 or v2b_hint_rect.end.y > v2b_view.y - 8.0:
+					v2b_chrome_ok = false
+					v2b_chrome_detail += "hint outside the safe view at %s; " % str(v2b_target)
+		suite_win.size = saved_size
+		await get_tree().process_frame
+		_check("hint, meter and message panel stay clear of the touch zones and the hint sits in the safe view at 720 and 854",
+			v2b_chrome_ok,
+			v2b_chrome_detail if v2b_chrome_detail != "" else "both resolutions clear")
 		# Deterministic fixture: best 65 s, 12 lifetime acorns, two distinct
 		# real badges; every other field keeps whatever the live run wrote.
 		Globals.profile_path = "user://selftest_live_profile.json"

@@ -68,12 +68,15 @@ Reference screenshots use a brighter, more saturated green than the earlier proc
 - Required park vocabulary: grass (3 variants), dirt path (straight, corner, T, end), fence (horizontal, vertical, corner), large leafy tree, bush, rock, flowers, stump, log, picnic table, basket, cooler, radio, bench, lamp post, park sign, exit gate.
 - The gate is the level goal; it should have a warm amber glow and a readable **EXIT** sign without relying on text alone (an arrow or open-path shape).
 - Bushes are cover: draw a rounded mass with a darker interior and a few leaf highlights. The player can hide behind/inside it, so it must have a believable depth layer.
+- Ground cover is deterministic scatter, not tiled overlays: feathered grass stamps land off-grid in two size tiers from a fixed seed, so the lawn reads as one continuous tone with natural variation and no tile-aligned rectangle or outline around a stamp. The 64 px grid stays for exportable seamless tiles only.
+- Wood dressing (V2b): cut log ends and stump tops carry a dark pith at the centre of the growth rings so the end grain reads clearly, and the log body gets thin secondary grain lines to break up the flat bark fill. Fence rails carry a 2 px underside shadow for depth, and horizontal segments get a short post stub under the cap so the post meets the ground. Every tile port edge stays transparent or continuous, so seamless tiling is preserved.
 
 ## 7. Food and pickups
 
 - Acorn: amber body, dark cap, tiny highlight. Recognizable at 24 px; world sprite at 64 px.
 - Sandbox food set: sandwich, apple, cake slice, soda can, bag of chips, picnic basket. These are the first "steal food" props.
 - Each pickup has a subtle idle shimmer or bob, drawn as a separate effect in Godot, not baked into the sprite.
+- The acorn carries a warm amber pickup halo so it stays readable on bright lawn. It is additive art only: the pickup collision radius and run counters are unchanged, and the halo never reads as a hard outline.
 - No branded packaging, no real-world logos.
 
 ## 8. UI
@@ -84,6 +87,27 @@ Reference screenshots use a brighter, more saturated green than the earlier proc
 - Buttons: chunky, 56 dp minimum touch target, clear pressed state (darken + 2 px inset). The joystick and SNEAK button are the primary controls; an interact button is the next addition.
 - Icons: solid fills, no outline-only icons. Acorn, eye/detection, clock, hand/interact, exclamation, check, lock, arrow.
 - HUD: minimal. Top-left objective, top-right timer, centre detection meter only when alert is rising. Do not cover the play field with permanent panels.
+
+### Detection meter (V2)
+
+The centre detection meter is a capsule: a 26 px eye icon, a 260×14 px fill bar on a dark high-contrast track, and an explicit state word (WARY / SEEN / SPOTTED) that carries the meaning without relying on colour. The state word lives inside the capsule, left of the fill bar, so the meter itself never depends on colour alone. The separate status line (ESCAPE! and the parked-ranger note) sits at least 8 px below the capsule and never overlaps another HUD widget at either capture size.
+
+### HUD panels and bottom hint (V2b)
+
+The bottom control hint is a cream paper card like every other panel: 96% opacity
+cream, a 2 px warm-brown ink edge and the same soft drop shadow, so it lifts off busy
+grass instead of dissolving into it. It centres in the clear band between the touch
+joystick and the sneak button rather than hugging the bottom-left corner, and it tracks
+the display safe inset like the clock, timer and day cluster, so a notch never clips it.
+The detection meter's cream card is aligned to the same opacity and ink edge. The
+standalone rock dressing sits clear of the joystick's default-capture halo. No new fonts
+or dependencies; readability is proven at a 50% linear (phone-scale) preview.
+
+### Actor/bench depth (V2b)
+
+Park props draw on one canvas, so a bench used to sit below Maxun no matter where his feet were. Benches now repaint in a dedicated foreground pass (`scripts/bench_layer.gd`, z 7) while his feet are behind the bench's foot line, and return to the base pass when he stands in front. The rule is strict: bench foot Y > player foot Y puts the bench in front; an exact tie keeps the player on top, so runs always agree. The contact shadow never joins the foreground pass - it stays on the lawn in the base pass. The pass sits between the player (6) and the canopy (8), so tree layering is untouched, and the ranger stays above props by design so his cone and stance cue remain legible.
+
+Godot caches the park's `_draw()` output, so the base pass must be invalidated when the classification changes, not merely when the player moves. `BenchLayer.foreground_mask()` reports which benches are foreground; `game.sync_bench_layer()` compares it with the mask used for the last base draw and calls `queue_redraw()` once per crossing. Moving within one side of a foot line leaves the park canvas untouched, and the foreground layer also repaints only when its mask changes. Without this, a bench that left the foreground pass vanished (its body was omitted from a stale base canvas) and one that entered could double-composite.
 
 ### Illustrated trailhead (V1)
 

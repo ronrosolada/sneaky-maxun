@@ -6,7 +6,7 @@ extends CanvasLayer
 ## the pack's own icons and short numerals so the top bar costs ~slivers of
 ## screen instead of a full band.
 
-const BAR_W := 236.0
+const BAR_W := 260.0
 ## Outcome cards speak in two tones: a coloured headline, warm body copy.
 const HEADLINE_INK := Color(0.227, 0.184, 0.141)
 # Planie: forest green was the only surface off the warm-ink recipe.
@@ -14,7 +14,7 @@ const ESCAPED_INK := Color(0.27, 0.21, 0.10)
 const SPOTTED_INK := Color(0.545, 0.220, 0.180)
 const BODY_INK := Color(0.267, 0.220, 0.169)
 
-const BAR_H := 8.0
+const BAR_H := 14.0
 
 var _acorn_group: Control
 var _acorn_icon: TextureRect
@@ -102,8 +102,10 @@ func _ready() -> void:
 	_status.anchor_right = 0.5
 	_status.offset_left = -110
 	_status.offset_right = 110
-	_status.offset_top = 62
-	_status.offset_bottom = 84
+	# The 14 px bar makes the capsule 38 px tall (bottom at y=60), so the state
+	# word starts at 72 to keep the required 8 px clearance with room to spare.
+	_status.offset_top = 72
+	_status.offset_bottom = 94
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	# --- detection meter ---------------------------------------------------
@@ -116,9 +118,12 @@ func _ready() -> void:
 	# paper-and-ink recipe instead: warm cream card, a drawn dark edge, a small
 	# radius, and a soft drop shadow so it floats the way the 9-slice panels do.
 	var pill_style := StyleBoxFlat.new()
-	pill_style.bg_color = Color(0.97, 0.93, 0.80, 0.93)
+	# V2b #8 follow-through: the meter's cream card is aligned to the
+	# strengthened hint panel (same opacity + ink edge) so the two paper cards
+	# read alike against busy terrain. Input hit regions are untouched.
+	pill_style.bg_color = Color(0.97, 0.93, 0.80, 0.96)
 	pill_style.set_corner_radius_all(7)
-	pill_style.border_color = Color(0.31, 0.23, 0.15, 0.85)
+	pill_style.border_color = Color(0.31, 0.23, 0.15, 0.9)
 	pill_style.set_border_width_all(2)
 	pill_style.shadow_color = Color(0.10, 0.08, 0.05, 0.22)
 	pill_style.shadow_size = 3
@@ -134,9 +139,11 @@ func _ready() -> void:
 	_alert_pill.offset_bottom = 22 + BAR_H + 24
 	root.add_child(_alert_pill)
 
-	_alert_icon = _icon(_alert_pill, "ui/icon_eye.png", Vector2(9, 12), 20.0)
+	# Bigger eye (26 px, vertically centred in the 38 px pill) so the meter's
+	# meaning reads before the label does; the label moves right to clear it.
+	_alert_icon = _icon(_alert_pill, "ui/icon_eye.png", Vector2(9, 6), 26.0)
 
-	_alert_label = _label(_alert_pill, Vector2(34, 0), 13, Color(0.24, 0.18, 0.11, 0.95), false)
+	_alert_label = _label(_alert_pill, Vector2(41, 0), 15, Color(0.24, 0.18, 0.11, 0.95), false)
 	_alert_label.text = "DETECTION"
 	_alert_label.size = Vector2(112, BAR_H + 24)
 	_alert_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -144,8 +151,10 @@ func _ready() -> void:
 	_alert_bg = Panel.new()
 	var track_style := StyleBoxFlat.new()
 	# A near-black track read as an inactive slot; give the empty channel enough
-	# contrast to look like a meter waiting to fill.
-	track_style.bg_color = Color(0.32, 0.25, 0.17, 0.55)
+	# contrast to look like a meter waiting to fill. The V2 review asked for a
+	# high-contrast backing: near-opaque dark umber against the pale pill and
+	# the warm fill, so the meter reads on busy terrain independent of colour.
+	track_style.bg_color = Color(0.22, 0.16, 0.10, 0.92)
 	track_style.set_corner_radius_all(3)
 	_alert_bg.add_theme_stylebox_override("panel", track_style)
 	_alert_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -235,29 +244,41 @@ func _ready() -> void:
 	_message_panel.add_child(_again)
 
 	# --- desktop-only hint -------------------------------------------------
+	# V2b #9/#11: this strip used to hug the bottom-left edge, directly under
+	# the touch joystick's filled halo, with no drop shadow to lift it off busy
+	# grass. It now centres in the clear band between the joystick and sneak
+	# zones, carries the same paper-card shadow as the pill and the button, and
+	# tracks the safe inset like every other edge widget.
 	_hint_panel = Panel.new()
 	var hint_style := StyleBoxFlat.new()
-	hint_style.bg_color = Color(0.97, 0.93, 0.80, 0.93)
+	hint_style.bg_color = Color(0.97, 0.93, 0.80, 0.96)
 	hint_style.set_corner_radius_all(7)
-	hint_style.border_color = Color(0.31, 0.23, 0.15, 0.85)
+	hint_style.border_color = Color(0.31, 0.23, 0.15, 0.9)
 	hint_style.set_border_width_all(2)
+	hint_style.shadow_color = Color(0.10, 0.08, 0.05, 0.22)
+	hint_style.shadow_size = 3
 	_hint_panel.add_theme_stylebox_override("panel", hint_style)
 	_hint_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_hint_panel)
+	_hint_panel.anchor_left = 0.5
+	_hint_panel.anchor_right = 0.5
 	_hint_panel.anchor_top = 1.0
 	_hint_panel.anchor_bottom = 1.0
-	_hint_panel.offset_left = 16
-	_hint_panel.offset_right = 700
+	_hint_panel.offset_left = -342
+	_hint_panel.offset_right = 342
 	_hint_panel.offset_top = -66
 	_hint_panel.offset_bottom = -34
 
-	_hint = _label(root, Vector2(24, 0), 16, Color(0.24, 0.18, 0.11, 0.95), false)
+	_hint = _label(root, Vector2.ZERO, 16, Color(0.24, 0.18, 0.11, 0.98), false)
+	_hint.anchor_left = 0.5
+	_hint.anchor_right = 0.5
 	_hint.anchor_top = 1.0
 	_hint.anchor_bottom = 1.0
-	_hint.offset_left = 24
-	_hint.offset_right = 690
+	_hint.offset_left = -334
+	_hint.offset_right = 334
 	_hint.offset_top = -60
 	_hint.offset_bottom = -36
+	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if OS.has_feature("mobile"):
 		_hint.text = ""
 		_hint.visible = false
@@ -343,6 +364,14 @@ func pill_width_for(alert: float) -> float:
 func _process(delta: float) -> void:
 	_refresh_inset()
 	_shift(_acorn_group, 16.0, 12.0, 136.0, 46.0)
+	# V2b #9: the top-right cluster and the bottom hint now track the safe inset
+	# too, so a display cutout never clips them. Base offsets are the zero-inset
+	# values; _shift rewrites them absolutely each frame (no compounding).
+	_shift(_clock_icon, -104.0, 14.0, -82.0, 36.0)
+	_shift(_timer, -78.0, 14.0, -16.0, 38.0)
+	_shift(_day_label, -118.0, 40.0, -16.0, 58.0)
+	_shift(_hint_panel, -342.0, -66.0, 342.0, -34.0)
+	_shift(_hint, -334.0, -60.0, 334.0, -36.0)
 	_acorn_label.text = "%d/%d" % [Globals.acorns, Globals.acorns_total]
 	_timer.text = _format_time(Globals.run_time)
 	var day_word := Globals.day_phase.to_upper()
