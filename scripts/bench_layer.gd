@@ -15,6 +15,11 @@ class_name BenchLayer
 
 var benches: Array[Dictionary] = []
 var player_foot := -INF
+## Bitmask of which benches are currently in the foreground pass. The base
+## canvas draws the complement, so a mask change is the only moment its cached
+## `_draw()` output must be invalidated. Kept here so the park and this layer
+## share one classification source.
+var _mask := 0
 
 
 static func in_front(bench_y: float, foot_y: float) -> bool:
@@ -31,13 +36,27 @@ func set_benches(list: Array[Dictionary]) -> void:
 			"scale": float(d.get("scale", 1.0)),
 			"sort_y": float(d.get("sort_y", 0.0)),
 		})
+	_mask = -1
 	queue_redraw()
 
 
 func refresh(foot_y: float) -> void:
-	if is_inf(player_foot) or absf(foot_y - player_foot) > 0.01:
-		player_foot = foot_y
+	player_foot = foot_y
+	var m := foreground_mask()
+	if m != _mask:
+		_mask = m
 		queue_redraw()
+
+
+## Which benches must repaint above the actor, one bit per entry in `benches`.
+## The base pass uses this to decide what it omits, and the park compares the
+## value before/after a sync to know whether its cached canvas went stale.
+func foreground_mask() -> int:
+	var m := 0
+	for i in benches.size():
+		if is_foreground(float(benches[i]["sort_y"])):
+			m |= 1 << i
+	return m
 
 
 func is_foreground(bench_y: float) -> bool:

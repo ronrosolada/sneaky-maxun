@@ -18,12 +18,15 @@ extends Node
 const CAPTURE_PREFIX := "--capture="
 const VIEW_PREFIX := "--capture-view="
 const ZONE_PREFIX := "--zone="
+const MOVE_PREFIX := "--capture-move="
 const SETTLE_FRAMES := 45
+const MOVE_SETTLE_FRAMES := 40
 
 func _ready() -> void:
 	var target := ""
 	var view := ""
 	var zone_hub := false
+	var move_to := Vector2.INF
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with(CAPTURE_PREFIX):
 			target = arg.trim_prefix(CAPTURE_PREFIX)
@@ -31,11 +34,28 @@ func _ready() -> void:
 			view = arg.trim_prefix(VIEW_PREFIX)
 		elif arg.begins_with(ZONE_PREFIX):
 			zone_hub = arg.trim_prefix(ZONE_PREFIX) == "hub"
+		elif arg.begins_with(MOVE_PREFIX):
+			var parts := arg.trim_prefix(MOVE_PREFIX).split(",")
+			if parts.size() == 2:
+				move_to = Vector2(float(parts[0]), float(parts[1]))
 	if target.is_empty():
 		return
 	# Let the scene load and settle before grabbing anything.
 	for i in SETTLE_FRAMES:
 		await get_tree().process_frame
+	if move_to != Vector2.INF:
+		# Dev-only crossing probe: teleport the live player after the first
+		# draw, then let the shipping sync path react for a few frames. This
+		# exercises cached-canvas invalidation the way a real foot-line
+		# crossing does, without changing phase or forcing a redraw.
+		var scene := get_tree().current_scene
+		var p = null if scene == null else scene.get("player")
+		if p != null:
+			p.global_position = move_to
+			for i in MOVE_SETTLE_FRAMES:
+				await get_tree().process_frame
+		else:
+			print("CAPTURE_DRIVER note: --capture-move ignored, no live park player")
 	if view != "":
 		if zone_hub:
 			await _press_registry_button(view)

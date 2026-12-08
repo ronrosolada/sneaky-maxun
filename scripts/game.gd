@@ -61,6 +61,12 @@ const ACORN_TOTAL := ProgressScript.PARK_ACORN_SLOT_COUNT
 var player
 var _canopy
 var _bench_layer
+## Foreground-bench mask as of the last base-canvas draw. A change is the only
+## thing that makes the park's cached `_draw()` output stale; ordinary movement
+## within one side of a foot line must not repaint the whole park.
+var _bench_mask := -1
+## Diagnostic counter: how many times a crossing invalidated the base canvas.
+var bench_base_redraws := 0
 var _ambient: Ambient
 var _sun: SunGrade
 var _canopy_y := -1.0
@@ -548,6 +554,7 @@ func _spawn_player() -> void:
 	add_child(_bench_layer)
 	_bench_layer.set_benches(_bench_props())
 	_bench_layer.refresh(player.global_position.y + player.FEET_OFFSET)
+	_bench_mask = _bench_layer.foreground_mask()
 
 
 ## Bench entries from the static prop list, shared by the base pass (which
@@ -564,6 +571,16 @@ func sync_bench_layer() -> void:
 	if _bench_layer == null or player == null:
 		return
 	_bench_layer.refresh(player.global_position.y + player.FEET_OFFSET)
+	var mask: int = _bench_layer.foreground_mask()
+	if mask != _bench_mask:
+		# The base pass conditionally omits foreground bench bodies. Godot
+		# caches this node's _draw() commands, so when the actor crosses a
+		# bench foot line the cached canvas is stale: a bench that just left
+		# the foreground pass would vanish, and one that just entered could
+		# double-composite. Invalidate once per classification change only.
+		_bench_mask = mask
+		bench_base_redraws += 1
+		queue_redraw()
 
 
 func _spawn_guards() -> void:

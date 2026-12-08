@@ -315,6 +315,23 @@ XDG_DATA_HOME="$CAPTURE_DATA_HOME" timeout 180 xvfb-run -a \
 Use `--player=350,900` for the front capture and `--player=350,821.5` for the
 tie (foot line exactly 860). Those three runs are byte-identical too.
 
+Static poses cannot prove the cached base canvas updates when the actor crosses
+the foot line. Add `--capture-move=x,y` to teleport the live player after the
+initial draw; the driver waits 40 frames so the camera settles and then saves
+through the shipping sync path.
+
+```bash
+# behind -> front: the bench must still be visible (old bug: it vanished)
+... -- --capture=build/offscreen/cross-front.png --player=350,770 --capture-move=350,900
+# front -> behind: the bench must occlude Maxun (old bug: stale base could double-compose)
+... -- --capture=build/offscreen/cross-behind.png --player=350,900 --capture-move=350,770
+# behind -> exact tie: player stays on top, bench stays whole
+... -- --capture=build/offscreen/cross-tie.png --player=350,770 --capture-move=350,821.5
+```
+
+Compare each crossed frame against a direct-placement control at the same final
+position; `CAPTURE_DEPTH` confirms the final foot and foreground flags.
+
 The live threat capture deliberately omits `--freeze` and adds `--acorns=3
 --player=800,900`: the ranger keeps walking, spots the player and the meter
 rises (SPOTTED around three-quarters fill in the checked frame). Do not diff it

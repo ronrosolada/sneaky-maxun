@@ -658,16 +658,37 @@ func _run() -> void:
 		game._bench_layer.is_foreground(bench_y) and game._bench_layer.foreground_count() == 2,
 		"bench_a=%s count=%d" % [str(game._bench_layer.is_foreground(bench_y)),
 			game._bench_layer.foreground_count()])
+	var redraws_behind: int = game.bench_base_redraws
 	game.player.global_position = Vector2(bench_x, bench_y - feet_off + 40.0)
 	game.sync_bench_layer()
 	_check("player in front of the bench leaves it in the base pass",
 		not game._bench_layer.is_foreground(bench_y) and game._bench_layer.foreground_count() == 0,
 		"count=%d" % game._bench_layer.foreground_count())
+	_check("crossing behind->front invalidates the cached base canvas exactly once",
+		game.bench_base_redraws == redraws_behind + 1,
+		"redraws=%d expected=%d" % [game.bench_base_redraws, redraws_behind + 1])
+	var redraws_front: int = game.bench_base_redraws
+	game.player.global_position = Vector2(bench_x, bench_y - feet_off - 40.0)
+	game.sync_bench_layer()
+	_check("crossing front->behind restores the foreground pass and invalidates the base canvas",
+		game._bench_layer.is_foreground(bench_y) and game.bench_base_redraws == redraws_front + 1,
+		"foreground=%s redraws=%d expected=%d" % [str(game._bench_layer.is_foreground(bench_y)),
+			game.bench_base_redraws, redraws_front + 1])
+	var redraws_reset: int = game.bench_base_redraws
 	game.player.global_position = Vector2(bench_x, bench_y - feet_off)
 	game.sync_bench_layer()
 	_check("exact foot tie keeps the player in front of the bench",
 		not game._bench_layer.is_foreground(bench_y),
 		"count=%d (the farther bench may still be foreground)" % game._bench_layer.foreground_count())
+	_check("crossing behind->tie invalidates the base canvas",
+		game.bench_base_redraws == redraws_reset + 1,
+		"redraws=%d expected=%d" % [game.bench_base_redraws, redraws_reset + 1])
+	var redraws_tie: int = game.bench_base_redraws
+	game.player.global_position = Vector2(bench_x, bench_y - feet_off + 10.0)
+	game.sync_bench_layer()
+	_check("moving within one side of the foot line does not repaint the park",
+		game.bench_base_redraws == redraws_tie,
+		"redraws=%d expected=%d" % [game.bench_base_redraws, redraws_tie])
 	_check("bench foreground layer sits between the player and the canopy",
 		game._bench_layer.z_index > game.player.z_index
 			and game._canopy != null and game._bench_layer.z_index < game._canopy.z_index,

@@ -107,6 +107,8 @@ or dependencies; readability is proven at a 50% linear (phone-scale) preview.
 
 Park props draw on one canvas, so a bench used to sit below Maxun no matter where his feet were. Benches now repaint in a dedicated foreground pass (`scripts/bench_layer.gd`, z 7) while his feet are behind the bench's foot line, and return to the base pass when he stands in front. The rule is strict: bench foot Y > player foot Y puts the bench in front; an exact tie keeps the player on top, so runs always agree. The contact shadow never joins the foreground pass - it stays on the lawn in the base pass. The pass sits between the player (6) and the canopy (8), so tree layering is untouched, and the ranger stays above props by design so his cone and stance cue remain legible.
 
+Godot caches the park's `_draw()` output, so the base pass must be invalidated when the classification changes, not merely when the player moves. `BenchLayer.foreground_mask()` reports which benches are foreground; `game.sync_bench_layer()` compares it with the mask used for the last base draw and calls `queue_redraw()` once per crossing. Moving within one side of a foot line leaves the park canvas untouched, and the foreground layer also repaints only when its mask changes. Without this, a bench that left the foreground pass vanished (its body was omitted from a stale base canvas) and one that entered could double-composite.
+
 ### Illustrated trailhead (V1)
 
 The hub is an exception to the cream-panel treatment. Use the original title-free
