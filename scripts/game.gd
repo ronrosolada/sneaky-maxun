@@ -50,6 +50,7 @@ const TouchScript := preload("res://scripts/touch_controls.gd")
 const TitleScript := preload("res://scripts/title_screen.gd")
 const CanopyScript := preload("res://scripts/canopy.gd")
 const ProgressScript := preload("res://scripts/progress.gd")
+const CampgroundScript := preload("res://scripts/campground_quest.gd")
 
 const WORLD := Rect2(0, 0, 2200, 1500)
 const SPAWN := Vector2(720, 1160)
@@ -91,6 +92,7 @@ var _back_busy := false
 var _phase_seen := ""
 var _back_layer: CanvasLayer = null
 var _back_button: Button = null
+var _campground: Node2D
 ## True only for the dev-only --show-title boot. While the legacy card is up
 ## and unstarted, the park's own exit button stays hidden: the card owns the screen.
 var _legacy_title := false
@@ -136,6 +138,11 @@ func _ready() -> void:
 	# Added after the title screen so _legacy_title is known when the button
 	# is created: the dev-only card stays the only thing on screen until play.
 	_add_back_button()
+	_campground = CampgroundScript.new()
+	_campground.name = "CampgroundQuest"
+	add_child(_campground)
+	_campground.setup(player)
+	_campground.set_park_active(not _legacy_title)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture="):
 			_capture_mode = true
@@ -193,6 +200,7 @@ func _process(delta: float) -> void:
 	if _legacy_title and _back_button != null:
 		var card = get_tree().get_first_node_in_group("title")
 		_back_button.visible = card == null or card.is_started()
+		_campground.set_park_active(_back_button.visible)
 	_strike_conecheck_pose()
 	# The day moves only while the run is live. A capture or a test that pinned
 	# the clock must render the same light on every run.
