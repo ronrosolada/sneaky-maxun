@@ -35,7 +35,7 @@ godot --headless --path . -- --selftest
 The self-test exercises spawn, guard count, acorn placement, bush cover, all six pickups, the escape gate, detection → caught, and respawn. Expected last line:
 
 ```
-SELFTEST PASS  (172 checks, 0 failures)
+SELFTEST PASS  (360 checks, 0 failures)
 ```
 
 ## Build the Android APK (debug)
@@ -91,6 +91,6 @@ docs/screenshots/       desktop and Android captures
 
 **Milestone 1 (vertical slice) is built and verified.** Self-test 11/11 passes; the debug APK renders on an Android API 35 emulator; title tap-to-start and held SNEAK were exercised on the final build, joystick movement on the preceding build; title and gameplay frames were reviewed. The original art pass (characters, environment, UI, key art) is integrated. Details in `docs/QA.md`; screenshots in `docs/screenshots/`.
 
-Current hardening: the headless suite now passes 172 checks, including animation atlas bounds, live stance transitions, result-state stealth cleanup, HUD spacing, and guard-overlay contracts. Tablet QA has verified held/released SNEAK feedback plus caught and escape-ready text layouts. Those device observations are separate from the automated checks; source-contract tests do not prove rendered pixels.
+The headless suite covers animation atlas bounds, live stance transitions, result-state stealth cleanup, HUD spacing, and guard-overlay contracts. Tablet QA has verified held/released SNEAK feedback plus caught and escape-ready text layouts. Those device observations are separate from the automated checks; source-contract tests do not prove rendered pixels.
 
 The visual pass is not yet accepted as complete. Differentiated bench planting has shipped (each bed now carries its own mix and rotation), as has the worn trailhead verge (soft wear blobs plus varied tread marks under the path start), and the picnic corner now has its mown clearing (nested sward layers, a wobbled cut edge, and a stronger soil patch that stays clear of the fence). Larger maps, food stealing, disguises, and quests remain roadmap work, not delivered features. See `docs/GAME_DESIGN.md`.

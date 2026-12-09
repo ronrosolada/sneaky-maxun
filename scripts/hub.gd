@@ -44,11 +44,21 @@ var _registry_invoker: Button
 
 
 func _ready() -> void:
-	if resolve_boot_zone(OS.get_cmdline_user_args()) == "park":
-		# Deferred so the swap happens after this node finishes entering the
-		# tree; one-shot per launch, and no profile write on this path.
-		call_deferred("_boot_park")
-		return
+	if not Globals.is_zone_transitioning():
+		var args := OS.get_cmdline_user_args()
+		var debug_zone := resolve_boot_zone(args)
+		if debug_zone == "park":
+			# Explicit debug launch bypasses the save path.
+			call_deferred("_boot_park")
+			return
+		if debug_zone.is_empty() and not _has_zone_arg(args) \
+				and "--selftest" not in args and "--selftest-resume" not in args:
+			var destination: String = Globals.profile.get("last_zone", "hub")
+			var scene := Globals.zone_scene(destination)
+			if destination != "hub" and not scene.is_empty() \
+					and ResourceLoader.exists(scene, "PackedScene"):
+				# Boot uses the saved destination without writing the profile.
+				get_tree().change_scene_to_file.call_deferred(scene)
 	_font = SystemFont.new()
 	_font.font_names = PackedStringArray(["Roboto", "Noto Sans", "DejaVu Sans"])
 	_font.font_weight = 800
@@ -196,7 +206,14 @@ static func resolve_boot_zone(args: PackedStringArray) -> String:
 
 
 func _boot_park() -> void:
-	get_tree().change_scene_to_file(Globals.ZONE_SCENES["park"])
+	get_tree().change_scene_to_file(Globals.zone_scene("park"))
+
+
+static func _has_zone_arg(args: PackedStringArray) -> bool:
+	for arg in args:
+		if arg.begins_with(ZONE_ARG_PREFIX):
+			return true
+	return false
 
 
 ## Renders the durable profile into the three stat labels. Typed so the

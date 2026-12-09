@@ -30,13 +30,17 @@ static func blank() -> Dictionary:
 		"journal": [],
 		"counters": {},
 		"badges": [],
+		"last_zone": "hub",
 	}
 
 
 static func load_profile(path: String = DEFAULT_PATH) -> Dictionary:
-	if not FileAccess.file_exists(path):
+	# No primary between the two atomic renames. The backup is the last
+	# committed profile; the staging file is never authoritative.
+	var source := path if FileAccess.file_exists(path) else path + ".old"
+	if not FileAccess.file_exists(source):
 		return blank()
-	var f := FileAccess.open(path, FileAccess.READ)
+	var f := FileAccess.open(source, FileAccess.READ)
 	if f == null:
 		return blank()
 	var text := f.get_as_text()
@@ -45,11 +49,13 @@ static func load_profile(path: String = DEFAULT_PATH) -> Dictionary:
 	# which would make an expected corrupt-file test look like a crash.
 	var json := JSON.new()
 	if json.parse(text) != OK:
-		_quarantine(path)
+		if source == path:
+			_quarantine(path)
 		return blank()
 	var parsed: Variant = json.data
 	if typeof(parsed) != TYPE_DICTIONARY:
-		_quarantine(path)
+		if source == path:
+			_quarantine(path)
 		return blank()
 	var profile: Dictionary = parsed
 	var version := int(profile.get("version", 0))
@@ -67,7 +73,8 @@ static func save_profile(profile: Dictionary, path: String = DEFAULT_PATH) -> bo
 	# survive this build's saves. Refuse before touching any byte - not the
 	# file, not .tmp, not .old - warn, and report failure. Corrupt or absent
 	# files are not future files: they read as -1 and save normally.
-	var stored := _stored_version(path)
+	var source := path if FileAccess.file_exists(path) else path + ".old"
+	var stored := _stored_version(source)
 	if stored > VERSION:
 		push_warning("SaveStore: refusing to overwrite %s (stored version %d > schema %d)" % [path, stored, VERSION])
 		return false
@@ -109,6 +116,9 @@ static func _stored_version(path: String) -> int:
 ## must cost the player a bad stat, never a crash on the title screen.
 static func _normalise(profile: Dictionary) -> Dictionary:
 	var out := blank()
+	var zone: Variant = profile.get("last_zone")
+	if zone is String and not zone.is_empty():
+		out["last_zone"] = zone
 	out["best_time"] = maxf(0.0, float(profile.get("best_time", 0.0)))
 	out["runs"] = maxi(0, int(profile.get("runs", 0)))
 	out["wins"] = maxi(0, int(profile.get("wins", 0)))
@@ -177,11 +187,14 @@ static func _remove_if_present(path: String) -> int:
 
 static func _replace(tmp: String, path: String) -> bool:
 	var old_path := path + ".old"
-	var err_old := _remove_if_present(old_path)
-	if err_old != OK:
-		push_warning("SaveStore: cannot clear %s (%s)" % [old_path, error_string(err_old)])
-		return false
-	if FileAccess.file_exists(path):
+	var rotated := FileAccess.file_exists(path)
+	# If we booted from .old, keep it intact during our first replacement;
+	# a second interruption must not discard the only committed copy.
+	if rotated:
+		var err_old := _remove_if_present(old_path)
+		if err_old != OK:
+			push_warning("SaveStore: cannot clear %s (%s)" % [old_path, error_string(err_old)])
+			return false
 		var err_shift := _move(path, old_path)
 		if err_shift != OK:
 			push_warning("SaveStore: cannot rotate %s (%s)" % [path, error_string(err_shift)])
@@ -190,7 +203,8 @@ static func _replace(tmp: String, path: String) -> bool:
 	if err != OK:
 		push_warning("SaveStore: cannot commit %s (%s)" % [path, error_string(err)])
 		# Put the previous save back rather than leaving the player with nothing.
-		_move(old_path, path)
+		if rotated:
+			_move(old_path, path)
 		return false
 	return true
 

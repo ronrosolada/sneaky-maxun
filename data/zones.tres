@@ -1,0 +1,10 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://data/zone_catalog.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+scenes = Dictionary[String, String]({
+"hub": "res://scenes/hub.tscn",
+"park": "res://scenes/main.tscn"
+})
