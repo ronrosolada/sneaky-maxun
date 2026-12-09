@@ -3096,8 +3096,8 @@ func _run_e2_probes() -> void:
 			if rc3 is Label:
 				e2_badge_labels.append((rc3 as Label).text)
 	_check("the registry view switches to badges with earned names and locked placeholders",
-		e2_nodes_ok and e2_title_text == "BADGE REGISTRY" and e2_badge_count == "1 / 5 EARNED" \
-		and e2_badge_labels.size() == 5 and e2_badge_labels[0] == "First acorn" \
+		e2_nodes_ok and e2_title_text == "BADGE REGISTRY" and e2_badge_count == "1 / 6 EARNED" \
+		and e2_badge_labels.size() == 6 and e2_badge_labels[0] == "First acorn" \
 		and e2_badge_labels[1] == "Locked badge",
 		"title='%s' count='%s' labels=%s" % [e2_title_text, e2_badge_count, str(e2_badge_labels)])
 

@@ -30,6 +30,8 @@ must keep the suite green plus its own gate before the next opens.
 ### R1 — Park and campground (chapter 1: save the campground)
 - Campground region, park hub, first job ladder (helper → badge → staff)
 - Picnic parcel requests, snack quests, three caches/tapes, first badge set
+  - First snack rung: show the Helper Pass, read the Reedbed Lookout's snack notice,
+    then bring the Oat Crunch Tin to the trailhead steward for the Reedbed Runner badge.
 - Unlock: dusk patrol, gate hub to the lake road
 - Gate: chapter 1 completable in one sitting with no dead ends
 
