@@ -85,10 +85,10 @@ func _ready() -> void:
 func _open_registry(view: String) -> void:
 	var panel := %RegistryPanel
 	var row_list := %RowList
-	# Deterministic rebuild: free old rows now so a reopen never shows stale ones.
-	for child in row_list.get_children():
-		row_list.remove_child(child)
-		child.free()
+	var tapes := %TapeSection
+	_clear_rows(row_list)
+	_clear_rows(tapes)
+	tapes.visible = view == "journal"
 	var projection: Dictionary = {}
 	var suffix := "DISCOVERED"
 	if view == "badges":
@@ -98,23 +98,37 @@ func _open_registry(view: String) -> void:
 	else:
 		projection = Progress.journal_view(Globals.profile)
 		%RegistryTitle.text = "JOURNAL"
+		var tape_view := Progress.tape_view(Globals.profile)
+		var heading := _registry_row("CAMPGROUND TAPES · %d / %d" % [tape_view.completed, tape_view.total], true)
+		tapes.add_child(heading)
+		for row in tape_view.rows:
+			tapes.add_child(_registry_row(row.label, row.completed))
 	%RegistryCount.text = "%d / %d %s" % [
 		int(projection.get("completed", 0)), int(projection.get("total", 0)), suffix]
 	for row in projection.get("rows", []):
-		var done := bool(row.get("completed", false))
-		var lbl := Label.new()
-		# The label text carries the state (real name vs locked placeholder);
-		# the tint only reinforces it, so meaning never rests on colour alone.
-		lbl.text = str(row.get("label", ""))
-		if _font != null:
-			lbl.add_theme_font_override("font", _font)
-		lbl.add_theme_font_size_override("font_size", 26)
-		lbl.add_theme_color_override("font_color",
-			Color(0.95, 0.90, 0.72) if done else Color(0.55, 0.58, 0.55))
-		row_list.add_child(lbl)
+		row_list.add_child(_registry_row(row.label, row.completed))
 	%Center.visible = false
 	panel.visible = true
 	%RegistryBackButton.grab_focus()
+
+
+func _clear_rows(container: Control) -> void:
+	# Free immediately so a reopen never shows stale rows.
+	for child in container.get_children():
+		container.remove_child(child)
+		child.free()
+
+
+func _registry_row(text: String, done: bool) -> Label:
+	var lbl := Label.new()
+	# Text carries the state; colour only reinforces it.
+	lbl.text = text
+	if _font != null:
+		lbl.add_theme_font_override("font", _font)
+	lbl.add_theme_font_size_override("font_size", 26)
+	lbl.add_theme_color_override("font_color",
+		Color(0.95, 0.90, 0.72) if done else Color(0.55, 0.58, 0.55))
+	return lbl
 
 
 func _close_registry() -> void:

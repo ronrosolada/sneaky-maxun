@@ -41,6 +41,23 @@ const INK := Color("3e2c24")
 const PAPER := Color("fbefd3")
 const GOLD := Color("f9bc62")
 const GREEN := Color("b6da9b")
+const CACHES := {
+	Progress.STONE_STEP: {
+		"point": Vector2(490, 1148), "action": "Search sign rock",
+		"clue": "Find the loose rock by the park sign, west of the steward.",
+		"marker": "SIGN ROCK",
+	},
+	Progress.REED_WHISTLE: {
+		"point": Vector2(732, 1372), "action": "Search reed marker",
+		"clue": "Look for the reed marker just outside the east shortcut.",
+		"marker": "REED MARKER",
+	},
+	Progress.PICNIC_FREQUENCY: {
+		"point": Vector2(1676, 1158), "action": "Search picnic radio",
+		"clue": "Circle the fence to the picnic radio in the eastern clearing.",
+		"marker": "PICNIC RADIO",
+	},
+}
 
 var _player: CharacterBody2D
 var _gate_shape: CollisionShape2D
@@ -157,9 +174,21 @@ func _staff_recognized() -> bool:
 	return _can_do_safety_check() and _flag(STAFF)
 
 
+func _cache_at_player() -> String:
+	if not _live() or not _staff_recognized():
+		return ""
+	for id in CACHES:
+		if _near(CACHES[id]["point"], 40.0) and not Progress.has_tape(Globals.profile, id):
+			return id
+	return ""
+
+
 func _action_at_player() -> String:
 	if not _live():
 		return ""
+	var cache := _cache_at_player()
+	if not cache.is_empty():
+		return CACHES[cache]["action"]
 	if _near(STEWARD, 78.0):
 		if not _flag(ACCEPTED):
 			return "Accept request"
@@ -193,6 +222,12 @@ func _action_at_player() -> String:
 
 func _interact() -> void:
 	# Recheck on press: a button displayed one frame ago is not authority.
+	var cache := _cache_at_player()
+	if not cache.is_empty():
+		var next := Globals.profile.duplicate(true)
+		if Progress.record_tape(next, cache):
+			_save_and_publish(next, "Tape found: %s" % Progress.TAPE_NAMES[cache])
+		return
 	match _action_at_player():
 		"Accept request":
 			_commit(ACCEPTED)
@@ -228,6 +263,10 @@ func _commit(flag: String, confirmation := "") -> void:
 	next["flags"][flag] = true
 	if flag == SNACK_DELIVERED:
 		Progress.record_snack_delivery(next)
+	_save_and_publish(next, confirmation)
+
+
+func _save_and_publish(next: Dictionary, confirmation: String) -> void:
 	if not Store.save_profile(next, Globals.profile_path):
 		_show_feedback("Could not save. Try again.")
 		_refresh_hud()
@@ -271,6 +310,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+func _staff_objective() -> String:
+	var lines := PackedStringArray()
+	for id in CACHES:
+		if not Progress.has_tape(Globals.profile, id):
+			lines.append(CACHES[id]["clue"])
+	var count := CACHES.size() - lines.size()
+	if lines.is_empty():
+		lines.append("All three found! See them in the hub Journal.")
+	return "Campground Staff · East shortcut open both ways\nCampground tapes · %d/%d\n%s" % [
+		count, CACHES.size(), "\n".join(lines)]
+
+
 func _refresh_hud() -> void:
 	_card.visible = _live()
 	if not _card.visible:
@@ -284,7 +335,7 @@ func _refresh_hud() -> void:
 	_feedback.visible = _feedback_left > 0.0
 	if _can_do_safety_check():
 		if _staff_recognized():
-			_objective.text = "Campground Staff\nEast rail shortcut is open both ways."
+			_objective.text = _staff_objective()
 		elif not _flag(CHECK_ACCEPTED):
 			_objective.text = "%s badge earned!\nSee it in the hub Badge Registry.\nCheck two posts for staff access to the east shortcut.\nAsk the trailhead steward to start." % Progress.REEDBED_RUNNER_NAME
 		elif not _flag(ENTRANCE_CHECKED):
@@ -384,6 +435,19 @@ func _draw_markers() -> void:
 			_draw_check_post(FAR_POST, "2 · FAR POST", 27)
 	if _staff_recognized():
 		_landmark(SIDE_GATE.get_center(), "EAST SHORTCUT", GREEN, -24)
+		for id in CACHES:
+			if not Progress.has_tape(Globals.profile, id):
+				_draw_cache(CACHES[id]["point"], CACHES[id]["marker"])
+
+
+func _draw_cache(point: Vector2, title: String) -> void:
+	# A tagged, non-colliding cassette case; the clue gives its landmark.
+	var box := Rect2(point + Vector2(-14, -15), Vector2(28, 18))
+	_marker.draw_rect(box.grow(2), INK)
+	_marker.draw_rect(box, GOLD)
+	_marker.draw_circle(box.position + Vector2(8, 8), 3, INK)
+	_marker.draw_circle(box.position + Vector2(20, 8), 3, INK)
+	_landmark(point, title, PAPER, 29)
 
 
 func _draw_check_post(point: Vector2, title: String, label_y: float) -> void:
