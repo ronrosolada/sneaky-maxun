@@ -1,16 +1,24 @@
 extends Node2D
-## The first campground job. The park owns catch/retry and movement; this node
-## owns the job's landmarks, local interaction and projection of saved flags.
+## The campground jobs. The park owns catch/retry and movement; this node
+## owns the landmarks, local interaction and projection of saved flags.
 
 const Store := preload("res://scripts/save_store.gd")
+const Progress := preload("res://scripts/progress.gd")
 const ACCEPTED := "picnic_parcel_accepted"
 const CARRIED := "picnic_parcel_carried"
 const PASS := "campground_helper_pass"
 const OPEN := "campground_boardwalk_open"
+const SNACK_ACCEPTED := "reedbed_snack_accepted"
+const SNACK_CARRIED := "reedbed_snack_carried"
+const SNACK_DELIVERED := "reedbed_snack_delivered"
 const STEWARD := Vector2(760, 1115)
 const PARCEL := Vector2(1060, 963)
 const GATE := Vector2(580, 1240)
 const LOOKOUT := Vector2(580, 1375)
+const SNACK_NOTICE := Vector2(624, 1396)
+const SNACK_BOX := Vector2(535, 1304)
+const BOARDWALK_INTERIOR := Rect2(494, 1248, 172, 184)
+const LOOKOUT_LINE := "Wind bends the reeds toward camp."
 const CROSSBAR := Rect2(536, 1232, 88, 16)
 const RAILS := [
 	Rect2(478, 1232, 58, 16), Rect2(624, 1232, 58, 16),
@@ -123,6 +131,10 @@ func _live() -> bool:
 	return _park_active and not Globals.is_zone_transitioning() and Globals.phase in ["collect", "escape"]
 
 
+func _snack_waiting_in_box() -> bool:
+	return _flag(SNACK_ACCEPTED) and not _flag(SNACK_CARRIED) and not _flag(SNACK_DELIVERED)
+
+
 func _action_at_player() -> String:
 	if not _live():
 		return ""
@@ -131,12 +143,19 @@ func _action_at_player() -> String:
 			return "Accept request"
 		if _flag(CARRIED) and not _flag(PASS):
 			return "Return parcel"
+		if _open and _flag(SNACK_CARRIED) and not _flag(SNACK_DELIVERED):
+			return "Deliver Oat Crunch Tin"
 	if _flag(ACCEPTED) and not _flag(CARRIED) and not _flag(PASS) and _near(PARCEL, 48.0):
 		return "Pick up parcel"
 	if _flag(PASS) and not _open and _near(GATE, 65.0):
 		return "Show Helper Pass"
-	if _open and not _read_sign and _player.global_position.y > CROSSBAR.end.y and _near(LOOKOUT, 65.0):
-		return "Read lookout sign"
+	if _open and BOARDWALK_INTERIOR.has_point(_player.global_position):
+		if not _flag(SNACK_ACCEPTED) and _near(SNACK_NOTICE, 29.0):
+			return "Read snack notice"
+		if _snack_waiting_in_box() and _near(SNACK_BOX, 34.0):
+			return "Take Oat Crunch Tin"
+		if not _read_sign and _near(LOOKOUT, 65.0):
+			return "Read lookout sign"
 	return ""
 
 
@@ -153,18 +172,28 @@ func _interact() -> void:
 			_commit(OPEN, "Boardwalk unlocked!")
 		"Read lookout sign":
 			_read_sign = true
+			if _flag(SNACK_ACCEPTED):
+				_show_feedback(LOOKOUT_LINE)
 			_refresh_hud()
+		"Read snack notice":
+			_commit(SNACK_ACCEPTED)
+		"Take Oat Crunch Tin":
+			_commit(SNACK_CARRIED)
+		"Deliver Oat Crunch Tin":
+			_commit(SNACK_DELIVERED, "Snack delivered!")
 
 
 func _commit(flag: String, confirmation := "") -> void:
 	var next := Globals.profile.duplicate(true)
 	next["flags"][flag] = true
+	if flag == SNACK_DELIVERED:
+		Progress.record_snack_delivery(next)
 	if not Store.save_profile(next, Globals.profile_path):
 		_show_feedback("Could not save. Try again.")
 		_refresh_hud()
 		return
-	# The delivered milestone IS the permanent pass: no independent balance,
-	# inventory grant, or second write can replay the reward.
+	# Only publish progress after saving. Snack delivery and its badge share
+	# the same commit; a failed write never advances either one.
 	Globals.profile = next
 	_sync_gate()
 	_show_feedback(confirmation)
@@ -214,7 +243,16 @@ func _refresh_hud() -> void:
 	_action.visible = not action.is_empty()
 	_feedback.visible = _feedback_left > 0.0
 	if _open:
-		_objective.text = "Reedbed Lookout\nWind bends the reeds toward camp." if _read_sign else "Helper Pass · Boardwalk open\nCross to the lookout sign."
+		if _flag(SNACK_DELIVERED):
+			_objective.text = "%s badge earned!\nSee it in the hub Badge Registry." % Progress.REEDBED_RUNNER_NAME
+		elif _flag(SNACK_CARRIED):
+			_objective.text = "Oat Crunch Tin in hand\nBring it to the trailhead steward."
+		elif _flag(SNACK_ACCEPTED):
+			_objective.text = "Reedbed Snack Run\nTake the sealed Oat Crunch Tin from the supply box.\nBring it back to the trailhead steward."
+		elif _read_sign:
+			_objective.text = "Reedbed Lookout · Read the snack notice\n" + LOOKOUT_LINE
+		else:
+			_objective.text = "Helper Pass · Boardwalk open\nCross to the snack notice at the lookout."
 	elif _flag(PASS):
 		_objective.text = "Helper Pass earned\nShow it at the southwest boardwalk."
 	elif _flag(CARRIED):
@@ -267,6 +305,20 @@ func _draw_markers() -> void:
 	_landmark(GATE, "BOARDWALK · OPEN" if _open else "BOARDWALK · HELPER PASS", GREEN if _open else PAPER, -22)
 	_marker.draw_rect(Rect2(LOOKOUT - Vector2(16, 12), Vector2(32, 20)), INK)
 	_landmark(LOOKOUT, "LOOKOUT", GREEN, -18)
+	if _open and not _flag(SNACK_ACCEPTED):
+		var notice := Rect2(SNACK_NOTICE - Vector2(12, 18), Vector2(24, 19))
+		_marker.draw_rect(notice.grow(2), INK)
+		_marker.draw_rect(notice, PAPER)
+		for y in [5, 10, 15]:
+			_marker.draw_line(notice.position + Vector2(4, y), notice.position + Vector2(20, y), INK)
+		_landmark(SNACK_NOTICE, "SNACK NOTICE", GOLD, 24)
+	if _open and _snack_waiting_in_box():
+		var supply := Rect2(SNACK_BOX - Vector2(16, 14), Vector2(32, 19))
+		_marker.draw_rect(supply.grow(2), INK)
+		_marker.draw_rect(supply, Color("7da077"))
+		_marker.draw_line(supply.position + Vector2(1, 6), supply.position + Vector2(31, 6), INK, 2)
+		_marker.draw_rect(Rect2(supply.position + Vector2(13, 6), Vector2(6, 5)), GOLD)
+		_landmark(SNACK_BOX, "SUPPLY BOX", GOLD, -21)
 
 
 func _landmark(point: Vector2, title: String, fill: Color, height: float) -> void:

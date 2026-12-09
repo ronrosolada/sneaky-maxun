@@ -7,12 +7,15 @@ extends RefCounted
 ## record what was picked up and where, award once and never twice, and survive
 ## a reload. Everything here is idempotent.
 
+const REEDBED_RUNNER := "reedbed_runner"
+const REEDBED_RUNNER_NAME := "Reedbed Runner"
 const BADGE_NAMES := {
 	"first_pickup": "First acorn",
 	"full_basket": "All six in one run",
 	"escape_artist": "Escaped the park",
 	"swift_escape": "Escaped under a minute",
 	"five_escapes": "Five escapes",
+	REEDBED_RUNNER: REEDBED_RUNNER_NAME,
 }
 
 ## The park spawns exactly this many acorn slots (0 .. COUNT-1). Progress owns
@@ -74,6 +77,11 @@ static func finish_run(profile: Dictionary, won: bool, seconds: float, run_acorn
 	if int(profile["runs"]) >= 5:
 		_award(profile, "five_escapes", fresh)
 	return fresh
+
+
+## The caller commits this award together with the delivery milestone.
+static func record_snack_delivery(profile: Dictionary) -> void:
+	_award(profile, REEDBED_RUNNER, [])
 
 
 static func badge_ids(profile: Dictionary) -> Array:
