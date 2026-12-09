@@ -11,6 +11,15 @@ const OPEN := "campground_boardwalk_open"
 const SNACK_ACCEPTED := "reedbed_snack_accepted"
 const SNACK_CARRIED := "reedbed_snack_carried"
 const SNACK_DELIVERED := "reedbed_snack_delivered"
+const CHECK_ACCEPTED := "boardwalk_check_accepted"
+const ENTRANCE_CHECKED := "boardwalk_entrance_checked"
+const FAR_CHECKED := "boardwalk_far_checked"
+# One milestone is both the steward's recognition and the shortcut entitlement.
+const STAFF := "campground_staff"
+const ACCEPT_CHECK := "Accept Boardwalk Safety Check"
+const INSPECT_ENTRANCE := "Inspect entrance post"
+const INSPECT_FAR := "Inspect far post"
+const REPORT_CHECK := "Report safety check"
 const STEWARD := Vector2(760, 1115)
 const PARCEL := Vector2(1060, 963)
 const GATE := Vector2(580, 1240)
@@ -20,9 +29,12 @@ const SNACK_BOX := Vector2(535, 1304)
 const BOARDWALK_INTERIOR := Rect2(494, 1248, 172, 184)
 const LOOKOUT_LINE := "Wind bends the reeds toward camp."
 const CROSSBAR := Rect2(536, 1232, 88, 16)
+const SIDE_GATE := Rect2(666, 1340, 16, 64)
+const ENTRANCE_POST := Vector2(580, 1280)
+const FAR_POST := Vector2(580, 1405)
 const RAILS := [
 	Rect2(478, 1232, 58, 16), Rect2(624, 1232, 58, 16),
-	Rect2(478, 1248, 16, 184), Rect2(666, 1248, 16, 184),
+	Rect2(478, 1248, 16, 184), Rect2(666, 1248, 16, 92), Rect2(666, 1404, 16, 28),
 	Rect2(478, 1432, 204, 16),
 ]
 const INK := Color("3e2c24")
@@ -32,6 +44,7 @@ const GREEN := Color("b6da9b")
 
 var _player: CharacterBody2D
 var _gate_shape: CollisionShape2D
+var _side_shape: CollisionShape2D
 var _marker: Node2D
 var _card: PanelContainer
 var _objective: Label
@@ -48,8 +61,9 @@ func setup(actor: CharacterBody2D) -> void:
 	for rail in RAILS:
 		_add_barrier(rail)
 	_gate_shape = _add_barrier(CROSSBAR)
+	_side_shape = _add_barrier(SIDE_GATE)
 	_build_hud()
-	_sync_gate()
+	_sync_gates()
 	_refresh_hud()
 
 
@@ -135,6 +149,14 @@ func _snack_waiting_in_box() -> bool:
 	return _flag(SNACK_ACCEPTED) and not _flag(SNACK_CARRIED) and not _flag(SNACK_DELIVERED)
 
 
+func _can_do_safety_check() -> bool:
+	return _open and Progress.badge_ids(Globals.profile).has(Progress.REEDBED_RUNNER)
+
+
+func _staff_recognized() -> bool:
+	return _can_do_safety_check() and _flag(STAFF)
+
+
 func _action_at_player() -> String:
 	if not _live():
 		return ""
@@ -145,6 +167,11 @@ func _action_at_player() -> String:
 			return "Return parcel"
 		if _open and _flag(SNACK_CARRIED) and not _flag(SNACK_DELIVERED):
 			return "Deliver Oat Crunch Tin"
+		if _can_do_safety_check() and not _staff_recognized():
+			if not _flag(CHECK_ACCEPTED):
+				return ACCEPT_CHECK
+			if _flag(ENTRANCE_CHECKED) and _flag(FAR_CHECKED):
+				return REPORT_CHECK
 	if _flag(ACCEPTED) and not _flag(CARRIED) and not _flag(PASS) and _near(PARCEL, 48.0):
 		return "Pick up parcel"
 	if _flag(PASS) and not _open and _near(GATE, 65.0):
@@ -154,6 +181,11 @@ func _action_at_player() -> String:
 			return "Read snack notice"
 		if _snack_waiting_in_box() and _near(SNACK_BOX, 34.0):
 			return "Take Oat Crunch Tin"
+		if _can_do_safety_check() and _flag(CHECK_ACCEPTED) and not _staff_recognized():
+			if not _flag(ENTRANCE_CHECKED) and _near(ENTRANCE_POST, 29.0):
+				return INSPECT_ENTRANCE
+			if _flag(ENTRANCE_CHECKED) and not _flag(FAR_CHECKED) and _near(FAR_POST, 29.0):
+				return INSPECT_FAR
 		if not _read_sign and _near(LOOKOUT, 65.0):
 			return "Read lookout sign"
 	return ""
@@ -181,6 +213,14 @@ func _interact() -> void:
 			_commit(SNACK_CARRIED)
 		"Deliver Oat Crunch Tin":
 			_commit(SNACK_DELIVERED, "Snack delivered!")
+		ACCEPT_CHECK:
+			_commit(CHECK_ACCEPTED)
+		INSPECT_ENTRANCE:
+			_commit(ENTRANCE_CHECKED, "Entrance rail is steady.")
+		INSPECT_FAR:
+			_commit(FAR_CHECKED, "Far rail is steady.")
+		REPORT_CHECK:
+			_commit(STAFF, "Welcome to the crew!")
 
 
 func _commit(flag: String, confirmation := "") -> void:
@@ -192,10 +232,9 @@ func _commit(flag: String, confirmation := "") -> void:
 		_show_feedback("Could not save. Try again.")
 		_refresh_hud()
 		return
-	# Only publish progress after saving. Snack delivery and its badge share
-	# the same commit; a failed write never advances either one.
+	# Publish neither rewards nor collision changes before the save succeeds.
 	Globals.profile = next
-	_sync_gate()
+	_sync_gates()
 	_show_feedback(confirmation)
 	_refresh_hud()
 	_marker.queue_redraw()
@@ -206,9 +245,10 @@ func _show_feedback(line: String) -> void:
 	_feedback_left = 3.5 if not line.is_empty() else 0.0
 
 
-func _sync_gate() -> void:
+func _sync_gates() -> void:
 	_open = _flag(PASS) and _flag(OPEN)
 	_gate_shape.disabled = _open
+	_side_shape.disabled = _staff_recognized()
 	queue_redraw()
 
 
@@ -242,7 +282,18 @@ func _refresh_hud() -> void:
 	_action.text = action
 	_action.visible = not action.is_empty()
 	_feedback.visible = _feedback_left > 0.0
-	if _open:
+	if _can_do_safety_check():
+		if _staff_recognized():
+			_objective.text = "Campground Staff\nEast rail shortcut is open both ways."
+		elif not _flag(CHECK_ACCEPTED):
+			_objective.text = "%s badge earned!\nSee it in the hub Badge Registry.\nCheck two posts for staff access to the east shortcut.\nAsk the trailhead steward to start." % Progress.REEDBED_RUNNER_NAME
+		elif not _flag(ENTRANCE_CHECKED):
+			_objective.text = "Boardwalk Safety Check · 0/2\nInspect the entrance post just inside the boardwalk."
+		elif not _flag(FAR_CHECKED):
+			_objective.text = "Boardwalk Safety Check · 1/2\nFollow the deck to the far post past the lookout."
+		else:
+			_objective.text = "Boardwalk Safety Check · 2/2\nReturn to the trailhead steward."
+	elif _open:
 		if _flag(SNACK_DELIVERED):
 			_objective.text = "%s badge earned!\nSee it in the hub Badge Registry." % Progress.REEDBED_RUNNER_NAME
 		elif _flag(SNACK_CARRIED):
@@ -280,6 +331,13 @@ func _draw() -> void:
 		_draw_rail(rail, Color("a77a50"))
 	if not _open:
 		_draw_rail(CROSSBAR, Color("cf9053"))
+	if _staff_recognized():
+		var tread := Rect2(640, 1344, 78, 56)
+		draw_rect(tread, Color("ac794f"))
+		for x in range(644, 718, 13):
+			draw_line(Vector2(x, 1344), Vector2(x, 1400), Color("745033"), 2.0)
+	else:
+		_draw_rail(SIDE_GATE, Color("cf9053"))
 
 
 func _draw_rail(rect: Rect2, fill: Color) -> void:
@@ -319,6 +377,21 @@ func _draw_markers() -> void:
 		_marker.draw_line(supply.position + Vector2(1, 6), supply.position + Vector2(31, 6), INK, 2)
 		_marker.draw_rect(Rect2(supply.position + Vector2(13, 6), Vector2(6, 5)), GOLD)
 		_landmark(SNACK_BOX, "SUPPLY BOX", GOLD, -21)
+	if _can_do_safety_check() and _flag(CHECK_ACCEPTED) and not _staff_recognized():
+		if not _flag(ENTRANCE_CHECKED):
+			_draw_check_post(ENTRANCE_POST, "1 · ENTRANCE POST", -26)
+		elif not _flag(FAR_CHECKED):
+			_draw_check_post(FAR_POST, "2 · FAR POST", 27)
+	if _staff_recognized():
+		_landmark(SIDE_GATE.get_center(), "EAST SHORTCUT", GREEN, -24)
+
+
+func _draw_check_post(point: Vector2, title: String, label_y: float) -> void:
+	var post := Rect2(point - Vector2(6, 15), Vector2(12, 22))
+	_marker.draw_rect(post.grow(2), INK)
+	_marker.draw_rect(post, GOLD)
+	_marker.draw_rect(Rect2(post.position + Vector2(0, 4), Vector2(12, 4)), PAPER)
+	_landmark(point, title, GOLD, label_y)
 
 
 func _landmark(point: Vector2, title: String, fill: Color, height: float) -> void:

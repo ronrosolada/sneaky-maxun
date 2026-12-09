@@ -209,14 +209,14 @@ func _deliver() -> void:
 		and reward["counters"] == {"acorns": 3} and globals.acorns == 0 and reward["runs"] == 0,
 		"delivery leaves tokens, journal, acorns and run counters alone")
 	before = saved()
-	button.pressed.emit()
-	check(not button.visible and saved() == before, "repeat delivery is a byte-identical no-op")
+	check(not action_is("Deliver Oat Crunch Tin") and saved() == before, "delivery action is gone; the steward now offers a different job")
 
 
 func _resume() -> void:
 	var before := saved()
 	check(committed(DELIVERED) and objective.text.contains("Reedbed Runner"), "completion survives relaunch")
-	button.pressed.emit()
+	if action_is("Deliver Oat Crunch Tin"):
+		button.pressed.emit() # Exercise a mistakenly restored delivery without starting the next job.
 	await at(NOTICE)
 	button.pressed.emit()
 	await at(SUPPLY)
