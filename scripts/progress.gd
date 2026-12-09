@@ -12,6 +12,8 @@ const REEDBED_RUNNER_NAME := "Reedbed Runner"
 const STONE_STEP := "tape:stone-step"
 const REED_WHISTLE := "tape:reed-whistle"
 const PICNIC_FREQUENCY := "tape:picnic-frequency"
+# The saved completion is also the only Lake Road entitlement.
+const LANTERN_CHECK_DONE := "campground_lantern_check_done"
 const TAPE_NAMES := {
 	STONE_STEP: "Stone Step",
 	REED_WHISTLE: "Reed Whistle",
@@ -99,6 +101,10 @@ static func _journal_entries(profile: Dictionary) -> Array:
 
 static func has_tape(profile: Dictionary, id: String) -> bool:
 	return TAPE_NAMES.has(id) and _journal_entries(profile).has(id)
+
+
+static func lake_road_open(profile: Dictionary) -> bool:
+	return profile.get("flags", {}).get(LANTERN_CHECK_DONE, false) == true
 
 
 ## Mutate only the pending profile; the caller must save before revealing it.

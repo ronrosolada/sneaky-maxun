@@ -34,7 +34,9 @@ must keep the suite green plus its own gate before the next opens.
     then bring the Oat Crunch Tin to the trailhead steward for the Reedbed Runner badge.
   - After Staff recognition, follow the three landmark clues in any order to collect
     the campground tapes. The hub Journal tracks tapes separately from acorns.
-- Unlock: dusk patrol, gate hub to the lake road
+- Unlock: at dusk, Staff with all three tapes can take the Lantern Check. Lighting
+  both posts and reporting to the steward saves the hub's Lake Road unlock.
+  The open gate marks the R1 boundary; it does not load a lake zone.
 - Gate: chapter 1 completable in one sitting with no dead ends
 
 ### R2 — Lake district (chapter 3: the polluted lake)

@@ -20,6 +20,12 @@ const ACCEPT_CHECK := "Accept Boardwalk Safety Check"
 const INSPECT_ENTRANCE := "Inspect entrance post"
 const INSPECT_FAR := "Inspect far post"
 const REPORT_CHECK := "Report safety check"
+const START_LANTERNS := "Start Lantern Check"
+const LIGHT_MEADOW := "Light Meadow Lantern"
+const LIGHT_RIDGE := "Light Ridge Lantern"
+const REPORT_LANTERNS := "Report Lantern Check"
+const MEADOW_LANTERN := Vector2(1025, 1045)
+const RIDGE_LANTERN := Vector2(820, 640)
 const STEWARD := Vector2(760, 1115)
 const PARCEL := Vector2(1060, 963)
 const GATE := Vector2(580, 1240)
@@ -71,6 +77,9 @@ var _feedback_left := 0.0
 var _open := false
 var _read_sign := false
 var _park_active := true
+enum LanternStep { IDLE, MEADOW, RIDGE, REPORT }
+var _lantern_step := LanternStep.IDLE
+var _lantern_retry := false
 
 
 func setup(actor: CharacterBody2D) -> void:
@@ -183,6 +192,26 @@ func _cache_at_player() -> String:
 	return ""
 
 
+func _lantern_action() -> String:
+	if Progress.lake_road_open(Globals.profile) or Globals.day_phase != "dusk":
+		return ""
+	match _lantern_step:
+		LanternStep.IDLE:
+			if not _near(STEWARD, 78.0) or not _staff_recognized():
+				return ""
+			for id in CACHES:
+				if not Progress.has_tape(Globals.profile, id):
+					return ""
+			return START_LANTERNS
+		LanternStep.MEADOW:
+			return LIGHT_MEADOW if _near(MEADOW_LANTERN, 42.0) else ""
+		LanternStep.RIDGE:
+			return LIGHT_RIDGE if _near(RIDGE_LANTERN, 42.0) else ""
+		LanternStep.REPORT:
+			return REPORT_LANTERNS if _near(STEWARD, 78.0) else ""
+	return ""
+
+
 func _action_at_player() -> String:
 	if not _live():
 		return ""
@@ -201,6 +230,9 @@ func _action_at_player() -> String:
 				return ACCEPT_CHECK
 			if _flag(ENTRANCE_CHECKED) and _flag(FAR_CHECKED):
 				return REPORT_CHECK
+	var lantern_action := _lantern_action()
+	if not lantern_action.is_empty():
+		return lantern_action
 	if _flag(ACCEPTED) and not _flag(CARRIED) and not _flag(PASS) and _near(PARCEL, 48.0):
 		return "Pick up parcel"
 	if _flag(PASS) and not _open and _near(GATE, 65.0):
@@ -256,6 +288,31 @@ func _interact() -> void:
 			_commit(FAR_CHECKED, "Far rail is steady.")
 		REPORT_CHECK:
 			_commit(STAFF, "Welcome to the crew!")
+		START_LANTERNS:
+			_lantern_retry = false
+			_set_lantern_step(LanternStep.MEADOW)
+		LIGHT_MEADOW:
+			_set_lantern_step(LanternStep.RIDGE)
+		LIGHT_RIDGE:
+			_set_lantern_step(LanternStep.REPORT)
+		REPORT_LANTERNS:
+			_commit(Progress.LANTERN_CHECK_DONE, "Saved! Lake Road opened at the hub.")
+			if Progress.lake_road_open(Globals.profile):
+				_set_lantern_step(LanternStep.IDLE)
+
+
+func _set_lantern_step(step: LanternStep) -> void:
+	_lantern_step = step
+	_marker.queue_redraw()
+	_refresh_hud()
+
+
+## The clock stays at dusk on a catch. Only this unsaved attempt resets;
+## a scene exit/relaunch also starts idle because the state belongs to the park.
+func cancel_lantern_attempt() -> void:
+	if _lantern_step != LanternStep.IDLE:
+		_lantern_retry = true
+		_set_lantern_step(LanternStep.IDLE)
 
 
 func _commit(flag: String, confirmation := "") -> void:
@@ -317,9 +374,28 @@ func _staff_objective() -> String:
 			lines.append(CACHES[id]["clue"])
 	var count := CACHES.size() - lines.size()
 	if lines.is_empty():
-		lines.append("All three found! See them in the hub Journal.")
+		return _lantern_objective()
+	lines.append("Find all three to unlock the dusk Lantern Check.")
 	return "Campground Staff · East shortcut open both ways\nCampground tapes · %d/%d\n%s" % [
 		count, CACHES.size(), "\n".join(lines)]
+
+
+func _lantern_objective() -> String:
+	const HEADING := "Campground Staff · Campground tapes · 3/3\n"
+	if Progress.lake_road_open(Globals.profile):
+		return HEADING + "Lantern Check complete · Lake Road open\nReturn to the hub to see the open gate."
+	match _lantern_step:
+		LanternStep.MEADOW:
+			return HEADING + "Lantern Check · 0/2\nGo northeast to the Meadow Lantern by the bushes.\nStay out of the ranger's cone."
+		LanternStep.RIDGE:
+			return HEADING + "Lantern Check · 1/2\nHide in the bushes until the ranger turns north.\nThen go northwest to the Ridge Lantern."
+		LanternStep.REPORT:
+			return HEADING + "Lantern Check · 2/2\nReport to the trailhead steward to open Lake Road."
+	if _lantern_retry:
+		return HEADING + "Spotted! Ask the steward to retry both lanterns."
+	if Globals.day_phase == "dusk":
+		return HEADING + "Ask the steward to light two lanterns\nand open Lake Road. Tapes are in the hub Journal."
+	return HEADING + "Wait for dusk, then ask the steward for Lantern Check.\nTapes are in the hub Journal."
 
 
 func _refresh_hud() -> void:
@@ -438,6 +514,10 @@ func _draw_markers() -> void:
 		for id in CACHES:
 			if not Progress.has_tape(Globals.profile, id):
 				_draw_cache(CACHES[id]["point"], CACHES[id]["marker"])
+	if _lantern_step == LanternStep.MEADOW:
+		_draw_check_post(MEADOW_LANTERN, "1 · MEADOW LANTERN", -26)
+	elif _lantern_step == LanternStep.RIDGE:
+		_draw_check_post(RIDGE_LANTERN, "2 · RIDGE LANTERN", -26)
 
 
 func _draw_cache(point: Vector2, title: String) -> void:

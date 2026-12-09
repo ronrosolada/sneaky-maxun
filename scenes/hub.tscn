@@ -144,6 +144,21 @@ stretch_mode = 5
 unique_name_in_owner = true
 mouse_filter = 2
 
+[node name="LakeRoad" type="VBoxContainer" parent="Center/Column"]
+theme_override_constants/separation = 4
+
+[node name="LakeRoadGate" type="Button" parent="Center/Column/LakeRoad"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(340, 54)
+size_flags_horizontal = 4
+disabled = true
+text = "LAKE ROAD · LOCKED"
+
+[node name="LakeRoadStatus" type="Label" parent="Center/Column/LakeRoad"]
+unique_name_in_owner = true
+horizontal_alignment = 1
+text = "Complete Lantern Check at the campground."
+
 [node name="RegistryPanel" type="Control" parent="."]
 unique_name_in_owner = true
 visible = false

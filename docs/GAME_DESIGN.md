@@ -36,6 +36,18 @@ the unsolved clues stay on the card until found. The hub Journal shows the tapes
 on their own shelf, separate from acorns and badges. A catch or relaunch does not
 undo a tape, and a failed save leaves the case available to search again.
 
+### Lantern Check and Lake Road (R1)
+
+With Staff recognition and all three tapes, wait for the park clock to reach
+dusk and talk to the trailhead steward. Light the Meadow Lantern by the bushes
+northeast of the trailhead. Wait there in cover while the ranger turns north,
+then head northwest to the Ridge Lantern. Report back to the steward.
+Getting spotted resets both posts, but you can retry at dusk after respawning.
+Leaving the park or quitting also resets the attempt, not your earlier rewards.
+If the report cannot save, report again while still in the park. A successful
+report opens Lake Road at the hub once; the gate marks the campground chapter
+boundary and has no playable destination in this slice.
+
 ## Systems
 
 ### Movement

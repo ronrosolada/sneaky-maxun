@@ -73,6 +73,7 @@ func _ready() -> void:
 	%JournalButton.pressed.connect(_on_journal_pressed)
 	%BadgeRegistryButton.pressed.connect(_on_badges_pressed)
 	%RegistryBackButton.pressed.connect(_on_back_pressed)
+	%LakeRoadGate.pressed.connect(_on_lake_road_pressed)
 	play_requested.connect(_on_play_requested)
 	refresh_totals()
 
@@ -171,7 +172,7 @@ func _style_registry() -> void:
 	slab_hover.bg_color = Color(0.22, 0.27, 0.22)
 	var slab_pressed := slab.duplicate()
 	slab_pressed.bg_color = Color(0.12, 0.15, 0.12)
-	for btn in [%JournalButton, %BadgeRegistryButton, %RegistryBackButton]:
+	for btn in [%JournalButton, %BadgeRegistryButton, %RegistryBackButton, %LakeRoadGate]:
 		var b := btn as Button
 		b.add_theme_font_override("font", _font)
 		b.add_theme_font_size_override("font_size", 30)
@@ -182,6 +183,15 @@ func _style_registry() -> void:
 		b.add_theme_stylebox_override("normal", slab)
 		b.add_theme_stylebox_override("hover", slab_hover)
 		b.add_theme_stylebox_override("pressed", slab_pressed)
+	var gate := %LakeRoadGate as Button
+	gate.add_theme_stylebox_override("disabled", slab_pressed)
+	gate.add_theme_color_override("font_disabled_color", dim)
+	var status := %LakeRoadStatus as Label
+	status.add_theme_font_override("font", _font)
+	status.add_theme_font_size_override("font_size", 20)
+	status.add_theme_color_override("font_color", ink)
+	status.add_theme_color_override("font_shadow_color", Color.BLACK)
+	status.add_theme_constant_override("shadow_offset_y", 2)
 	var title := %RegistryTitle as Label
 	title.add_theme_font_override("font", _font)
 	title.add_theme_font_size_override("font_size", 52)
@@ -237,6 +247,16 @@ func refresh_totals() -> void:
 	%BestTime.text = "BEST TIME: --:--" if best <= 0.0 else "BEST TIME: %s" % Globals.clock_text(best)
 	%TotalAcorns.text = "TOTAL ACORNS: %d" % Progress.lifetime_acorns(Globals.profile)
 	%Badges.text = "BADGES: %d" % Progress.badge_ids(Globals.profile).size()
+	var open := Progress.lake_road_open(Globals.profile)
+	%LakeRoadGate.disabled = not open
+	%LakeRoadGate.text = "LAKE ROAD · OPEN" if open else "LAKE ROAD · LOCKED"
+	%LakeRoadStatus.text = "Lantern Check complete." if open else "Complete Lantern Check at the campground."
+
+
+func _on_lake_road_pressed() -> void:
+	# R1 ends at the gate. This is a notice, not a zone transition.
+	if Progress.lake_road_open(Globals.profile):
+		%LakeRoadStatus.text = "The campground chapter ends here."
 
 
 func _on_play_pressed() -> void:
