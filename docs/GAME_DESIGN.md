@@ -26,6 +26,16 @@ A gentle stealth playground where a hungry, lovable forest creature sneaks throu
 
 Short-term goal: 60–90 second runs, replayable for a better time.
 
+### Campground tapes (R1)
+
+Once the steward recognizes Maxun as Campground Staff, the objective card offers
+three clues: the loose rock by the park sign, the reed marker beyond the east
+boardwalk shortcut, and the radio in the eastern picnic clearing. Search a marked
+case with the on-screen action or **E**. Each gives one named tape in any order;
+the unsolved clues stay on the card until found. The hub Journal shows the tapes
+on their own shelf, separate from acorns and badges. A catch or relaunch does not
+undo a tape, and a failed save leaves the case available to search again.
+
 ## Systems
 
 ### Movement

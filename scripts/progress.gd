@@ -9,6 +9,14 @@ extends RefCounted
 
 const REEDBED_RUNNER := "reedbed_runner"
 const REEDBED_RUNNER_NAME := "Reedbed Runner"
+const STONE_STEP := "tape:stone-step"
+const REED_WHISTLE := "tape:reed-whistle"
+const PICNIC_FREQUENCY := "tape:picnic-frequency"
+const TAPE_NAMES := {
+	STONE_STEP: "Stone Step",
+	REED_WHISTLE: "Reed Whistle",
+	PICNIC_FREQUENCY: "Picnic Frequency",
+}
 const BADGE_NAMES := {
 	"first_pickup": "First acorn",
 	"full_basket": "All six in one run",
@@ -84,6 +92,36 @@ static func record_snack_delivery(profile: Dictionary) -> void:
 	_award(profile, REEDBED_RUNNER, [])
 
 
+static func _journal_entries(profile: Dictionary) -> Array:
+	var owned: Variant = profile.get("journal", [])
+	return owned if owned is Array else []
+
+
+static func has_tape(profile: Dictionary, id: String) -> bool:
+	return TAPE_NAMES.has(id) and _journal_entries(profile).has(id)
+
+
+## Mutate only the pending profile; the caller must save before revealing it.
+static func record_tape(profile: Dictionary, id: String) -> bool:
+	var entries := _journal_entries(profile)
+	if not TAPE_NAMES.has(id) or entries.has(id):
+		return false
+	entries.append(id)
+	profile["journal"] = entries
+	return true
+
+
+static func tape_view(profile: Dictionary) -> Dictionary:
+	var rows: Array = []
+	var completed := 0
+	for id in TAPE_NAMES:
+		var found := has_tape(profile, id)
+		if found:
+			completed += 1
+		rows.append({"label": TAPE_NAMES[id] if found else "Undiscovered tape", "completed": found})
+	return {"completed": completed, "total": TAPE_NAMES.size(), "rows": rows}
+
+
 static func badge_ids(profile: Dictionary) -> Array:
 	var owned: Variant = profile.get("badges", [])
 	return owned if owned is Array else []
@@ -103,8 +141,7 @@ static func lifetime_acorns(profile: Dictionary) -> int:
 ## counts duplicates once, and never mutates the profile. Pure, fresh per call:
 ## the hub screens read this, never the raw save.
 static func journal_view(profile: Dictionary) -> Dictionary:
-	var owned: Variant = profile.get("journal", [])
-	var entries: Array = owned if owned is Array else []
+	var entries := _journal_entries(profile)
 	var rows: Array = []
 	var completed := 0
 	for slot in park_slot_ids():
